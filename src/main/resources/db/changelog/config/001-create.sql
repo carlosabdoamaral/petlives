@@ -17,7 +17,8 @@ CREATE TABLE store_item_tb
     price      DOUBLE PRECISION DEFAULT 0.0,
     discount   DOUBLE PRECISION DEFAULT 0.0,
     quantity   INT          NOT NULL,
-    created_at TIMESTAMP        DEFAULT now()
+    created_at TIMESTAMP        DEFAULT now(),
+    updated_at TIMESTAMP        DEFAULT now()
 );
 
 CREATE TABLE country_tb

@@ -1,5 +1,7 @@
 package com.carlosamaral.petfriend.dto
 
+import com.carlosamaral.petfriend.enums.StatusEnums
+import com.carlosamaral.petfriend.models.StoreTransactionModel
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotEmpty
@@ -15,4 +17,9 @@ class BuyItemDTO(
 
     @NotNull @Min(1)
     var quantity: Int
+)
+
+class UpdateTransactionDTO (
+    var idTransaction: UUID,
+    var status: String
 )

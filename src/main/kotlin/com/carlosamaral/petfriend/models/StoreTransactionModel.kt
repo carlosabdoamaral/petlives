@@ -14,17 +14,14 @@ open class StoreTransactionModel {
     open var id: UUID? = null
 
     @NotNull
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "id_account", nullable = false)
-    open var idAccount: AccountModel? = null
+    open var account: AccountModel? = null
 
     @NotNull
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "id_item", nullable = false)
-    open var idItem: StoreItemModel? = null
-
-    @Column(name = "created_at")
-    open var createdAt: Instant? = null
+    open var item: StoreItemModel? = null
 
     @Column(name = "status")
     open var status: String? = null

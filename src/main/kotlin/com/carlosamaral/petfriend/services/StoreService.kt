@@ -13,9 +13,7 @@ import java.util.*
 
 @Service
 class StoreService(
-    val storeItemModelRepository: StoreItemModelRepository,
-    val storeTransactionModelRepository: StoreTransactionModelRepository,
-    val accountModelRepository: AccountModelRepository
+    val storeItemModelRepository: StoreItemModelRepository
 ) {
     fun findAll(): List<StoreItemModel> {
         return storeItemModelRepository.findAll()
@@ -64,37 +62,5 @@ class StoreService(
         } catch (e: Error) {
             e
         }
-    }
-
-    fun buyItem(body: BuyItemDTO): String {
-        val accountExists: Boolean = accountModelRepository.existsById(body.accountId)
-        if (!accountExists) return "Account not found"
-
-        val item: Optional<StoreItemModel> = storeItemModelRepository.findById(body.itemId)
-        if (item.isEmpty) return "Item not found"
-        if (item.get().quantity < body.quantity) return "Invalid quantity"
-
-        storeTransactionModelRepository.customSave(body.accountId, body.itemId)
-
-        return "Your purchase is being processed"
-    }
-
-    fun findAllPurchases(): List<StoreTransactionModel> {
-        return storeTransactionModelRepository.findAll()
-    }
-
-    fun savePurchase(body: StoreTransactionModel): Optional<StoreTransactionModel> {
-        val validStatus = StatusEnums.values()
-        var statusIsValid = false
-        validStatus.forEach {
-            if (body.status == it.name) {
-                statusIsValid = true
-            }
-        }
-
-        if (!statusIsValid) return Optional.empty()
-
-        val res = storeTransactionModelRepository.save(body)
-        return Optional.of(res)
     }
 }

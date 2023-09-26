@@ -1,8 +1,6 @@
 package com.carlosamaral.petfriend.controllers
 
-import com.carlosamaral.petfriend.dto.BuyItemDTO
 import com.carlosamaral.petfriend.models.StoreItemModel
-import com.carlosamaral.petfriend.models.StoreTransactionModel
 import com.carlosamaral.petfriend.services.StoreService
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
@@ -65,7 +63,7 @@ class StoreController(
 
     @PostMapping("/new")
     fun saveItem(@Valid @RequestBody item: StoreItemModel): ResponseEntity<Any> {
-        val resp : Any = storeService.saveItem(item)
+        val resp: Any = storeService.saveItem(item)
         return when {
             resp::class.simpleName == "String" -> ResponseEntity(resp, HttpStatus.BAD_REQUEST)
             else -> ResponseEntity(resp, HttpStatus.OK)
@@ -74,7 +72,7 @@ class StoreController(
 
     @PutMapping("/update")
     fun updateItem(@Valid @RequestBody item: StoreItemModel): ResponseEntity<Any> {
-        val resp : Any = storeService.saveItem(item)
+        val resp: Any = storeService.saveItem(item)
         return when {
             resp::class.simpleName == "String" -> ResponseEntity(resp, HttpStatus.BAD_REQUEST)
             else -> ResponseEntity(resp, HttpStatus.OK)
@@ -90,21 +88,4 @@ class StoreController(
             ResponseEntity(e.message.orEmpty(), HttpStatus.INTERNAL_SERVER_ERROR)
         }
     }
-
-    @PostMapping("/buy")
-    fun buyItem(@Valid @RequestBody body : BuyItemDTO) : ResponseEntity<String> {
-        return ResponseEntity(storeService.buyItem(body), HttpStatus.OK)
-    }
-
-    @GetMapping("/purchase/all")
-    fun findAllPurchases(): ResponseEntity<List<StoreTransactionModel>> {
-        return ResponseEntity(storeService.findAllPurchases(), HttpStatus.OK)
-    }
-
-    @PutMapping("/purchase/update")
-    fun updatePurchase(@Valid @RequestBody body: StoreTransactionModel): ResponseEntity<Optional<StoreTransactionModel>> {
-        return ResponseEntity(storeService.savePurchase(body), HttpStatus.OK)
-    }
-
-
 }

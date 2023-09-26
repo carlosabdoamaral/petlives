@@ -1,14 +1,14 @@
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
-CREATE TYPE theme_enum AS ENUM ('SYSTEM', 'LIGHT', 'DARK');
-CREATE TYPE reaction_enum AS ENUM ('LIKE', 'LOVE', 'FUNNY', 'IMPORTANT');
-CREATE TYPE pet_size_enum AS ENUM ('S', 'M', 'L', 'XL');
-CREATE TYPE pet_type_enum AS ENUM ('DOG', 'CAT', 'OTHER');
-CREATE TYPE status_enum AS ENUM (
-    'CANCELED', 'NOT_STARTED', 'IN PROGRESS', 'DONE',
-    'PENDING', 'PROCESSING', 'PROCESSED',
-    'SUCCESS', 'ERROR'
-    );
+-- CREATE TYPE theme_enum AS ENUM ('SYSTEM', 'LIGHT', 'DARK');
+-- CREATE TYPE reaction_enum AS ENUM ('LIKE', 'LOVE', 'FUNNY', 'IMPORTANT');
+-- CREATE TYPE pet_size_enum AS ENUM ('S', 'M', 'L', 'XL');
+-- CREATE TYPE pet_type_enum AS ENUM ('DOG', 'CAT', 'OTHER');
+-- CREATE TYPE status_enum AS ENUM (
+--     'CANCELED', 'NOT_STARTED', 'IN PROGRESS', 'DONE',
+--     'PENDING', 'PROCESSING', 'PROCESSED',
+--     'SUCCESS', 'ERROR'
+--     );
 
 CREATE TABLE store_item_tb
 (
@@ -32,7 +32,7 @@ CREATE TABLE account_settings_tb
 (
     id                       UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     id_account               UUID,
-    theme                    theme_enum       DEFAULT 'SYSTEM',
+    theme                    VARCHAR(50)       DEFAULT 'SYSTEM',
     send_email_notifications BOOLEAN          DEFAULT FALSE,
     created_at               TIMESTAMP        DEFAULT now()
 );
@@ -66,10 +66,10 @@ CREATE TABLE pet_adoption_tb
     id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     name            VARCHAR(50)   NOT NULL,
     description     VARCHAR(255)  NOT NULL,
-    size            pet_size_enum NOT NULL,
+    size            VARCHAR(50) NOT NULL,
     characteristics VARCHAR(255),
     color           VARCHAR(50),
-    type            pet_type_enum NOT NULL,
+    type            VARCHAR(50) NOT NULL,
     created_at      TIMESTAMP        DEFAULT now()
 );
 
@@ -78,7 +78,7 @@ CREATE TABLE pet_adoption_request_tb
     id         UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     id_account UUID REFERENCES account_tb (id),
     id_pet     UUID REFERENCES pet_adoption_tb (id),
-    status     status_enum      DEFAULT 'NOT_STARTED',
+    status     VARCHAR(50)      DEFAULT 'NOT_STARTED',
     created_at TIMESTAMP        DEFAULT now()
 );
 
@@ -98,7 +98,7 @@ CREATE TABLE post_reactions_tb
 (
     id         UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     id_post    UUID REFERENCES post_tb (id)    NOT NULL,
-    content    reaction_enum                   NOT NULL,
+    content    VARCHAR(50)                   NOT NULL,
     deleted_at TIMESTAMP        DEFAULT NULL,
     created_at TIMESTAMP        DEFAULT now(), -- Conta que está reagindo
     id_account UUID REFERENCES account_tb (id) NOT NULL
@@ -119,6 +119,6 @@ CREATE TABLE store_transaction_tb
     id         UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     id_account UUID references account_tb (id)    not null,
     id_item    UUID REFERENCES store_item_tb (id) not null,
-    status     status_enum      default 'PENDING',
+    status     VARCHAR(50)      default 'PENDING',
     created_at TIMESTAMP        DEFAULT now()
 );

@@ -1,7 +1,6 @@
 import 'package:curved_navigation_bar/curved_navigation_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile/pages/community/community_page.dart';
-import 'package:mobile/pages/donations/donations_page.dart';
 import 'package:mobile/pages/feed/feed_page.dart';
 import 'package:mobile/pages/map/map_page.dart';
 import 'package:mobile/pages/settings/settings_page.dart';

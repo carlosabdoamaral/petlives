@@ -10,13 +10,11 @@ class FeedPage extends StatefulWidget {
 class _FeedPageState extends State<FeedPage> {
   @override
   Widget build(BuildContext context) {
-    return Container(
-      child: SafeArea(
-        child: Column(
-          children: [
-            Text("Feed"),
-          ],
-        ),
+    return const SafeArea(
+      child: Column(
+        children: [
+          Text("Feed"),
+        ],
       ),
     );
   }

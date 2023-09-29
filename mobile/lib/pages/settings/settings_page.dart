@@ -10,13 +10,11 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
-    return Container(
-      child: SafeArea(
-        child: Column(
-          children: [
-            Text("Settings"),
-          ],
-        ),
+    return const SafeArea(
+      child: Column(
+        children: [
+          Text("Settings"),
+        ],
       ),
     );
   }

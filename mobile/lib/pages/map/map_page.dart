@@ -10,13 +10,11 @@ class MapPage extends StatefulWidget {
 class _MapPageState extends State<MapPage> {
   @override
   Widget build(BuildContext context) {
-    return Container(
-      child: SafeArea(
-        child: Column(
-          children: [
-            Text("Map"),
-          ],
-        ),
+    return const SafeArea(
+      child: Column(
+        children: [
+          Text("Map"),
+        ],
       ),
     );
   }

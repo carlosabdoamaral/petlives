@@ -10,13 +10,11 @@ class CommunityPage extends StatefulWidget {
 class _CommunityPageState extends State<CommunityPage> {
   @override
   Widget build(BuildContext context) {
-    return Container(
-      child: SafeArea(
-        child: Column(
-          children: [
-            Text("Community"),
-          ],
-        ),
+    return  const SafeArea(
+      child: Column(
+        children: [
+          Text("Community"),
+        ],
       ),
     );
   }

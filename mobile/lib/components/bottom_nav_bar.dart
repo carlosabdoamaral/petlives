@@ -5,6 +5,7 @@ import 'package:mobile/pages/feed/feed_page.dart';
 import 'package:mobile/pages/map/map_page.dart';
 import 'package:mobile/pages/settings/settings_page.dart';
 import 'package:mobile/pages/store/store_page.dart';
+import 'package:mobile/shared/colors.dart';
 
 class BottomNavBar extends StatefulWidget {
   const BottomNavBar({super.key});
@@ -28,17 +29,17 @@ class _BottomNavBarState extends State<BottomNavBar> {
     ];
 
     return Scaffold(
-      backgroundColor: const Color.fromRGBO(252, 244, 236, 1),
+      backgroundColor: backgroundColor,
       bottomNavigationBar: Container(
-        color: const Color.fromRGBO(104, 121, 107, 1),
+        color: accentGreenColor,
         padding: const EdgeInsets.only(
           bottom: 20,
         ),
         child: CurvedNavigationBar(
           key: _bottomNavigationKey,
           height: 75.0,
-          color: const Color.fromRGBO(104, 121, 107, 1),
-          backgroundColor: const Color.fromRGBO(252, 244, 236, 1),
+          color: accentGreenColor,
+          backgroundColor: backgroundColor,
           items: const [
             Icon(
               Icons.home_rounded,

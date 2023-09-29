@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mobile/components/bottom_nav_bar.dart';
+import 'package:mobile/shared/colors.dart';
 
 void main() {
   runApp(const Controller());
@@ -14,7 +15,7 @@ class Controller extends StatelessWidget {
       title: 'PetLives',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color.fromRGBO(103, 121, 107, 1),
+          seedColor: accentGreenColor,
           brightness: Brightness.light,
         ),
         useMaterial3: true,

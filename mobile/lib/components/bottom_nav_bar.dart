@@ -31,9 +31,10 @@ class _BottomNavBarState extends State<BottomNavBar> {
     return Scaffold(
       backgroundColor: backgroundColor,
       bottomNavigationBar: Container(
-        color: accentGreenColor,
+        color: backgroundColor,
         padding: const EdgeInsets.only(
-          bottom: 20,
+          // bottom: 20,
+          top: 15,
         ),
         child: CurvedNavigationBar(
           key: _bottomNavigationKey,

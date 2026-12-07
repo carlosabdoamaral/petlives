@@ -1,6 +1,0 @@
-{
-  "hosting": {
-    "public": "dist/frontend",
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"]
-  }
-}

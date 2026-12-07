@@ -483,9 +483,11 @@ export default class CatalogosView extends Vue {
     }
     if (this.info.api === 'alert-rules' && this.formAberto === 'sugestao') {
       const r = lerParamsJson(this.paramsJson)
-      if ('erro' in r) this.errosParams = [r.erro]
+      const tipo = String(this.valores.type ?? '')
+      if (tipo !== 'RANGE' && tipo !== 'TREND' && tipo !== 'SCHEDULE') this.errosParams = ['Escolha o tipo da regra antes de informar os parâmetros.']
+      else if ('erro' in r) this.errosParams = [r.erro]
       else {
-        const v = validarParams(String(this.valores.type) as 'RANGE', r.valor)
+        const v = validarParams(tipo, r.valor)
         this.errosParams = v.map((x) => (x.chave ? `${x.chave}: ${x.mensagem}` : x.mensagem))
         if (v.length === 0) extras.params = r.valor
       }

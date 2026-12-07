@@ -140,14 +140,17 @@ class NutritionIntegrationTest : ClinicalModulesTestBase() {
         post("/api/web/v1/feeding-plans/$id/versions", w.observer, versionInput(day(-3), extra = mapOf("changeReason" to "Ajuste de dose"))).expectProblem(403, "forbidden")
         post("/api/web/v1/feeding-plans/$id/versions", otherVet(), versionInput(day(-3), extra = mapOf("changeReason" to "Ajuste de dose"))).expectProblem(404, "not-found")
         val v2Id = Uuid7.generate().toString()
-        val v2 = post("/api/web/v1/feeding-plans/$id/versions", w.vet, versionInput(day(-3), listOf(item(listOf("07:00"), 200.0)), mapOf("id" to v2Id, "changeReason" to "Ajuste de dose"))).expect(201)
+        // Mesmo corpo (inclusive `prescribedAt`) no reenvio idempotente: montar uma vez evita virar o segundo entre as chamadas.
+        val v2Input = versionInput(day(-3), listOf(item(listOf("07:00"), 200.0)), mapOf("id" to v2Id, "changeReason" to "Ajuste de dose"))
+        val v2 = post("/api/web/v1/feeding-plans/$id/versions", w.vet, v2Input).expect(201)
         assertEquals(2, v2["currentVersion"]["versionNumber"].intValue())
         assertEquals("Ajuste de dose", v2["currentVersion"]["changeReason"].stringValue())
         assertEquals(day(-4).toString(), v2["versions"][0]["effectiveValidTo"].stringValue())
         assertTrue(v2["versions"][1]["effectiveValidTo"].isNull)
         assertEquals("ACTIVE", v2.text("status"))
-        post("/api/web/v1/feeding-plans/$id/versions", w.vet, versionInput(day(-3), listOf(item(listOf("07:00"), 200.0)), mapOf("id" to v2Id, "changeReason" to "Ajuste de dose"))).expect(200)
-        post("/api/web/v1/feeding-plans/$id/versions", w.vet, versionInput(day(-3), listOf(item(listOf("07:00"), 999.0)), mapOf("id" to v2Id, "changeReason" to "Ajuste de dose"))).expectProblem(409, "id-already-used")
+        post("/api/web/v1/feeding-plans/$id/versions", w.vet, v2Input).expect(200)
+        val changed = v2Input + ("items" to listOf(item(listOf("07:00"), 999.0)))
+        post("/api/web/v1/feeding-plans/$id/versions", w.vet, changed).expectProblem(409, "id-already-used")
         assertEquals(2, jdbc.sql("SELECT count(*) FROM feeding_plan_version WHERE plan_id = :p").param("p", UUID.fromString(id)).query(Int::class.java).single())
     }
 
@@ -385,7 +388,7 @@ class NutritionIntegrationTest : ClinicalModulesTestBase() {
         val a = dog(w)
         val planId = Uuid7.generate()
         val planPayload = mapper.valueToTree<ObjectNode>(planBody(a, versionInput(day(-3))))
-        fun cmd(entity: String, op: SyncOp, id: UUID, p: ObjectNode) = SyncOperationCommand(UUID.randomUUID(), entity, op, id, null, null, p, null, Instant.now(), true, "dev-1")
+        fun cmd(entity: String, op: SyncOp, id: UUID, p: ObjectNode) = SyncOperationCommand(syncOperationId(w.vet.id, entity, id), entity, op, id, null, null, p, null, Instant.now(), true, "dev-1")
         assertEquals(SyncStatus.APPLIED, asUser(w.vet) { planSync.apply(cmd("feeding_plan", SyncOp.UPSERT, planId, planPayload)) }.status)
         assertEquals(SyncStatus.DUPLICATE, asUser(w.vet) { planSync.apply(cmd("feeding_plan", SyncOp.UPSERT, planId, planPayload)) }.status)
         val newVersion = mapper.valueToTree<ObjectNode>(mapOf("newVersion" to versionInput(day(-1), listOf(item(listOf("09:00"))), mapOf("changeReason" to "Offline"))))
@@ -403,7 +406,7 @@ class NutritionIntegrationTest : ClinicalModulesTestBase() {
         val execPayload = mapper.valueToTree<ObjectNode>(mapOf("planItemId" to itemV1.toString(), "scheduledAt" to at.toString(), "status" to "DONE"))
         val eventAt = Instant.now().minusSeconds(3600).truncatedTo(ChronoUnit.SECONDS)
         fun ecmd(id: UUID = execId, p: ObjectNode = execPayload, op: SyncOp = SyncOp.UPSERT) =
-            SyncOperationCommand(UUID.randomUUID(), "feeding_execution", op, id, null, null, p, eventAt, Instant.now(), true, "dev-1")
+            SyncOperationCommand(syncOperationId(w.vet.id, "feeding_execution", id), "feeding_execution", op, id, null, null, p, eventAt, Instant.now(), true, "dev-1")
         val first = asUser(w.vet) { execSync.apply(ecmd()) }
         assertEquals(SyncStatus.APPLIED, first.status)
         assertEquals(1L, first.version)

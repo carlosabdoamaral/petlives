@@ -297,7 +297,7 @@ class ReproductionIntegrationTest : ClinicalModulesTestBase() {
                 "offspring" to listOf(mapOf("name" to "Sync", "sex" to "FEMALE"))),
         )
         val eventAt = Instant.now().minusSeconds(3600).truncatedTo(ChronoUnit.SECONDS)
-        fun cmd(op: SyncOp = SyncOp.UPSERT, p: ObjectNode = payload) = SyncOperationCommand(UUID.randomUUID(), "reproductive_event", op, id, null, null, p, eventAt, Instant.now(), true, "dev-1")
+        fun cmd(op: SyncOp = SyncOp.UPSERT, p: ObjectNode = payload) = SyncOperationCommand(syncOperationId(w.vet.id, "reproductive_event", id), "reproductive_event", op, id, null, null, p, eventAt, Instant.now(), true, "dev-1")
         assertEquals(SyncStatus.APPLIED, asUser(w.vet) { syncHandler.apply(cmd()) }.status)
         assertEquals(1, jdbc.sql("SELECT count(*) FROM animal WHERE birth_event_id = :e").param("e", id).query(Int::class.java).single())
         assertEquals(SyncStatus.DUPLICATE, asUser(w.vet) { syncHandler.apply(cmd()) }.status)

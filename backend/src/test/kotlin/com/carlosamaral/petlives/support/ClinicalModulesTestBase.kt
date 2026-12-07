@@ -20,6 +20,20 @@ class ClinicalWorld(
 abstract class ClinicalModulesTestBase : AbstractIntegrationTest() {
     @Autowired lateinit var userLoader: CurrentUserLoader
 
+    /**
+     * Linha real de `sync_operation` para testes que chamam um `SyncEntityHandler` direto: no push o framework grava a
+     * operação na mesma transação, e `sync_conflict.sync_operation_id` tem FK (adiada) para ela.
+     */
+    fun syncOperationId(userId: java.util.UUID, entity: String, entityId: java.util.UUID): java.util.UUID {
+        val id = java.util.UUID.randomUUID()
+        jdbc.sql(
+            "INSERT INTO sync_operation (id, user_id, idempotency_key, device_id, source_device, entity, entity_id, op, status, request_hash, response) " +
+                "VALUES (:id, :u, :k, 'dev-1', 'APP_ANDROID', :e, :eid, 'UPSERT', 'APPLIED', :h, CAST('{}' AS jsonb))",
+        ).param("id", id).param("u", userId).param("k", java.util.UUID.randomUUID()).param("e", entity).param("eid", entityId)
+            .param("h", "0".repeat(64)).update()
+        return id
+    }
+
     fun world(): ClinicalWorld {
         val company = fx.company()
         val address = fx.address(company)

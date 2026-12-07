@@ -7,7 +7,7 @@
         <p>Corrija {{ resumo.length }} {{ resumo.length === 1 ? 'campo' : 'campos' }} para salvar.</p>
         <ul><li v-for="r in resumo" :key="r.chave"><a :href="`#${idDe(r.chave)}`" @click.prevent="focarCampo(r.chave)">{{ r.rotulo }}: {{ r.mensagem }}</a></li></ul>
       </div>
-      <fieldset v-for="(s, i) in secoes" :key="i" class="secao">
+      <fieldset v-for="(s, i) in secoes" :key="i" class="grupo">
         <legend v-if="s.titulo" class="titulo-secao">{{ s.titulo }}</legend>
         <div v-for="c in s.campos" :key="c.chave" class="linha-campo">
           <slot :name="`campo-${c.chave}`" :campo="c" :valor="modelValue[c.chave]" :erro="erroDe(c.chave)" :atualizar="(v: unknown) => atualizar(c.chave, v)">
@@ -39,7 +39,7 @@
           <p>Corrija {{ resumo.length }} {{ resumo.length === 1 ? 'campo' : 'campos' }} para salvar.</p>
           <ul><li v-for="r in resumo" :key="r.chave"><a :href="`#${idDe(r.chave)}`" @click.prevent="focarCampo(r.chave)">{{ r.rotulo }}: {{ r.mensagem }}</a></li></ul>
         </div>
-        <fieldset v-for="(s, i) in secoes" :key="i" class="secao">
+        <fieldset v-for="(s, i) in secoes" :key="i" class="grupo">
           <legend v-if="s.titulo" class="titulo-secao grande">{{ s.titulo }}</legend>
           <div v-for="c in s.campos" :key="c.chave" class="linha-campo">
             <slot :name="`campo-${c.chave}`" :campo="c" :valor="modelValue[c.chave]" :erro="erroDe(c.chave)" :atualizar="(v: unknown) => atualizar(c.chave, v)">
@@ -161,7 +161,7 @@ export default class FormularioCrud extends Vue {
 
 <style scoped>
 .formulario { display: flex; flex-direction: column; gap: 24px; }
-.secao { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.grupo { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .titulo-secao { padding: 0; font-family: var(--font-display); font-weight: var(--display-weight); font-size: 20px; letter-spacing: var(--display-tracking); margin-bottom: 4px; }
 .titulo-secao.grande { font-size: var(--fs-h2); }
 .titulo-pagina { margin-bottom: 20px; }

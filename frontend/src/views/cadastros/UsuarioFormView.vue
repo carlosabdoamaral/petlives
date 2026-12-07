@@ -10,7 +10,7 @@
       :model-value="valores"
       :secoes="secoes"
       modo="pagina"
-      :titulo="editando ? 'Dados do usuário' : 'Novo usuário'"
+      titulo="Dados do usuário"
       :erros="errosCampos"
       :erro-geral="erroGeral"
       :salvando="salvando"
@@ -28,7 +28,6 @@
         <div v-else class="perfil-escolha">
           <span class="rotulo">Perfil <span class="obrig">(obrigatório)</span></span>
           <ControleSegmentado rotulo="Perfil" :opcoes="opcoesPerfil" :model-value="String(valor)" @update:model-value="(v: string | null) => atualizar(v)" />
-          <p class="apoio">{{ regra }}</p>
         </div>
       </template>
 

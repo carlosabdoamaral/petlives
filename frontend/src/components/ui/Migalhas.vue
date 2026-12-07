@@ -4,7 +4,7 @@
       <li v-for="(m, i) in migalhas" :key="i">
         <RouterLink v-if="m.para" :to="m.para">{{ m.rotulo }}</RouterLink>
         <span v-else aria-current="page">{{ m.rotulo }}</span>
-        <span v-if="i < migalhas.length - 1" class="sep" aria-hidden="true"> › </span>
+        <span v-if="i < migalhas.length - 1" class="sep" aria-hidden="true">›</span>
       </li>
     </ol>
   </nav>
@@ -24,6 +24,7 @@ export default class Migalhas extends Vue {
 
 <style scoped>
 .migalhas ol { display: flex; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; font-size: var(--fs-support); color: var(--color-ink-3); }
+.migalhas .sep { margin: 0 6px; }
 .migalhas a { color: var(--color-ink-3); }
 .migalhas [aria-current] { color: var(--color-ink); font-weight: 700; }
 </style>

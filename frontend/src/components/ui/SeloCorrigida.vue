@@ -12,7 +12,7 @@ import Icone from './Icone.vue'
 /** Selo "corrigida" (registro com nova versão) ou, com `original`, "Versão original, preservada". */
 @Component({ components: { Icone } })
 export default class SeloCorrigida extends Vue {
-  @Prop({ default: false }) readonly original!: boolean
+  @Prop({ type: Boolean, default: false }) readonly original!: boolean
 }
 </script>
 

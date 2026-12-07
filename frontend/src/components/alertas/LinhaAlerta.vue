@@ -64,8 +64,8 @@ import { nomeAutor } from '@/utils/rotulos'
 @Component({ components: { RouterLink, BotaoPl, CampoArea, SeloEstadoAlerta, SeloPendenteValidacao, SeloSeveridade }, emits: ['reconhecer', 'resolver', 'descartar'] })
 export default class LinhaAlerta extends Vue {
   @Prop({ required: true }) readonly alerta!: AlertDto
-  @Prop({ default: true }) readonly podeTratar!: boolean
-  @Prop({ default: false }) readonly ocupado!: boolean
+  @Prop({ type: Boolean, default: true }) readonly podeTratar!: boolean
+  @Prop({ type: Boolean, default: false }) readonly ocupado!: boolean
 
   resolvendo = false
   nota = ''

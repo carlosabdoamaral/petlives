@@ -16,15 +16,15 @@ import BotaoPl from './BotaoPl.vue'
  */
 @Component({ components: { BotaoPl }, emits: ['carregar'] })
 export default class ListaCarregarMais extends Vue {
-  @Prop({ default: false }) readonly temMais!: boolean
+  @Prop({ type: Boolean, default: false }) readonly temMais!: boolean
   /** Itens ainda não carregados (`totalCount − carregados`). */
   @Prop({ default: 0 }) readonly restantes!: number
-  @Prop({ default: false }) readonly carregando!: boolean
+  @Prop({ type: Boolean, default: false }) readonly carregando!: boolean
   /** Mensagem de erro do último "carregar" (mostra o botão para tentar de novo). */
   @Prop({ default: '' }) readonly erro!: string
   @Prop({ default: 'Carregar mais' }) readonly rotulo!: string
   /** Mostra "(N)" depois do rótulo quando `restantes > 0`. */
-  @Prop({ default: false }) readonly contagem!: boolean
+  @Prop({ type: Boolean, default: false }) readonly contagem!: boolean
 
   get rotuloBotao(): string {
     if (this.carregando) return 'Carregando…'

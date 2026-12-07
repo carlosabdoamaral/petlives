@@ -43,7 +43,7 @@ import type { OpcaoUi } from '@/types/ui'
 export default class ModalDescartarAlerta extends Vue {
   @Prop({ required: true }) readonly alerta!: AlertDto
   @Prop({ default: () => [] }) readonly motivos!: MotivoDescarte[]
-  @Prop({ default: false }) readonly salvando!: boolean
+  @Prop({ type: Boolean, default: false }) readonly salvando!: boolean
   @Prop({ default: '' }) readonly erro!: string
 
   motivo = ''

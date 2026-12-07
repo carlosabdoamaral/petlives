@@ -43,7 +43,7 @@ const ICONE: Record<EstadoOcorrencia, NomeIcone> = { PENDING: 'dot-circle', LATE
 @Component({ components: { BotaoPl, Icone }, emits: ['feita', 'registrar', 'corrigir'] })
 export default class ChecklistAlimentar extends Vue {
   @Prop({ default: () => [] }) readonly ocorrencias!: OcorrenciaAlimentar[]
-  @Prop({ default: false }) readonly desabilitado!: boolean
+  @Prop({ type: Boolean, default: false }) readonly desabilitado!: boolean
 
   readonly ROTULO_ESTADO_OCORRENCIA = ROTULO_ESTADO_OCORRENCIA
   readonly formatarHora = formatarHora

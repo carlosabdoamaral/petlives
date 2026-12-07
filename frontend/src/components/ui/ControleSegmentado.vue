@@ -36,7 +36,7 @@ export default class ControleSegmentado extends Vue {
   @Prop({ required: true }) readonly rotulo!: string
   @Prop({ default: 'radio' }) readonly modo!: 'radio' | 'abas'
   /** Versão de 36 px para cabeçalhos de cartão. */
-  @Prop({ default: false }) readonly compacto!: boolean
+  @Prop({ type: Boolean, default: false }) readonly compacto!: boolean
 
   get indiceFoco(): number {
     const i = this.opcoes.findIndex((o) => o.valor === this.modelValue)

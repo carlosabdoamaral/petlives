@@ -32,11 +32,11 @@ export default class CampoArea extends Vue {
   @Prop({ default: '' }) readonly modelValue!: string | null
   @Prop({ required: true }) readonly rotulo!: string
   @Prop({ default: 3 }) readonly linhas!: number
-  @Prop({ default: false }) readonly obrigatorio!: boolean
+  @Prop({ type: Boolean, default: false }) readonly obrigatorio!: boolean
   @Prop({ default: '' }) readonly erro!: string
   @Prop({ default: '' }) readonly apoio!: string
   @Prop({ default: '' }) readonly placeholder!: string
-  @Prop({ default: false }) readonly desabilitado!: boolean
+  @Prop({ type: Boolean, default: false }) readonly desabilitado!: boolean
   @Prop({ default: 0 }) readonly maxlength!: number
   @Prop({ default: '' }) readonly idCampo!: string
 

@@ -33,10 +33,10 @@ export default class BotaoPl extends Vue {
   @Prop({ default: 'primaria' }) readonly variante!: VarianteBotao
   @Prop({ default: 48 }) readonly tamanho!: TamanhoBotao
   @Prop({ default: undefined }) readonly icone!: NomeIcone | undefined
-  @Prop({ default: false }) readonly desabilitado!: boolean
-  @Prop({ default: false }) readonly carregando!: boolean
+  @Prop({ type: Boolean, default: false }) readonly desabilitado!: boolean
+  @Prop({ type: Boolean, default: false }) readonly carregando!: boolean
   /** Ocupa toda a largura do contêiner. */
-  @Prop({ default: false }) readonly cheio!: boolean
+  @Prop({ type: Boolean, default: false }) readonly cheio!: boolean
   /** Destino de rota: renderiza um link. */
   @Prop({ default: undefined }) readonly para!: string | Record<string, unknown> | undefined
   @Prop({ default: 'button' }) readonly tipo!: 'button' | 'submit' | 'reset'

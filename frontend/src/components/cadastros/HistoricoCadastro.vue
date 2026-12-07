@@ -29,7 +29,7 @@ import { formatarDataHora } from '@/utils/formatacao'
 @Component({ components: { Carregando, EstadoErro, EstadoVazio, Icone }, emits: ['repetir'] })
 export default class HistoricoCadastro extends Vue {
   @Prop({ default: () => [] }) readonly entradas!: AuditLogEntryDto[]
-  @Prop({ default: false }) readonly carregando!: boolean
+  @Prop({ type: Boolean, default: false }) readonly carregando!: boolean
   @Prop({ default: '' }) readonly erro!: string
   readonly formatarDataHora = formatarDataHora
   linhas(e: AuditLogEntryDto): LinhaMudanca[] {

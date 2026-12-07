@@ -39,8 +39,8 @@ export default class ExecucaoAlimentarDialogo extends Vue {
   @Prop({ required: true }) readonly ocorrencia!: OcorrenciaAlimentar
   @Prop({ required: true }) readonly form!: FormExecucao
   @Prop({ default: () => ({}) }) readonly erros!: ErrosExecucao
-  @Prop({ default: false }) readonly correcao!: boolean
-  @Prop({ default: false }) readonly processando!: boolean
+  @Prop({ type: Boolean, default: false }) readonly correcao!: boolean
+  @Prop({ type: Boolean, default: false }) readonly processando!: boolean
   @Prop({ default: '' }) readonly erro!: string
 
   readonly opcoesStatus: OpcaoUi[] = (Object.keys(ROTULO_STATUS_EXECUCAO) as (keyof typeof ROTULO_STATUS_EXECUCAO)[]).map((k) => ({ valor: k, rotulo: ROTULO_STATUS_EXECUCAO[k] }))

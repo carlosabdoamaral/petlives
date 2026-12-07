@@ -99,7 +99,7 @@ export default class FormularioCrud extends Vue {
   @Prop({ default: 'painel' }) readonly modo!: 'painel' | 'pagina'
   @Prop({ default: () => [] }) readonly erros!: FieldError[]
   @Prop({ default: '' }) readonly erroGeral!: string
-  @Prop({ default: false }) readonly salvando!: boolean
+  @Prop({ type: Boolean, default: false }) readonly salvando!: boolean
   @Prop({ default: 'Salvar' }) readonly rotuloSalvar!: string
 
   readonly uid = novoId('crud')

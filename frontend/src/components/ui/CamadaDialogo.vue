@@ -31,8 +31,8 @@ export default class CamadaDialogo extends Vue {
   /** Id do título (aria-labelledby). */
   @Prop({ required: true }) readonly rotuloId!: string
   @Prop({ default: '' }) readonly descricaoId!: string
-  @Prop({ default: true }) readonly fecharNoScrim!: boolean
-  @Prop({ default: true }) readonly permiteFechar!: boolean
+  @Prop({ type: Boolean, default: true }) readonly fecharNoScrim!: boolean
+  @Prop({ type: Boolean, default: true }) readonly permiteFechar!: boolean
 
   private gatilho: HTMLElement | null = null
   private overflowAnterior = ''

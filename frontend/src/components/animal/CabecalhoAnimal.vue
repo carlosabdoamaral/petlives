@@ -48,8 +48,8 @@ import { ROTULO_SITUACAO, linhaDoAnimal, textoNascimento, textoPelagem, textosId
 @Component({ components: { Cartao, BotaoPl, Icone, SeloSeveridade } })
 export default class CabecalhoAnimal extends Vue {
   @Prop({ required: true }) readonly animal!: AnimalDetail
-  @Prop({ default: false }) readonly podeAtender!: boolean
-  @Prop({ default: false }) readonly podeEditar!: boolean
+  @Prop({ type: Boolean, default: false }) readonly podeAtender!: boolean
+  @Prop({ type: Boolean, default: false }) readonly podeEditar!: boolean
 
   get linha(): string {
     return linhaDoAnimal(this.animal)

@@ -86,7 +86,7 @@ import { uuidV7 } from '@/utils/uuid'
 @Component({ components: { Cartao, BotaoPl, Carregando, EstadoErro, EstadoVazio, FaixaAviso, Icone, PainelLateral, CampoSelect, CampoTexto, ControleSegmentado, SeloCorrigida } })
 export default class AbaVacinas extends Vue {
   @Prop({ required: true }) readonly animal!: AnimalDetail
-  @Prop({ default: false }) readonly podeRegistrar!: boolean
+  @Prop({ type: Boolean, default: false }) readonly podeRegistrar!: boolean
 
   readonly catalogo = CatalogoStore.instancia
   readonly layout = LayoutStore.instancia

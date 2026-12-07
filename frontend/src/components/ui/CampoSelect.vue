@@ -38,10 +38,10 @@ export default class CampoSelect extends Vue {
   @Prop({ required: true }) readonly opcoes!: OpcaoUi[]
   /** Texto da opção vazia (ex.: "Selecione"). Sem ele não há opção vazia. */
   @Prop({ default: '' }) readonly placeholder!: string
-  @Prop({ default: false }) readonly obrigatorio!: boolean
+  @Prop({ type: Boolean, default: false }) readonly obrigatorio!: boolean
   @Prop({ default: '' }) readonly erro!: string
   @Prop({ default: '' }) readonly apoio!: string
-  @Prop({ default: false }) readonly desabilitado!: boolean
+  @Prop({ type: Boolean, default: false }) readonly desabilitado!: boolean
   @Prop({ default: '' }) readonly idCampo!: string
 
   readonly idGerado = novoId('select')

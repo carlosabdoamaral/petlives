@@ -42,7 +42,7 @@ export default class HistoricoVersoes extends Vue {
   /** Mais recente primeiro (`montarHistoricoVersoes`). */
   @Prop({ default: () => [] }) readonly versoes!: VersaoCatalogo[]
   @Prop({ default: () => [] }) readonly campos!: { chave: string; rotulo: string }[]
-  @Prop({ default: false }) readonly carregando!: boolean
+  @Prop({ type: Boolean, default: false }) readonly carregando!: boolean
   @Prop({ default: '' }) readonly erro!: string
   readonly formatarData = formatarData
 

@@ -25,8 +25,8 @@ export default class ModalDialogo extends Vue {
   @Prop({ required: true }) readonly titulo!: string
   /** Linha de contexto de 15 px sob o título (ex.: "Thor · temperatura 39,8 °C…"). */
   @Prop({ default: '' }) readonly contexto!: string
-  @Prop({ default: true }) readonly fecharNoScrim!: boolean
-  @Prop({ default: true }) readonly permiteFechar!: boolean
+  @Prop({ type: Boolean, default: true }) readonly fecharNoScrim!: boolean
+  @Prop({ type: Boolean, default: true }) readonly permiteFechar!: boolean
   readonly idTitulo = novoId('modal-titulo')
   readonly idContexto = novoId('modal-contexto')
 }

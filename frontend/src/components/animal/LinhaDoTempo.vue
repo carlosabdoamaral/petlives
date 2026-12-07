@@ -33,11 +33,11 @@ import { FILTROS_LINHA_DO_TEMPO } from '@/utils/linhaDoTempo'
 export default class LinhaDoTempo extends Vue {
   @Prop({ default: () => [] }) readonly itens!: TimelineItem[]
   @Prop({ default: 'todos' }) readonly filtro!: string
-  @Prop({ default: false }) readonly carregando!: boolean
+  @Prop({ type: Boolean, default: false }) readonly carregando!: boolean
   @Prop({ default: '' }) readonly erro!: string
-  @Prop({ default: false }) readonly temMais!: boolean
+  @Prop({ type: Boolean, default: false }) readonly temMais!: boolean
   @Prop({ default: 0 }) readonly restantes!: number
-  @Prop({ default: false }) readonly podeCorrigir!: boolean
+  @Prop({ type: Boolean, default: false }) readonly podeCorrigir!: boolean
 
   readonly opcoesFiltro: OpcaoUi[] = FILTROS_LINHA_DO_TEMPO.map((f) => ({ valor: f.valor, rotulo: f.rotulo }))
 }

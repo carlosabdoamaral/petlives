@@ -28,7 +28,7 @@ import CampoArea from '@/components/ui/CampoArea.vue'
 @Component({ components: { BotaoPl, CampoArea }, emits: ['reaferir', 'anotar'] })
 export default class AvisoForaDaFaixa extends Vue {
   @Prop({ required: true }) readonly rotulo!: string
-  @Prop({ default: false }) readonly salvando!: boolean
+  @Prop({ type: Boolean, default: false }) readonly salvando!: boolean
   /** Erro devolvido ao salvar a anotação. */
   @Prop({ default: '' }) readonly erro!: string
 

@@ -118,27 +118,27 @@ export default class TabelaCrud extends Vue {
   @Prop({ required: true }) readonly rotuloTabela!: string
   /** Campo usado no `aria-label` do menu "…" (padrão: `name`, depois `id`). */
   @Prop({ default: 'name' }) readonly campoRotuloLinha!: string
-  @Prop({ default: false }) readonly carregando!: boolean
+  @Prop({ type: Boolean, default: false }) readonly carregando!: boolean
   @Prop({ default: '' }) readonly erro!: string
   @Prop({ default: null }) readonly correlationId!: string | null
   @Prop({ default: 'Buscar' }) readonly placeholderBusca!: string
   @Prop({ default: '' }) readonly busca!: string
-  @Prop({ default: true }) readonly permiteInativos!: boolean
-  @Prop({ default: false }) readonly mostrarInativos!: boolean
+  @Prop({ type: Boolean, default: true }) readonly permiteInativos!: boolean
+  @Prop({ type: Boolean, default: false }) readonly mostrarInativos!: boolean
   @Prop({ default: 'Nenhum registro encontrado com esses filtros.' }) readonly textoVazio!: string
   @Prop({ default: '' }) readonly apoioVazio!: string
-  @Prop({ default: false }) readonly temMais!: boolean
+  @Prop({ type: Boolean, default: false }) readonly temMais!: boolean
   @Prop({ default: 0 }) readonly restantes!: number
-  @Prop({ default: false }) readonly carregandoMais!: boolean
+  @Prop({ type: Boolean, default: false }) readonly carregandoMais!: boolean
   @Prop({ default: '' }) readonly erroMais!: string
   /** `totalCount` do filtro; mostra "N registros" abaixo da lista. */
   @Prop({ default: null }) readonly total!: number | null
   /** Sem "Editar" nem Inativar/Reativar (Veterinário e Observador em leitura). */
-  @Prop({ default: false }) readonly somenteLeitura!: boolean
+  @Prop({ type: Boolean, default: false }) readonly somenteLeitura!: boolean
   /** Itens extras do menu "…" além de Histórico e Inativar/Reativar. */
   @Prop({ default: () => [] }) readonly acoesExtras!: AcaoMenuCrud[]
   /** Mostra o item "Histórico" no menu. */
-  @Prop({ default: true }) readonly comHistorico!: boolean
+  @Prop({ type: Boolean, default: true }) readonly comHistorico!: boolean
   /** Define se a linha está inativa (padrão: `active === false` ou `status === 'INACTIVE'`). */
   @Prop({ default: () => (l: Linha): boolean => l.active === false || l.status === 'INACTIVE' }) readonly estaInativa!: (linha: Linha) => boolean
 

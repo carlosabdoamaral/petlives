@@ -34,7 +34,7 @@ export default class ModalAlerta extends Vue {
   @Prop({ required: true }) readonly alerta!: AlertDto
   @Prop({ default: 'resolver' }) readonly modo!: 'resolver' | 'descartar'
   @Prop({ default: () => [] }) readonly motivos!: MotivoDescarte[]
-  @Prop({ default: false }) readonly salvando!: boolean
+  @Prop({ type: Boolean, default: false }) readonly salvando!: boolean
   @Prop({ default: '' }) readonly erro!: string
 
   codigo = ''

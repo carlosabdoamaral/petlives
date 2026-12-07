@@ -22,7 +22,7 @@ import BotaoPl from './BotaoPl.vue'
 export default class EstadoErro extends Vue {
   @Prop({ default: '' }) readonly mensagem!: string
   @Prop({ default: null }) readonly correlationId!: string | null
-  @Prop({ default: true }) readonly repetivel!: boolean
+  @Prop({ type: Boolean, default: true }) readonly repetivel!: boolean
 
   get texto(): string {
     return this.mensagem || 'Não foi possível carregar os dados. Verifique a conexão e tente de novo.'

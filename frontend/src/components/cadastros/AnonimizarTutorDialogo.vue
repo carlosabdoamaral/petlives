@@ -48,7 +48,7 @@ import { MOTIVOS_ANONIMIZACAO, confirmacaoNomeValida, montarPedidoAnonimizacao, 
 @Component({ components: { BotaoPl, CampoArea, CampoSelect, CampoTexto, FaixaAviso, ModalDialogo }, emits: ['confirmar', 'fechar'] })
 export default class AnonimizarTutorDialogo extends Vue {
   @Prop({ required: true }) readonly tutor!: TutorDto
-  @Prop({ default: false }) readonly processando!: boolean
+  @Prop({ type: Boolean, default: false }) readonly processando!: boolean
   @Prop({ default: '' }) readonly erro!: string
 
   readonly opcoesMotivo: OpcaoUi[] = MOTIVOS_ANONIMIZACAO.map((m) => ({ valor: m.valor, rotulo: m.rotulo }))

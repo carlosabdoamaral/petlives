@@ -33,7 +33,7 @@ import { formatarDataHora } from '@/utils/formatacao'
 export default class ListaSugestoes extends Vue {
   @Prop({ default: () => [] }) readonly sugestoes!: CatalogSuggestionDto[]
   @Prop({ default: 0 }) readonly total!: number
-  @Prop({ default: false }) readonly carregando!: boolean
+  @Prop({ type: Boolean, default: false }) readonly carregando!: boolean
   @Prop({ default: '' }) readonly erro!: string
   readonly formatarDataHora = formatarDataHora
 

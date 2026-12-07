@@ -71,7 +71,7 @@ export default class LinhaAfericao extends Vue {
   @Prop({ default: '' }) readonly avisoInformativo!: string
   @Prop({ default: null }) readonly limite!: LimiteRigido | null
   @Prop({ default: '' }) readonly erro!: string
-  @Prop({ default: false }) readonly gravando!: boolean
+  @Prop({ type: Boolean, default: false }) readonly gravando!: boolean
   @Prop({ default: 'decimal' }) readonly inputmode!: string
   @Prop({ default: '' }) readonly salvoEm!: string
   @Prop({ default: '' }) readonly idBase!: string

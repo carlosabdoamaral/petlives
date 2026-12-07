@@ -58,7 +58,7 @@ import { FILTROS_LINHA_DO_TEMPO } from '@/utils/linhaDoTempo'
 @Component({ components: { GraficoPeso, LinhaDoTempo, ModalCorrigirRegistro }, emits: ['alertas-mudaram'] })
 export default class AbaHistorico extends Vue {
   @Prop({ required: true }) readonly animal!: AnimalDetail
-  @Prop({ default: false }) readonly podeCorrigir!: boolean
+  @Prop({ type: Boolean, default: false }) readonly podeCorrigir!: boolean
 
   readonly layout = LayoutStore.instancia
 

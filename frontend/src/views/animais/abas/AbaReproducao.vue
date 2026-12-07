@@ -130,7 +130,7 @@ import { uuidV7 } from '@/utils/uuid'
 @Component({ components: { RouterLink, BuscaSelecao, Cartao, BotaoPl, Carregando, EstadoErro, EstadoVazio, FaixaAviso, Icone, PainelLateral, CampoSelect, CampoTexto, CampoArea, ControleSegmentado, SeloCorrigida } })
 export default class AbaReproducao extends Vue {
   @Prop({ required: true }) readonly animal!: AnimalDetail
-  @Prop({ default: false }) readonly podeRegistrar!: boolean
+  @Prop({ type: Boolean, default: false }) readonly podeRegistrar!: boolean
 
   readonly layout = LayoutStore.instancia
 

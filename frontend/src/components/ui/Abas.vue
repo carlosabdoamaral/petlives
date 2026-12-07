@@ -37,7 +37,7 @@ export default class Abas extends Vue {
   @Prop({ required: true }) readonly abas!: AbaUi[]
   @Prop({ required: true }) readonly modelValue!: string
   @Prop({ required: true }) readonly rotulo!: string
-  @Prop({ default: false }) readonly semPainel!: boolean
+  @Prop({ type: Boolean, default: false }) readonly semPainel!: boolean
   readonly uid = novoId('abas')
 
   get indiceAtivo(): number {

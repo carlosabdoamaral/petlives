@@ -54,10 +54,10 @@ export default class BuscaSelecao extends Vue {
   @Prop({ required: true }) readonly rotulo!: string
   @Prop({ default: () => [] }) readonly opcoes!: OpcaoBusca[]
   @Prop({ default: null }) readonly selecionado!: OpcaoBusca | null
-  @Prop({ default: false }) readonly carregando!: boolean
+  @Prop({ type: Boolean, default: false }) readonly carregando!: boolean
   @Prop({ default: '' }) readonly erro!: string
-  @Prop({ default: false }) readonly obrigatorio!: boolean
-  @Prop({ default: false }) readonly desabilitado!: boolean
+  @Prop({ type: Boolean, default: false }) readonly obrigatorio!: boolean
+  @Prop({ type: Boolean, default: false }) readonly desabilitado!: boolean
   @Prop({ default: 'Digite para buscar' }) readonly placeholder!: string
   @Prop({ default: 'Nada encontrado.' }) readonly vazioTexto!: string
   @Prop({ default: 2 }) readonly minimo!: number

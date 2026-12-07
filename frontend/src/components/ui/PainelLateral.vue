@@ -28,7 +28,7 @@ import { novoId } from '@/utils/ids'
 export default class PainelLateral extends Vue {
   @Prop({ required: true }) readonly titulo!: string
   @Prop({ default: '' }) readonly contexto!: string
-  @Prop({ default: true }) readonly permiteFechar!: boolean
+  @Prop({ type: Boolean, default: true }) readonly permiteFechar!: boolean
   readonly idTitulo = novoId('painel-titulo')
   readonly idContexto = novoId('painel-contexto')
 }

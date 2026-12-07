@@ -63,7 +63,7 @@ export interface PedidoCorrecao {
 export default class ModalCorrigirRegistro extends Vue {
   @Prop({ required: true }) readonly medicao!: TimelineMeasurement
   @Prop({ default: '' }) readonly nomeAnimal!: string
-  @Prop({ default: false }) readonly salvando!: boolean
+  @Prop({ type: Boolean, default: false }) readonly salvando!: boolean
   @Prop({ default: '' }) readonly erro!: string
   @Prop({ default: null }) readonly limite!: LimiteRigido | null
 

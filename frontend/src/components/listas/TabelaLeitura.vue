@@ -69,15 +69,15 @@ export default class TabelaLeitura extends Vue {
   @Prop({ default: 'id' }) readonly chaveLinha!: string
   /** Nome acessível da tabela. */
   @Prop({ required: true }) readonly rotuloTabela!: string
-  @Prop({ default: false }) readonly carregando!: boolean
+  @Prop({ type: Boolean, default: false }) readonly carregando!: boolean
   @Prop({ default: '' }) readonly erro!: string
   @Prop({ default: null }) readonly correlationId!: string | null
   @Prop({ default: 'Nenhum registro encontrado com esses filtros.' }) readonly textoVazio!: string
   @Prop({ default: '' }) readonly apoioVazio!: string
   @Prop({ default: 'search' }) readonly iconeVazio!: NomeIcone
-  @Prop({ default: false }) readonly temMais!: boolean
+  @Prop({ type: Boolean, default: false }) readonly temMais!: boolean
   @Prop({ default: 0 }) readonly restantes!: number
-  @Prop({ default: false }) readonly carregandoMais!: boolean
+  @Prop({ type: Boolean, default: false }) readonly carregandoMais!: boolean
   @Prop({ default: '' }) readonly erroMais!: string
   /** `totalCount` do filtro; mostra "N registros" abaixo da lista. */
   @Prop({ default: null }) readonly total!: number | null

@@ -49,17 +49,17 @@ export default class CampoTexto extends Vue {
   @Prop({ default: '' }) readonly modelValue!: string | number | null
   @Prop({ required: true }) readonly rotulo!: string
   @Prop({ default: 'text' }) readonly tipo!: string
-  @Prop({ default: false }) readonly obrigatorio!: boolean
+  @Prop({ type: Boolean, default: false }) readonly obrigatorio!: boolean
   @Prop({ default: '' }) readonly erro!: string
   @Prop({ default: '' }) readonly apoio!: string
   @Prop({ default: '' }) readonly placeholder!: string
-  @Prop({ default: false }) readonly desabilitado!: boolean
-  @Prop({ default: false }) readonly somenteLeitura!: boolean
+  @Prop({ type: Boolean, default: false }) readonly desabilitado!: boolean
+  @Prop({ type: Boolean, default: false }) readonly somenteLeitura!: boolean
   @Prop({ default: '' }) readonly autocomplete!: string
   @Prop({ default: '' }) readonly inputmode!: string
   @Prop({ default: 0 }) readonly maxlength!: number
   @Prop({ default: '' }) readonly nome!: string
-  @Prop({ default: false }) readonly revelavel!: boolean
+  @Prop({ type: Boolean, default: false }) readonly revelavel!: boolean
   /** Id do input; padrão gerado (único). */
   @Prop({ default: '' }) readonly idCampo!: string
 

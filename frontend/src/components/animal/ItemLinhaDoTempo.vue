@@ -75,7 +75,7 @@ import { detalheDoItem, linhaDeAutoria, ordenarAfericoes, podeCorrigirValor, res
 export default class ItemLinhaDoTempo extends Vue {
   @Prop({ required: true }) readonly item!: TimelineItem
   /** Mostra "Corrigir" nas aferições (Admin e Veterinário). */
-  @Prop({ default: false }) readonly podeCorrigir!: boolean
+  @Prop({ type: Boolean, default: false }) readonly podeCorrigir!: boolean
 
   readonly linhaDeAutoria = linhaDeAutoria
 

@@ -43,7 +43,7 @@ export default class AvaliacaoChecklist extends Vue {
   @Prop({ default: () => ({}) }) readonly respostas!: RespostasAmbiente
   /** Erros por id do item. */
   @Prop({ default: () => ({}) }) readonly erros!: Record<string, string>
-  @Prop({ default: false }) readonly desabilitado!: boolean
+  @Prop({ type: Boolean, default: false }) readonly desabilitado!: boolean
 
   readonly uid = novoId('amb')
   readonly opcoesNota: OpcaoUi[] = (Object.keys(ROTULO_NOTA_AMBIENTE) as NotaAmbiente[]).map((n) => ({ valor: n, rotulo: ROTULO_NOTA_AMBIENTE[n] }))

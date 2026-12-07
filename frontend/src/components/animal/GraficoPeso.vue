@@ -89,7 +89,7 @@ export default class GraficoPeso extends Vue {
   @Prop({ default: null }) readonly serie!: SeriesResponse | null
   @Prop({ default: 'WEIGHT' }) readonly tipo!: TipoSerie
   @Prop({ default: '1a' }) readonly periodo!: PeriodoGrafico
-  @Prop({ default: false }) readonly carregando!: boolean
+  @Prop({ type: Boolean, default: false }) readonly carregando!: boolean
   @Prop({ default: '' }) readonly erro!: string
 
   readonly LARGURA = 760

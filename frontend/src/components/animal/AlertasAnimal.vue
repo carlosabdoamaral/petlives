@@ -50,11 +50,11 @@ import { novoId } from '@/utils/ids'
 @Component({ components: { BotaoPl, Carregando, EstadoErro, Icone, SeloSeveridade, SeloEstadoAlerta }, emits: ['reconhecer', 'resolver', 'descartar', 'repetir'] })
 export default class AlertasAnimal extends Vue {
   @Prop({ default: () => [] }) readonly alertas!: AlertDto[]
-  @Prop({ default: false }) readonly podeTratar!: boolean
-  @Prop({ default: false }) readonly carregando!: boolean
+  @Prop({ type: Boolean, default: false }) readonly podeTratar!: boolean
+  @Prop({ type: Boolean, default: false }) readonly carregando!: boolean
   @Prop({ default: '' }) readonly erro!: string
   @Prop({ default: null }) readonly ocupadoId!: string | null
-  @Prop({ default: false }) readonly colapsavel!: boolean
+  @Prop({ type: Boolean, default: false }) readonly colapsavel!: boolean
 
   readonly idTitulo = novoId('alertas-titulo')
   readonly idCorpo = novoId('alertas-corpo')

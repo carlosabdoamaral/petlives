@@ -1,6 +1,7 @@
 package com.carlosamaral.petlives.registry.adapter.persistence
 
 import com.carlosamaral.petlives.registry.application.AnimalIdentifierDto
+import com.carlosamaral.petlives.registry.application.AlertCountsDto
 import com.carlosamaral.petlives.registry.application.AnimalRefDto
 import com.carlosamaral.petlives.registry.application.BreedRefDto
 import com.carlosamaral.petlives.shared.domain.Page
@@ -82,8 +83,11 @@ class AnimalReader(private val jdbc: JdbcClient, private val paginator: KeysetPa
         filter.speciesId?.let { where.append(" AND a.species_id = :speciesId"); params["speciesId"] = it }
         filter.tutorId?.let { where.append(" AND a.tutor_id = :tutorId"); params["tutorId"] = it }
         where.append(" AND a.status = :status"); params["status"] = filter.status
-        // Alertas ainda não existem nesta fase: nenhum animal tem alerta ativo.
-        if (filter.hasActiveAlerts == true) where.append(" AND FALSE")
+        // Alertas ativos (OPEN, ACKNOWLEDGED) do animal. TUTOR nunca vê alertas (contratos §2.3): "com alerta" não casa nada.
+        filter.hasActiveAlerts?.let { has ->
+            val exists = "EXISTS (SELECT 1 FROM alert al WHERE al.animal_id = a.id AND al.state IN ('OPEN', 'ACKNOWLEDGED'))"
+            if (scope.isTutor()) { if (has) where.append(" AND FALSE") } else where.append(if (has) " AND $exists" else " AND NOT $exists")
+        }
         filter.q?.takeIf { it.isNotBlank() }?.let {
             val tutorClause = if (filter.searchTutorName) " OR lower(COALESCE(t.name, '')) LIKE :q ESCAPE '\\'" else ""
             where.append(
@@ -100,6 +104,18 @@ class AnimalReader(private val jdbc: JdbcClient, private val paginator: KeysetPa
         val scoped = scope.animalFilter("a")
         return jdbc.sql("SELECT $select $joins WHERE a.id = :id AND a.deleted_at IS NULL AND ${scoped.sql}")
             .param("id", id).params(scoped.params).query { rs, _ -> map(rs) }.optional().orElse(null)
+    }
+
+    /** Alertas ativos por severidade, em lote (`AnimalSummary.activeAlerts`). TUTOR recebe zeros: não tem acesso a alertas. */
+    fun activeAlertCounts(ids: Collection<UUID>): Map<UUID, AlertCountsDto> {
+        if (ids.isEmpty() || scope.isTutor()) return emptyMap()
+        val raw = jdbc.sql(
+            "SELECT animal_id, severity, count(*) AS n FROM alert WHERE animal_id IN (:ids) AND state IN ('OPEN', 'ACKNOWLEDGED') GROUP BY animal_id, severity",
+        ).param("ids", ids.toSet()).query { rs, _ -> Triple(rs.uuid("animal_id"), rs.getString("severity"), rs.getInt("n")) }.list()
+        return raw.groupBy { it.first }.mapValues { (_, rows) ->
+            fun n(s: String) = rows.firstOrNull { it.second == s }?.third ?: 0
+            AlertCountsDto(critical = n("CRITICAL"), warning = n("WARNING"), info = n("INFO"))
+        }
     }
 
     /** Animais pelo id, sem filtro de escopo (o chamador decide o que expor). */

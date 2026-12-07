@@ -69,16 +69,18 @@ class AnimalService(
 
     fun list(filter: AnimalFilter, request: PageRequest): Page<AnimalSummaryDto> {
         val observer = scope.isObserver()
-        return reader.page(filter, request).map { summary(it, observer) }
+        val page = reader.page(filter, request)
+        val counts = reader.activeAlertCounts(page.items.map { it.id })
+        return page.map { summary(it, observer, counts[it.id] ?: AlertCountsDto()) }
     }
 
     fun get(id: UUID): AnimalDetailDto = detail(reader.find(id) ?: throw Problems.notFound("Animal não encontrado."))
 
-    fun summary(r: AnimalRow, redactTutor: Boolean): AnimalSummaryDto = AnimalSummaryDto(
+    fun summary(r: AnimalRow, redactTutor: Boolean, activeAlerts: AlertCountsDto = AlertCountsDto()): AnimalSummaryDto = AnimalSummaryDto(
         r.id, r.name, SpeciesRefDto(r.speciesId, r.speciesCode, r.speciesName), r.breedId?.let { BreedRefDto(it, r.breedName ?: "") }, r.breedKind, r.sex,
         r.birthDate, r.birthDateEstimated, AgeRules.ageMonths(r.birthDate, today()), AddressRef(r.addressId, r.addressName, r.companyId),
         if (redactTutor || r.tutorId == null) null else TutorRefDto(r.tutorId, r.tutorName ?: "", r.tutorPhone, r.tutorEmail),
-        redactTutor, r.status, AlertCountsDto(), r.validated,
+        redactTutor, r.status, activeAlerts, r.validated,
     )
 
     private fun detail(r: AnimalRow): AnimalDetailDto {
@@ -86,7 +88,7 @@ class AnimalService(
         val identifiers = reader.identifiers(r.id)
         val refs = reader.refs(listOfNotNull(r.motherId, r.fatherId))
         return AnimalDetailDto(
-            summary = summary(r, observer),
+            summary = summary(r, observer, reader.activeAlertCounts(listOf(r.id))[r.id] ?: AlertCountsDto()),
             version = r.version,
             coat = CoatDto(r.coatColorId?.let { CodeLabel(r.coatColorCode ?: "", r.coatColorName ?: "") }, r.coatPattern, r.hairType, r.markingsDescription),
             identifiers = identifiers,

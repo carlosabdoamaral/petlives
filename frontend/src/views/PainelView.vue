@@ -22,9 +22,10 @@
 
     <Cartao titulo="Central de alertas" class="central">
       <template #acoes>
-        <ControleSegmentado :opcoes="abas" :model-value="estado.aba" rotulo="Situação dos alertas" modo="abas" :compacto="true" @update:model-value="(v: string) => mudarAba(v as AbaAlertas)" />
+        <ControleSegmentado :opcoes="abas" :model-value="estado.aba" rotulo="Situação dos alertas" modo="abas" controla="painel-alertas" :compacto="true" @update:model-value="(v: string) => mudarAba(v as AbaAlertas)" />
       </template>
 
+      <div id="painel-alertas" role="tabpanel" :aria-label="`Alertas: ${rotuloAba}`">
       <EstadoErro v-if="alertas.erro && alertas.itens.length === 0" :mensagem="mensagemAlertas" :correlation-id="alertas.erro.correlationId" @repetir="recarregarAlertas" />
       <Carregando v-else-if="alertas.carregando && !alertas.carregado" />
       <EstadoVazio v-else-if="alertas.vazio" :titulo="textoVazioAlertas" icone="check-circle" />
@@ -41,10 +42,16 @@
         />
       </ul>
       <ListaCarregarMais :tem-mais="alertas.temMais" :restantes="alertas.restantes" :carregando="alertas.carregando" :erro="alertas.itens.length > 0 && alertas.erro ? mensagemAlertas : ''" :contagem="true" @carregar="alertas.carregarMais()" />
+      </div>
 
       <p class="rodape-alertas">Alertas são sinalizações de apoio; a conduta é do veterinário. Descartar exige motivo e fica na auditoria.</p>
     </Cartao>
 
+    <div v-if="!estado.painel && !estado.erroPainel" class="grade-3 inferior" aria-hidden="true">
+      <Carregando variante="cartao" :quantidade="3" />
+      <Carregando variante="cartao" :quantidade="3" />
+      <Carregando variante="cartao" :quantidade="3" />
+    </div>
     <div v-if="estado.painel" class="grade-3 inferior">
       <Cartao titulo="Agenda sanitária">
         <EstadoVazio v-if="estado.painel.sanitaryAgenda.length === 0" titulo="Nenhuma vacina atrasada ou a vencer em 30 dias." icone="calendar" />
@@ -294,7 +301,7 @@ export default class PainelView extends Vue {
 
 <style scoped>
 .resumo { align-items: stretch; }
-.pagina .central { padding: 16px 32px 24px; }
+.central { container-type: inline-size; }
 .lista-alertas { list-style: none; margin: 0; padding: 0; }
 .rodape-alertas { margin-top: 16px; font-size: var(--fs-small); color: var(--color-ink-3); }
 .inferior { align-items: stretch; }
@@ -309,7 +316,4 @@ export default class PainelView extends Vue {
 .aderencia-valor { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); font-size: 56px; line-height: 1; font-variant-numeric: tabular-nums; }
 .aderencia-texto { font-size: 15px; color: var(--color-ink-2); }
 .pendentes { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
-@media (max-width: 899px) {
-  .pagina .central { padding: 16px 20px 20px; }
-}
 </style>

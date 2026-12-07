@@ -7,7 +7,8 @@
     </EstadoVazio>
 
     <template v-else>
-      <table class="tabela so-largo" :aria-label="rotuloTabela" :aria-busy="carregando ? 'true' : undefined">
+      <div class="rolagem so-largo" role="region" tabindex="0" :aria-label="`Tabela ${rotuloTabela}`">
+      <table class="tabela" :aria-label="rotuloTabela" :aria-busy="carregando ? 'true' : undefined">
         <thead>
           <tr>
             <th v-for="c in colunas" :key="c.chave" scope="col" :style="c.largura ? { width: c.largura } : undefined">{{ c.rotulo }}</th>
@@ -23,6 +24,7 @@
           </tr>
         </tbody>
       </table>
+      </div>
 
       <ul class="cartoes so-estreito" :aria-label="rotuloTabela">
         <li v-for="linha in linhas" :key="String(linha[chaveLinha])" class="cartao-linha">
@@ -106,6 +108,7 @@ export default class TabelaLeitura extends Vue {
 
 <style scoped>
 .leitura { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.rolagem { overflow-x: auto; padding: 6px; margin: -6px; }
 .tabela { width: 100%; border-collapse: collapse; }
 th { text-align: left; padding: 10px 12px; font-size: var(--fs-small); font-weight: 700; color: var(--color-ink-3); border-bottom: 1px solid var(--color-line); white-space: nowrap; }
 td { padding: 12px; border-bottom: 1px solid var(--color-line); font-size: 15px; vertical-align: middle; }

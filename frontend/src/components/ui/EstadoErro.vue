@@ -1,5 +1,5 @@
 <template>
-  <FaixaAviso tom="atencao" icone="alert-triangle">
+  <FaixaAviso tom="atencao" icone="alert-triangle" role="alert">
     <span>{{ texto }}</span>
     <span v-if="correlationId" class="codigo">Código de suporte: {{ correlationId }}</span>
     <template v-if="repetivel" #acao>
@@ -16,7 +16,7 @@ import BotaoPl from './BotaoPl.vue'
 /**
  * Erro de carregamento: banner atenção com a mensagem padrão ("Não foi possível carregar os dados. Verifique a
  * conexão e tente de novo.") e botão "Tentar de novo" (emite `repetir`). `correlationId` (de `ProblemaApi`)
- * aparece como código de suporte.
+ * aparece como código de suporte. O banner é `role="alert"`: o leitor de tela anuncia a falha assim que ela surge.
  */
 @Component({ components: { FaixaAviso, BotaoPl }, emits: ['repetir'] })
 export default class EstadoErro extends Vue {

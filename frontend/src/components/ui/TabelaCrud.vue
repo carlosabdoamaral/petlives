@@ -1,5 +1,5 @@
 <template>
-  <section class="crud" @keydown.esc="menuAberto = null">
+  <section class="crud" @keydown.esc="fecharMenuComFoco">
     <div class="toolbar">
       <div class="busca">
         <label :for="idBusca" class="sr-only">Buscar</label>
@@ -20,7 +20,8 @@
     </EstadoVazio>
 
     <template v-else>
-      <table class="tabela so-largo" :aria-label="rotuloTabela" :aria-busy="carregando ? 'true' : undefined">
+      <div class="rolagem so-largo" role="region" tabindex="0" :aria-label="`Tabela ${rotuloTabela}`">
+      <table class="tabela" :aria-label="rotuloTabela" :aria-busy="carregando ? 'true' : undefined">
         <thead>
           <tr>
             <th v-for="c in colunas" :key="c.chave" scope="col" :style="c.largura ? { width: c.largura } : undefined">{{ c.rotulo }}</th>
@@ -43,12 +44,13 @@
                     :aria-label="`Mais ações para ${rotuloLinha(linha)}`"
                     aria-haspopup="true"
                     :aria-expanded="menuAberto === chaveDe(linha)"
-                    @click.stop="alternarMenu(linha)"
+                    @click.stop="alternarMenu(linha, $event)"
+                    @keydown.down.prevent="abrirMenuComFoco(linha, $event)"
                   >
                     <Icone nome="more" :tamanho="20" />
                   </button>
-                  <ul v-if="menuAberto === chaveDe(linha)" class="menu">
-                    <li v-for="i in itensMenu(linha)" :key="i.chave"><button type="button" @click="acionar(i.chave, linha)">{{ i.rotulo }}</button></li>
+                  <ul v-if="menuAberto === chaveDe(linha)" ref="menu" class="menu" role="menu" :style="estiloMenu" @keydown="aoTeclaMenu">
+                    <li v-for="i in itensMenu(linha)" :key="i.chave" role="none"><button type="button" role="menuitem" tabindex="-1" @click="acionar(i.chave, linha)">{{ i.rotulo }}</button></li>
                   </ul>
                 </div>
               </div>
@@ -56,6 +58,7 @@
           </tr>
         </tbody>
       </table>
+      </div>
 
       <ul class="cartoes so-estreito" :aria-label="rotuloTabela">
         <li v-for="linha in linhas" :key="String(linha[chaveLinha])" class="cartao-linha" :class="{ inativa: estaInativa(linha) }">
@@ -101,7 +104,7 @@ type Linha = Record<string, unknown>
 
 /**
  * Lista do padrão CRUD de Cadastros (telas.md §3.14): busca com debounce de 300 ms, "Mostrar inativos", filtros
- * por slot, tabela (cartões abaixo de 900 px), ações "Editar" + menu "…" (Histórico, Inativar/Reativar) e
+ * por slot, tabela em região rolável (cartões abaixo de 900 px), ações "Editar" + menu "…" (teclado: setas, Esc devolve o foco) e
  * "Carregar mais" por cursor (ADR-008). É controlada: o pai carrega os dados (ex.: com `PaginadorCursor`).
  *
  * Props principais: `colunas` (ColunaCrud[]), `linhas`, `carregando`, `erro`, `temMais/restantes/carregandoMais`.
@@ -145,6 +148,9 @@ export default class TabelaCrud extends Vue {
   readonly idBusca = novoId('busca')
   textoBusca = ''
   menuAberto: string | null = null
+  /** Posição (fixa, em px) do menu aberto: calculada a partir do botão para não ser cortada pela rolagem da tabela. */
+  estiloMenu: Record<string, string> = {}
+  private botaoMenu: HTMLElement | null = null
   private temporizador: ReturnType<typeof setTimeout> | null = null
 
   created(): void {
@@ -152,9 +158,13 @@ export default class TabelaCrud extends Vue {
   }
   mounted(): void {
     document.addEventListener('click', this.fecharMenu)
+    window.addEventListener('resize', this.fecharMenu)
+    window.addEventListener('scroll', this.fecharMenu, true)
   }
   beforeUnmount(): void {
     document.removeEventListener('click', this.fecharMenu)
+    window.removeEventListener('resize', this.fecharMenu)
+    window.removeEventListener('scroll', this.fecharMenu, true)
     if (this.temporizador) clearTimeout(this.temporizador)
   }
 
@@ -198,12 +208,70 @@ export default class TabelaCrud extends Vue {
     return itens
   }
 
-  alternarMenu(linha: Linha): void {
+  alternarMenu(linha: Linha, e?: Event): void {
     const k = this.chaveDe(linha)
-    this.menuAberto = this.menuAberto === k ? null : k
+    if (this.menuAberto === k) {
+      this.menuAberto = null
+      return
+    }
+    this.botaoMenu = (e?.currentTarget as HTMLElement | null) ?? null
+    this.posicionarMenu(linha)
+    this.menuAberto = k
+    this.focarItem(0)
+  }
+  /** Seta para baixo no botão "…": abre o menu (se fechado) e leva o foco ao primeiro item. */
+  abrirMenuComFoco(linha: Linha, e: Event): void {
+    if (this.menuAberto !== this.chaveDe(linha)) this.alternarMenu(linha, e)
+    else this.focarItem(0)
+  }
+  /** `position: fixed` ancorado no botão "…" (abre para cima se faltar espaço embaixo). */
+  private posicionarMenu(linha: Linha): void {
+    const r = this.botaoMenu?.getBoundingClientRect()
+    if (!r) {
+      this.estiloMenu = {}
+      return
+    }
+    const altura = this.itensMenu(linha).length * 44 + 12
+    const abreAcima = r.bottom + 4 + altura > window.innerHeight && r.top - 4 - altura > 0
+    this.estiloMenu = { position: 'fixed', right: `${Math.max(window.innerWidth - r.right, 8)}px`, top: `${abreAcima ? r.top - 4 - altura : r.bottom + 4}px` }
+  }
+  private focarItem(indice: number): void {
+    void this.$nextTick(() => {
+      const itens = (this.$refs.menu as HTMLElement | HTMLElement[] | undefined)
+      const menu = Array.isArray(itens) ? itens[0] : itens
+      const botoes = menu ? Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')) : []
+      if (botoes.length === 0) return
+      botoes[(indice + botoes.length) % botoes.length]?.focus()
+    })
+  }
+  aoTeclaMenu(e: KeyboardEvent): void {
+    const itens = Array.from((e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role="menuitem"]'))
+    const atual = itens.indexOf(document.activeElement as HTMLElement)
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      itens[(atual + 1) % itens.length]?.focus()
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      itens[(atual - 1 + itens.length) % itens.length]?.focus()
+    } else if (e.key === 'Home') {
+      e.preventDefault()
+      itens[0]?.focus()
+    } else if (e.key === 'End') {
+      e.preventDefault()
+      itens[itens.length - 1]?.focus()
+    } else if (e.key === 'Tab') {
+      this.menuAberto = null
+    }
+  }
+  /** Esc fecha o menu e devolve o foco ao botão "…". */
+  fecharMenuComFoco(): void {
+    if (this.menuAberto === null) return
+    this.menuAberto = null
+    this.botaoMenu?.focus()
   }
   acionar(chave: string, linha: Linha): void {
     this.menuAberto = null
+    this.botaoMenu?.focus()
     this.$emit('acao', { chave, linha })
   }
   aoDigitar(e: Event): void {
@@ -237,7 +305,8 @@ tr.inativa td { color: var(--color-ink-3); }
 .menu-wrap { position: relative; }
 .mais { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--color-ink-2); display: inline-flex; align-items: center; justify-content: center; }
 .mais:hover, .mais[aria-expanded='true'] { background: var(--color-sand); }
-.menu { position: absolute; right: 0; top: 44px; z-index: 5; min-width: 180px; margin: 0; padding: 6px; list-style: none; background: var(--color-surface); border-radius: 16px; box-shadow: var(--shadow-card), var(--shadow-hairline); text-align: left; }
+.rolagem { overflow-x: auto; padding: 6px; margin: -6px; }
+.menu { position: fixed; z-index: 30; min-width: 180px; margin: 0; padding: 6px; list-style: none; background: var(--color-surface); border-radius: 16px; box-shadow: var(--shadow-card), var(--shadow-hairline); text-align: left; }
 .menu button { width: 100%; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: transparent; text-align: left; font-size: 15px; }
 .menu button:hover { background: var(--color-sand); }
 

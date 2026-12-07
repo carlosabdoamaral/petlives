@@ -129,6 +129,14 @@ export default class LinhaAlerta extends Vue {
 .resolver { grid-column: 2 / -1; display: flex; flex-direction: column; gap: 12px; padding: 4px 0 4px; max-width: 560px; }
 .botoes { display: flex; gap: 10px; flex-wrap: wrap; }
 
+/* Em coluna estreita (container .central do Painel, 900 a 1199 px de tela) as ações descem para a 2ª linha. */
+@media (min-width: 900px) {
+  @container (max-width: 860px) {
+    .linha.com-acoes { grid-template-columns: 120px minmax(0, 1fr) 128px; }
+    .linha.com-acoes .col-acoes { grid-column: 2 / -1; grid-row: 2; justify-content: flex-start; }
+  }
+}
+
 @media (max-width: 899px) {
   .linha, .linha.com-acoes { grid-template-columns: auto minmax(0, 1fr); padding: 16px 0; }
   .col-severidade { grid-column: 1; grid-row: 1; }

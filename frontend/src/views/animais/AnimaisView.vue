@@ -9,20 +9,23 @@
     <Cartao tag="section">
       <form class="filtros" role="search" aria-label="Buscar animais" @submit.prevent="buscarAgora">
         <CampoTexto v-model="busca" class="busca" rotulo="Buscar" tipo="search" :placeholder="placeholderBusca" autocomplete="off" />
-        <CampoSelect v-model="local" rotulo="Local" :opcoes="opcoesLocal" placeholder="Todos os locais" />
-        <CampoSelect v-model="especie" rotulo="Espécie" :opcoes="opcoesEspecie" placeholder="Todas as espécies" />
-        <CampoSelect v-model="situacao" rotulo="Situação" :opcoes="opcoesSituacao" />
+        <FiltroSelect v-model="local" rotulo="Local" :opcoes="opcoesLocal" />
+        <FiltroSelect v-model="especie" rotulo="Espécie" :opcoes="opcoesEspecie" />
+        <FiltroSelect :model-value="situacao" rotulo="Situação" :opcoes="opcoesSituacao" @update:model-value="(v: string) => (situacao = v as SituacaoAnimal)" />
       </form>
+      <p v-if="paginador.carregado && !paginador.vazio" class="total" aria-live="polite">{{ textoTotal }}</p>
 
       <Carregando v-if="paginador.carregando && !paginador.carregado" :quantidade="6" />
       <EstadoErro v-else-if="paginador.erro && paginador.itens.length === 0" :mensagem="mensagemErro" @repetir="recarregar" />
-      <EstadoVazio v-else-if="paginador.vazio && temFiltro" titulo="Nenhum animal encontrado." apoio="Tente outro nome ou limpe os filtros." />
+      <EstadoVazio v-else-if="paginador.vazio && temFiltro" titulo="Nenhum animal encontrado." apoio="Tente outro nome ou limpe os filtros.">
+        <template #acao><BotaoPl variante="tonal" :tamanho="48" @click="limparFiltros">Limpar filtros</BotaoPl></template>
+      </EstadoVazio>
       <EstadoVazio v-else-if="paginador.vazio" titulo="Nenhum animal cadastrado ainda." apoio="Os animais dentro do seu escopo aparecem aqui.">
         <template v-if="sessao.pode('animal.cadastrar')" #acao>
           <BotaoPl :tamanho="48" icone="plus" para="/animais/novo">Cadastrar animal</BotaoPl>
         </template>
       </EstadoVazio>
-      <div v-else class="rolagem">
+      <div v-else class="rolagem" role="region" tabindex="0" aria-label="Tabela de animais">
         <table class="tabela">
           <caption class="sr-only">Animais ({{ paginador.totalCount }} no total)</caption>
           <thead>
@@ -32,10 +35,12 @@
           </thead>
           <tbody>
             <tr v-for="a in paginador.itens" :key="a.id">
-              <th scope="row" class="nome" data-rotulo="Nome">
-                <Avatar :nome="a.name" :tamanho="40" tom="pinho" />
-                <RouterLink :to="`/animais/${a.id}`">{{ a.name }}</RouterLink>
-                <span v-if="a.status !== 'ACTIVE'" class="situacao">{{ rotuloSituacao(a.status) }}</span>
+              <th scope="row" class="celula-nome" data-rotulo="Nome">
+                <div class="nome">
+                  <Avatar :nome="a.name" :tamanho="40" tom="pinho" />
+                  <RouterLink :to="`/animais/${a.id}`">{{ a.name }}</RouterLink>
+                  <span v-if="a.status !== 'ACTIVE'" class="situacao">{{ rotuloSituacao(a.status) }}</span>
+                </div>
               </th>
               <td data-rotulo="Espécie e raça">{{ especieRaca(a) }}</td>
               <td data-rotulo="Sexo">{{ rotuloSexo(a.sex) }}</td>
@@ -61,7 +66,7 @@ import Avatar from '@/components/ui/Avatar.vue'
 import BotaoPl from '@/components/ui/BotaoPl.vue'
 import CabecalhoPagina from '@/components/ui/CabecalhoPagina.vue'
 import Cartao from '@/components/ui/Cartao.vue'
-import CampoSelect from '@/components/ui/CampoSelect.vue'
+import FiltroSelect from '@/components/filtros/FiltroSelect.vue'
 import CampoTexto from '@/components/ui/CampoTexto.vue'
 import Carregando from '@/components/ui/Carregando.vue'
 import EstadoErro from '@/components/ui/EstadoErro.vue'
@@ -82,9 +87,9 @@ import { formatarIdadeCurta } from '@/utils/formatacao'
 /**
  * Lista de animais (telas.md §3.6, N1): busca por nome, identificação ou tutor (o backend ignora o tutor para o
  * Observador), filtros Local, Espécie e Situação, "Carregar mais" por cursor e linha que abre a ficha.
- * Tabela vira lista de cartões abaixo de 900 px.
+ * Tabela vira lista de cartões abaixo de 900 px (cada célula com seu rótulo via `data-rotulo`).
  */
-@Component({ components: { RouterLink, Avatar, BotaoPl, CabecalhoPagina, Cartao, CampoSelect, CampoTexto, Carregando, EstadoErro, EstadoVazio, ListaCarregarMais, SeloSeveridade } })
+@Component({ components: { RouterLink, Avatar, BotaoPl, CabecalhoPagina, Cartao, FiltroSelect, CampoTexto, Carregando, EstadoErro, EstadoVazio, ListaCarregarMais, SeloSeveridade } })
 export default class AnimaisView extends Vue {
   readonly titulo: string = PAGINAS.animais.titulo
   readonly sessao = SessaoStore.instancia
@@ -108,10 +113,15 @@ export default class AnimaisView extends Vue {
     return this.sessao.pode('tutor.verDadosPessoais') ? 'Nome, identificação ou tutor' : 'Nome ou identificação'
   }
   get opcoesLocal(): OpcaoUi[] {
-    return this.locais
+    return [{ valor: '', rotulo: 'Todos os locais' }, ...this.locais]
   }
   get opcoesEspecie(): OpcaoUi[] {
-    return (this.catalogo.dados?.species ?? []).map((s) => ({ valor: s.id, rotulo: s.name }))
+    return [{ valor: '', rotulo: 'Todas as espécies' }, ...(this.catalogo.dados?.species ?? []).map((s) => ({ valor: s.id, rotulo: s.name }))]
+  }
+  get textoTotal(): string {
+    const n = this.paginador.totalCount
+    const parcial = this.paginador.itens.length < n ? ` · mostrando ${this.paginador.itens.length}` : ''
+    return `${n} ${n === 1 ? 'animal' : 'animais'}${parcial}`
   }
   get temFiltro(): boolean {
     return this.busca.trim() !== '' || this.local !== '' || this.especie !== '' || this.situacao !== 'ACTIVE'
@@ -163,6 +173,15 @@ export default class AnimaisView extends Vue {
     this.recarregar()
   }
 
+  limparFiltros(): void {
+    if (this.espera) clearTimeout(this.espera)
+    this.busca = ''
+    this.local = ''
+    this.especie = ''
+    this.situacao = 'ACTIVE'
+    this.recarregar()
+  }
+
   buscarAgora(): void {
     if (this.espera) clearTimeout(this.espera)
     this.recarregar()
@@ -191,23 +210,26 @@ export default class AnimaisView extends Vue {
 </script>
 
 <style scoped>
-.filtros { display: grid; grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(150px, 1fr)); gap: 16px; align-items: end; margin-bottom: 20px; }
-.rolagem { overflow-x: auto; }
+.filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; align-items: end; margin-bottom: 12px; }
+.filtros .busca { grid-column: span 2; }
+.total { margin: 0 0 12px; font-size: var(--fs-support); color: var(--color-ink-3); }
+.rolagem { overflow-x: auto; padding: 6px; margin: -6px; }
 .tabela { width: 100%; border-collapse: collapse; }
 .tabela th, .tabela td { text-align: left; padding: 14px 10px; border-bottom: 1px solid var(--color-line); font-size: var(--fs-body); vertical-align: middle; }
-.tabela thead th { font-size: var(--fs-label); color: var(--color-ink-3); }
-.nome { display: flex; align-items: center; gap: 12px; font-weight: 700; flex-wrap: wrap; }
+.tabela thead th { font-size: var(--fs-small); font-weight: 700; color: var(--color-ink-3); }
+.celula-nome { font-weight: 700; }
+.nome { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .nome a { color: var(--color-ink); }
 .nome a:focus-visible, .nome a:hover { color: var(--color-pine); }
 .situacao { font-size: var(--fs-small); font-weight: 400; color: var(--color-ink-2); }
 .sem-alerta { font-size: var(--fs-support); color: var(--color-ink-3); }
 @media (max-width: 899px) {
-  .filtros { grid-template-columns: 1fr 1fr; }
   .filtros .busca { grid-column: 1 / -1; }
   .tabela thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .tabela, .tabela tbody, .tabela tr, .tabela td, .tabela th { display: block; }
   .tabela tr { padding: 14px 0; border-bottom: 1px solid var(--color-line); }
   .tabela th, .tabela td { border: 0; padding: 3px 0; font-size: var(--fs-support); }
-  .nome { font-size: var(--fs-lead); padding-bottom: 6px; }
+  .tabela td::before { content: attr(data-rotulo) ': '; color: var(--color-ink-3); font-size: var(--fs-small); }
+  .celula-nome { font-size: var(--fs-lead); padding-bottom: 6px; }
 }
 </style>

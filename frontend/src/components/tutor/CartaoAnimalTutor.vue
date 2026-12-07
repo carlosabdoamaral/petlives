@@ -60,8 +60,14 @@ export default class CartaoAnimalTutor extends Vue {
 .cabeca { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
 .foto { width: 56px; height: 56px; border-radius: 50%; background: var(--color-pine-light); color: var(--color-pine-dark); display: flex; align-items: center; justify-content: center; flex: none; }
 .nome { margin: 0; font-family: var(--font-display); font-weight: var(--display-weight); font-size: 26px; }
+/* Cartão inteiro clicável: o ::after do link cobre o cartão (um único link para leitores de tela). */
+.animal { position: relative; }
 .link { color: inherit; text-decoration: none; }
+.link::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius-card); }
 .link:hover { text-decoration: underline; }
+.animal:hover { box-shadow: var(--shadow-card), var(--shadow-hairline); }
+.link:focus-visible { outline: none; }
+.link:focus-visible::after { outline: var(--focus-ring); outline-offset: 2px; }
 .apoio { margin: 2px 0 0; color: var(--color-ink-2); }
 .info { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .info li { display: flex; gap: 8px; align-items: flex-start; }

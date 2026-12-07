@@ -5,7 +5,7 @@
     <IndicadorSincronizacao v-if="abertos.carregado" :estado="store.totalAbertos > 0 ? 'conflito' : 'sincronizado'" :quantidade="store.totalAbertos" />
 
     <div class="barra">
-      <ControleSegmentado :opcoes="abas" :model-value="estado.aba" rotulo="Situação dos conflitos" modo="abas" :compacto="true" @update:model-value="(v: string) => mudarAba(v as EstadoConflito)" />
+      <ControleSegmentado :opcoes="abas" :model-value="estado.aba" rotulo="Situação dos conflitos" modo="abas" controla="painel-conflitos" :compacto="true" @update:model-value="(v: string) => mudarAba(v as EstadoConflito)" />
       <div class="filtros">
         <FiltroSelect rotulo="Entidade" :opcoes="opcoesEntidade" :model-value="estado.entidade" @update:model-value="(v: string) => store.definirFiltros({ entidade: v })" />
         <FiltroSelect rotulo="Local" :opcoes="opcoesLocal" :model-value="estado.local" @update:model-value="(v: string) => store.definirFiltros({ local: v })" />
@@ -13,6 +13,7 @@
       </div>
     </div>
 
+    <div id="painel-conflitos" class="painel-aba" role="tabpanel" :aria-label="estado.aba === 'OPEN' ? 'Conflitos em aberto' : 'Conflitos resolvidos'">
     <EstadoErro v-if="paginador.erro && paginador.itens.length === 0" :mensagem="mensagemErro" :correlation-id="paginador.erro.correlationId" @repetir="store.carregar()" />
     <Carregando v-else-if="paginador.carregando && !paginador.carregado" />
     <Cartao v-else-if="paginador.vazio">
@@ -112,6 +113,7 @@
         </template>
       </section>
     </div>
+    </div>
   </div>
 </template>
 
@@ -149,7 +151,7 @@ const TIPOS: Record<TipoConflito, string> = {
  * Central de conflitos de sincronização (telas.md §3.13, contratos §8.3). Lista de registros em conflito à esquerda
  * (agrupados por registro: "2 campos divergentes") e comparação servidor × dispositivo à direita, com escolha por
  * cartão clicável (selecionado = borda + ícone + texto "Selecionado"). "Resolver conflito" envia um S3 por campo.
- * Abaixo de 900 px a lista ocupa a tela e o detalhe abre em seguida, com "Voltar".
+ * Abaixo de 1200 px (--bp-medium) a lista ocupa a tela e o detalhe abre em seguida, com "Voltar".
  */
 @Component({
   components: {
@@ -298,6 +300,7 @@ export default class SincronizacaoView extends Vue {
 </script>
 
 <style scoped>
+.painel-aba { display: flex; flex-direction: column; gap: var(--page-gap); min-width: 0; }
 .barra { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; }
 .filtros { display: flex; flex-wrap: wrap; gap: 12px; }
 .layout { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: var(--grid-gap); align-items: start; }
@@ -318,7 +321,7 @@ export default class SincronizacaoView extends Vue {
 .tipo { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--radius-badge-severity); background: var(--color-warning-bg); color: var(--color-warning); font-size: 13px; font-weight: 700; }
 .comparacao { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .comparacao th, .comparacao td { text-align: left; padding: 10px 12px; font-size: 15px; border-bottom: 1px solid var(--color-line); overflow-wrap: anywhere; vertical-align: top; }
-.comparacao thead th { font-size: var(--fs-small); color: var(--color-ink-3); }
+.comparacao thead th { font-size: var(--fs-small); font-weight: 700; color: var(--color-ink-3); }
 .comparacao tbody th { width: 28%; font-weight: 400; color: var(--color-ink-3); font-size: var(--fs-support); }
 .comparacao tbody tr:last-child th, .comparacao tbody tr:last-child td { border-bottom: 0; }
 .valor { font-weight: 700; }
@@ -339,12 +342,15 @@ fieldset:disabled .opcao { cursor: not-allowed; }
 .nota { font-size: var(--fs-small); color: var(--color-ink-3); }
 .acoes { display: flex; gap: 12px; flex-wrap: wrap; }
 
-@media (max-width: 899px) {
+/* Mestre-detalhe só cabe em 1200 px ou mais; abaixo, lista e detalhe se alternam com "Voltar". */
+@media (max-width: 1199px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
   .layout .detalhe { display: none; }
   .layout.detalhe-aberto .lista { display: none; }
   .layout.detalhe-aberto .detalhe { display: flex; }
   .voltar { display: inline-flex; }
+}
+@media (max-width: 899px) {
   .campo { padding: 16px; }
   /* Tabela vira dois cartões empilhados: Servidor e Dispositivo. */
   .comparacao, .comparacao tbody, .comparacao tr, .comparacao th, .comparacao td { display: block; width: 100%; }

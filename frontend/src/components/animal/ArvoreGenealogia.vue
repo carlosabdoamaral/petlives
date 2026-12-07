@@ -1,5 +1,5 @@
 <template>
-  <div class="arvore-wrap">
+  <div class="arvore-wrap" role="region" tabindex="0" aria-label="Árvore genealógica; role a lateral para ver todas as gerações">
     <div class="arvore" role="list" :aria-label="`Genealogia de ${raiz.animal ? raiz.animal.name : 'animal'}: ${geracoes} gerações de ancestrais`" :style="estiloGrade">
       <div
         v-for="c in celulas"
@@ -67,7 +67,7 @@ export default class ArvoreGenealogia extends Vue {
 </script>
 
 <style scoped>
-.arvore-wrap { overflow-x: auto; }
+.arvore-wrap { overflow-x: auto; padding: 6px; margin: -6px; }
 .arvore { display: grid; gap: 12px 28px; min-width: 760px; }
 .celula { display: flex; align-items: center; min-width: 0; }
 .no { position: relative; display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: 64px; padding: 10px 14px; border-radius: 16px; background: var(--color-sand); color: var(--color-ink); text-decoration: none; box-shadow: var(--shadow-hairline); }
@@ -79,7 +79,7 @@ a.no:focus-visible { outline: 3px solid var(--color-pine); outline-offset: 2px; 
 .papel { font-size: var(--fs-label); color: var(--color-ink-3); }
 .nome { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
 .detalhe { font-size: var(--fs-small); color: var(--color-ink-2); }
-.selo-externo, .fora { align-self: flex-start; margin-top: 2px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--color-offline-bg); color: var(--color-offline); }
+.selo-externo, .fora { align-self: flex-start; margin-top: 2px; padding: 1px 8px; border-radius: 999px; font-size: var(--fs-label); font-weight: 700; background: var(--color-offline-bg); color: var(--color-offline); }
 .fora { background: var(--color-warning-bg); color: var(--color-warning); }
 .filhos { margin-top: 24px; }
 .filhos h3 { font-size: 16px; margin: 0 0 8px; }

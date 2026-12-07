@@ -1,5 +1,5 @@
 <template>
-  <aside class="alertas" :aria-labelledby="idTitulo">
+  <Cartao tag="aside" class="alertas" :aria-labelledby="idTitulo">
     <button v-if="colapsavel" type="button" class="cabeca cabeca-botao" :aria-expanded="aberto" :aria-controls="idCorpo" @click="aberto = !aberto">
       <h2 :id="idTitulo">Alertas ativos <span v-if="alertas.length" class="contagem">({{ alertas.length }})</span></h2>
       <Icone :nome="aberto ? 'chevron-up' : 'chevron-down'" :tamanho="20" />
@@ -25,13 +25,14 @@
       </ul>
       <p v-if="alertas.length" class="nota">Alertas são sinalizações de apoio; a conduta é do veterinário.</p>
     </div>
-  </aside>
+  </Cartao>
 </template>
 
 <script lang="ts">
 import { Component, Prop, Vue } from 'vue-facing-decorator'
 import LinhaAlerta from '@/components/alertas/LinhaAlerta.vue'
 import Carregando from '@/components/ui/Carregando.vue'
+import Cartao from '@/components/ui/Cartao.vue'
 import EstadoErro from '@/components/ui/EstadoErro.vue'
 import Icone from '@/components/ui/Icone.vue'
 import type { AlertDto } from '@/types/alertaDto'
@@ -43,7 +44,7 @@ import { novoId } from '@/utils/ids'
  * para o contêiner, que chama `services/alertas.ts`. `podeTratar` esconde as ações; `ocupados` (ids) desativa as
  * linhas com requisição em andamento. Abaixo de 900 px o contêiner o coloca antes das abas e `colapsavel` o recolhe.
  */
-@Component({ components: { LinhaAlerta, Carregando, EstadoErro, Icone }, emits: ['reconhecer', 'resolver', 'descartar', 'repetir'] })
+@Component({ components: { LinhaAlerta, Cartao, Carregando, EstadoErro, Icone }, emits: ['reconhecer', 'resolver', 'descartar', 'repetir'] })
 export default class AlertasAnimal extends Vue {
   @Prop({ default: () => [] }) readonly alertas!: AlertDto[]
   @Prop({ type: Boolean, default: false }) readonly podeTratar!: boolean
@@ -59,7 +60,6 @@ export default class AlertasAnimal extends Vue {
 </script>
 
 <style scoped>
-.alertas { background: var(--color-surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 24px 28px; min-width: 0; }
 .cabeca { display: flex; align-items: center; justify-content: space-between; width: 100%; }
 .cabeca-botao { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; color: inherit; font: inherit; min-height: 44px; }
 .cabeca h2 { font-size: var(--fs-h2); margin: 0; }

@@ -109,7 +109,7 @@ export default class ResumoRelatorio extends Vue {
 .titulo { margin: 0; font-family: var(--font-display); font-weight: var(--display-weight); font-size: 22px; }
 .tabela { width: 100%; border-collapse: collapse; font-size: 15px; }
 .tabela th, .tabela td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--color-sand); }
-.tabela thead th { font-size: 13px; color: var(--color-ink-2); }
+.tabela thead th { font-size: var(--fs-small); font-weight: 700; color: var(--color-ink-3); }
 .tabela tbody th { font-weight: 400; }
 .num { text-align: right !important; font-variant-numeric: tabular-nums; }
 .ambiente { display: flex; align-items: center; gap: 8px; margin: 0; }

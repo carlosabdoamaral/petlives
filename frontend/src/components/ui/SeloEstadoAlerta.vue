@@ -37,7 +37,7 @@ export default class SeloEstadoAlerta extends Vue {
 
 <style scoped>
 .selo { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--radius-badge-state); border: 1.5px solid transparent; font-size: 13px; font-weight: 700; line-height: 1.25; white-space: nowrap; }
-.aberto { background: var(--color-ink); color: #fff; border-color: var(--color-ink); }
+.aberto { background: var(--color-ink); color: var(--color-on-ink); border-color: var(--color-ink); }
 .reconhecido { background: var(--color-surface); color: var(--color-ink); border-color: var(--color-ink); }
 .descartado { background: var(--color-sand); color: var(--color-ink-2); border-color: var(--color-line-strong); }
 .resolvido { background: var(--color-pine-light); color: var(--color-pine-dark); border-color: var(--color-pine-line); }

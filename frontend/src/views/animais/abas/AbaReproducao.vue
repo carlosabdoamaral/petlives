@@ -73,7 +73,7 @@
         <template v-if="form.type === 'PREGNANCY_DIAGNOSIS'">
           <CampoSelect v-model="form.metodo" rotulo="Método" :opcoes="opcoesMetodo" placeholder="Escolha o método" :obrigatorio="true" :erro="erros.metodo" />
           <ControleSegmentado v-model="form.resultado" :opcoes="opcoesResultado" rotulo="Resultado" />
-          <p v-if="erros.resultado" class="erro-campo" role="alert">{{ erros.resultado }}</p>
+          <MensagemErro v-if="erros.resultado">{{ erros.resultado }}</MensagemErro>
           <CampoTexto v-model="form.idadeGestacional" rotulo="Idade gestacional em dias (opcional)" inputmode="numeric" />
         </template>
 
@@ -91,7 +91,7 @@
               <CampoSelect v-model="f.sexo" :rotulo="`Sexo do filhote ${i + 1}`" :opcoes="opcoesSexo" />
               <BotaoPl variante="texto" :tamanho="40" :aria-label="`Remover filhote ${i + 1}`" @click="form.filhotes.splice(i, 1)">Remover</BotaoPl>
             </div>
-            <p v-if="erros.filhotes" class="erro-campo" role="alert">{{ erros.filhotes }}</p>
+            <MensagemErro v-if="erros.filhotes">{{ erros.filhotes }}</MensagemErro>
             <BotaoPl variante="neutra" :tamanho="44" icone="plus" @click="form.filhotes.push({ nome: '', sexo: 'UNKNOWN' })">Adicionar filhote</BotaoPl>
           </fieldset>
         </template>
@@ -112,6 +112,7 @@ import { RouterLink } from 'vue-router'
 import BuscaSelecao, { type OpcaoBusca } from '@/components/animal/BuscaSelecao.vue'
 import ModalCorrigirEvento from '@/components/animal/ModalCorrigirEvento.vue'
 import Cartao from '@/components/ui/Cartao.vue'
+import MensagemErro from '@/components/ui/MensagemErro.vue'
 import BotaoPl from '@/components/ui/BotaoPl.vue'
 import Carregando from '@/components/ui/Carregando.vue'
 import EstadoErro from '@/components/ui/EstadoErro.vue'
@@ -139,7 +140,7 @@ import { uuidV7 } from '@/utils/uuid'
 import { agruparVersoes, type ItemComVersoes } from '@/utils/versoes'
 
 /** Aba "Reprodução": situação derivada (Q2), eventos e registro de evento (Q1, só Veterinário, só fêmea). */
-@Component({ components: { RouterLink, BuscaSelecao, ModalCorrigirEvento, Cartao, BotaoPl, Carregando, EstadoErro, EstadoVazio, FaixaAviso, Icone, PainelLateral, CampoSelect, CampoTexto, CampoArea, ControleSegmentado, SeloCorrigida } })
+@Component({ components: { MensagemErro, RouterLink, BuscaSelecao, ModalCorrigirEvento, Cartao, BotaoPl, Carregando, EstadoErro, EstadoVazio, FaixaAviso, Icone, PainelLateral, CampoSelect, CampoTexto, CampoArea, ControleSegmentado, SeloCorrigida } })
 export default class AbaReproducao extends Vue {
   @Prop({ required: true }) readonly animal!: AnimalDetail
   @Prop({ type: Boolean, default: false }) readonly podeRegistrar!: boolean
@@ -338,6 +339,5 @@ export default class AbaReproducao extends Vue {
 .filhotes legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
 .filhote { display: grid; grid-template-columns: 1fr 140px auto; gap: 8px; align-items: end; }
 .apoio { margin: 0; font-size: var(--fs-small); color: var(--color-ink-2); }
-.erro-campo { margin: 0; font-size: var(--fs-support); color: var(--color-critical); }
 @media (max-width: 899px) { .filhote { grid-template-columns: 1fr; } }
 </style>

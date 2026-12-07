@@ -25,7 +25,13 @@ export default class FiltroSelect extends Vue {
   @Prop({ required: true }) readonly rotulo!: string
   @Prop({ required: true }) readonly opcoes!: OpcaoUi[]
   @Prop({ default: '' }) readonly modelValue!: string
-  readonly id = novoId('filtro')
+  /** Id do select (padrão: gerado); útil para testes e links de rótulo. */
+  @Prop({ default: '' }) readonly idCampo!: string
+  readonly uid = novoId('filtro')
+
+  get id(): string {
+    return this.idCampo || this.uid
+  }
 
   aoMudar(e: Event): void {
     this.$emit('update:modelValue', (e.target as HTMLSelectElement).value)
@@ -34,7 +40,7 @@ export default class FiltroSelect extends Vue {
 </script>
 
 <style scoped>
-.filtro { display: flex; flex-direction: column; gap: 4px; min-width: 180px; flex: 0 1 auto; }
+.filtro { display: flex; flex-direction: column; gap: 4px; min-width: min(180px, 100%); flex: 0 1 auto; }
 .rotulo { padding-left: 14px; font-size: var(--fs-label); color: var(--color-ink-3); }
 .envoltorio { position: relative; }
 .entrada {

@@ -209,5 +209,5 @@ export default class RegraAlertaFormView extends Vue {
 <style scoped>
 .selo-linha { margin: 0; }
 .titulo-secao { margin: 0 0 12px; font-family: var(--font-display); font-weight: var(--display-weight); font-size: 22px; }
-.historico { max-width: 880px; }
+.historico { max-width: var(--form-wide); }
 </style>

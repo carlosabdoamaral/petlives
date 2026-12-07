@@ -64,4 +64,18 @@ button { cursor: pointer; }
 /* Raiz de toda view do portal: blocos empilhados com o espaçamento padrão do main (28 px). */
 .pagina { display: flex; flex-direction: column; gap: var(--page-gap); min-width: 0; }
 .grade-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--grid-gap); }
-@media (max-width: 899px) { .grade-3 { grid-template-columns: minmax(0, 1fr); } }
+/* 900 a 1199 px: 2 colunas; o último cartão, se sobrar sozinho, ocupa a linha inteira. */
+@media (max-width: 1199px) {
+  .grade-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grade-3 > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (max-width: 899px) {
+  .grade-3 { grid-template-columns: minmax(0, 1fr); }
+  .grade-3 > :last-child:nth-child(odd) { grid-column: auto; }
+}
+
+/* Largura efetiva do menu lateral (a classe é posta no body pelo layout): usada por toast e barras fixas. */
+body.menu-recolhido { --sidebar-current: var(--sidebar-width-collapsed); }
+/* Há barra de ações fixa na página: o toast sobe acima dela. */
+body.com-barra-acoes { --toast-bottom: calc(var(--action-bar-height) + 12px); }
+@media (max-width: 899px) { :root, body.menu-recolhido { --sidebar-current: 0px; } }

@@ -81,14 +81,14 @@ export default class BotaoPl extends Vue {
 .t-48 { height: 48px; padding: 0 21px; font-size: 15px; }
 .t-52 { height: 52px; padding: 0 23px; font-size: 16px; }
 
-.v-primaria { background: var(--color-pine); color: #fff; }
-.v-escura { background: var(--color-ink); color: #fff; }
+.v-primaria { background: var(--color-pine); color: var(--color-on-ink); }
+.v-escura { background: var(--color-ink); color: var(--color-on-ink); }
 .v-tonal { background: var(--color-pine-light); color: var(--color-pine-dark); }
 .v-neutra { background: var(--color-sand); color: var(--color-ink); }
 .v-texto { background: transparent; color: var(--color-pine-dark); }
 .v-desabilitada { background: var(--color-sand); color: var(--color-ink-3); cursor: not-allowed; }
 .v-primaria:hover { background: var(--color-pine-dark); }
-.v-escura:hover { background: #000; }
+.v-escura:hover { background: var(--color-ink-hover); }
 .v-tonal:hover { box-shadow: inset 0 0 0 2px var(--color-pine-line); }
 .v-neutra:hover { box-shadow: inset 0 0 0 2px var(--color-line); }
 .v-texto:hover { background: var(--color-pine-light); }

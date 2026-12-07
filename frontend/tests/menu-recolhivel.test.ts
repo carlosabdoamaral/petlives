@@ -7,7 +7,7 @@ import { CHAVE_LAYOUT, LayoutStore } from '@/stores/LayoutStore'
 import { SessaoStore } from '@/stores/SessaoStore'
 import type { TokenResponse, UserMe } from '@/types/usuario'
 
-/** matchMedia simulado: `compacta` diz se a consulta de menu compacto (< 1024 px) casa; `emitir` dispara o evento de mudança. */
+/** matchMedia simulado: `compacta` diz se a consulta de menu compacto (< 1200 px) casa; `emitir` dispara o evento de mudança. */
 function simularLargura(compacta: boolean) {
   const ouvintes = new Set<() => void>()
   const estado = { compacta }
@@ -15,7 +15,7 @@ function simularLargura(compacta: boolean) {
     'matchMedia',
     vi.fn((consulta: string) => ({
       get matches() {
-        return consulta.includes('1023') ? estado.compacta : false
+        return consulta.includes('1199') ? estado.compacta : false
       },
       media: consulta,
       addEventListener: (_: string, f: () => void) => ouvintes.add(f),
@@ -86,7 +86,7 @@ describe('LayoutStore: menu recolhido', () => {
     expect(LayoutStore.recriar().estado.menuRecolhido).toBe(false)
   })
 
-  it('sem escolha salva, abaixo de 1024 px começa recolhido', () => {
+  it('sem escolha salva, abaixo de 1200 px começa recolhido', () => {
     simularLargura(true)
     expect(LayoutStore.recriar().estado.menuRecolhido).toBe(true)
   })
@@ -203,7 +203,7 @@ describe('layout principal: botão de recolher o menu', () => {
     expect(app!.find('button.alternar-menu').attributes('aria-expanded')).toBe('false')
   })
 
-  it('abaixo de 1024 px abre recolhido por padrão', async () => {
+  it('abaixo de 1200 px abre recolhido por padrão', async () => {
     simularLargura(true)
     LayoutStore.recriar()
     await abrir()

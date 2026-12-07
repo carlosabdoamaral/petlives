@@ -151,12 +151,35 @@ export default class LayoutPrincipal extends Vue {
   focarConteudo(): void {
     ;(this.$refs.principal as HTMLElement | undefined)?.focus()
   }
+  /** Depois de trocar de página, o foco vai para o H1 (leitor de tela anuncia o título); sem H1 cai no `main`. */
+  focarTitulo(): void {
+    const principal = this.$refs.principal as HTMLElement | undefined
+    const h1 = principal?.querySelector<HTMLElement>('h1')
+    if (!h1) return this.focarConteudo()
+    if (!h1.hasAttribute('tabindex')) h1.setAttribute('tabindex', '-1')
+    h1.style.outline = '0'
+    h1.focus({ preventScroll: true })
+  }
+  /** Expõe a largura efetiva do menu ao CSS global (toast, barras fixas): trilho, completo ou nenhum (<900 px). */
+  private publicarMenu(): void {
+    if (typeof document !== 'undefined') document.body.classList.toggle('menu-recolhido', this.recolhido)
+  }
   async sair(): Promise<void> {
     this.layout.fecharMenu()
     await this.sessao.sair()
     await this.$router.push({ name: 'entrar' })
   }
 
+  mounted(): void {
+    this.publicarMenu()
+  }
+  beforeUnmount(): void {
+    if (typeof document !== 'undefined') document.body.classList.remove('menu-recolhido')
+  }
+  @Watch('recolhido')
+  aoMudarRecolhido(): void {
+    this.publicarMenu()
+  }
   @Watch('menuAberto')
   aoMudarMenu(aberto: boolean): void {
     if (aberto && this.estreita()) void this.$nextTick(() => (this.$refs.lateral as HTMLElement | undefined)?.querySelector<HTMLElement>('a, button')?.focus())
@@ -164,7 +187,7 @@ export default class LayoutPrincipal extends Vue {
   @Watch('$route.path')
   aoMudarRota(): void {
     this.layout.fecharMenu()
-    void this.$nextTick(() => this.focarConteudo())
+    void this.$nextTick(() => this.focarTitulo())
   }
 }
 </script>
@@ -176,39 +199,40 @@ export default class LayoutPrincipal extends Vue {
 .lateral {
   width: var(--sidebar-width); flex: none; position: sticky; top: 0; height: 100vh; overflow-x: hidden; overflow-y: auto;
   transition: width var(--duration-sidebar) var(--ease-sidebar);
-  display: flex; flex-direction: column; gap: 32px; padding: 28px 16px;
+  display: flex; flex-direction: column; gap: 32px; padding: 28px 16px 0;
   background: var(--color-pine-dark); color: var(--color-on-pine-dark);
 }
 .topo-lateral { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.marca { display: flex; align-items: center; gap: 12px; padding: 0 6px; text-decoration: none; color: #fff; border-radius: var(--radius-icon); }
-.marca-icone { width: 40px; height: 40px; border-radius: var(--radius-icon); background: #fff; color: var(--color-pine-dark); display: flex; align-items: center; justify-content: center; flex: none; }
-.marca-texto { font-family: var(--font-display); letter-spacing: var(--display-tracking); font-size: var(--fs-brand); font-weight: var(--display-weight); color: #fff; }
+.marca { display: flex; align-items: center; gap: 12px; padding: 0 6px; text-decoration: none; color: var(--color-on-ink); border-radius: var(--radius-icon); }
+.marca-icone { width: 40px; height: 40px; border-radius: var(--radius-icon); background: var(--color-surface); color: var(--color-pine-dark); display: flex; align-items: center; justify-content: center; flex: none; }
+.marca-texto { font-family: var(--font-display); letter-spacing: var(--display-tracking); font-size: var(--fs-brand); font-weight: var(--display-weight); color: var(--color-on-ink); }
 .menu { display: flex; flex-direction: column; gap: 4px; }
 .item {
   position: relative; display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 14px; border-radius: var(--radius-nav);
   text-decoration: none; font-size: 16px; font-weight: 400; background: transparent; color: var(--color-on-pine-dark);
 }
 .item:hover:not(.ativo) { background: var(--on-dark-hover); }
-.item.ativo { background: #fff; color: var(--color-pine-dark); font-weight: 700; }
+.item.ativo { background: var(--color-surface); color: var(--color-pine-dark); font-weight: 700; }
 .rotulo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .contador {
-  margin-left: auto; min-width: 24px; height: 22px; padding: 0 7px; border-radius: 11px; background: var(--color-terracotta); color: #fff;
+  margin-left: auto; min-width: 24px; height: 22px; padding: 0 7px; border-radius: 11px; background: var(--color-terracotta); color: var(--color-on-ink);
   font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center;
 }
 .alternar-menu {
   flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0;
   border: 0; border-radius: var(--radius-icon); background: var(--on-dark-hover); color: var(--color-on-pine-dark);
 }
-.alternar-menu:hover { background: rgba(255, 255, 255, .16); color: #fff; }
+.alternar-menu:hover { background: rgba(255, 255, 255, .16); color: var(--color-on-ink); }
 .grupo { margin: 20px 14px 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--color-on-pine-dark-2); }
 .grupo-itens { display: flex; flex-direction: column; gap: 4px; }
 
-.rodape { margin-top: auto; display: flex; flex-direction: column; gap: 12px; }
+/* Rodapé do menu sempre visível: cola na base mesmo quando a lista de itens rola. */
+.rodape { margin-top: auto; position: sticky; bottom: 0; display: flex; flex-direction: column; gap: 12px; padding: 12px 0 28px; background: var(--color-pine-dark); }
 .usuario { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: var(--on-dark-hover); }
 .usuario-textos { min-width: 0; }
-.usuario-nome { font-size: 14px; font-weight: 700; color: #fff; overflow-wrap: anywhere; }
+.usuario-nome { font-size: 14px; font-weight: 700; color: var(--color-on-ink); overflow-wrap: anywhere; }
 .usuario-perfil { font-size: 13px; color: var(--color-on-pine-dark-2); }
-.selo-leitura { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: #fff; color: var(--color-pine-dark); font-size: 12px; font-weight: 700; }
+.selo-leitura { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: var(--color-surface); color: var(--color-pine-dark); font-size: 12px; font-weight: 700; }
 .sair { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border: 0; border-radius: var(--radius-nav); background: transparent; color: var(--color-on-pine-dark); font-size: 15px; text-align: left; }
 .sair:hover { background: var(--on-dark-hover); }
 .idioma { font-size: 13px; color: var(--color-on-pine-dark-2); padding: 0 6px; }
@@ -226,15 +250,26 @@ export default class LayoutPrincipal extends Vue {
     position: absolute; top: 3px; right: 2px; margin: 0; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; font-size: 11px;
     box-shadow: 0 0 0 2px var(--color-pine-dark);
   }
-  .recolhida .item.ativo .contador { box-shadow: 0 0 0 2px #fff; }
+  .recolhida .item.ativo .contador { box-shadow: 0 0 0 2px var(--color-surface); }
   .recolhida .grupo { height: 1px; margin: 12px 8px; padding: 0; overflow: hidden; font-size: 0; background: rgba(255, 255, 255, .18); }
   .recolhida .usuario { justify-content: center; padding: 0; background: transparent; }
   .recolhida .sair { justify-content: center; padding: 0; }
   .recolhida .idioma { display: none; }
 }
 
-/* Conteúdo */
-.principal { flex: 1; min-width: 0; padding: var(--page-padding); outline: 0; }
+/* Conteúdo: limitado a --content-max e centralizado em telas muito largas; 900 a 1199 px usa padding menor. */
+.principal { flex: 1; width: 100%; min-width: 0; max-width: calc(var(--content-max) + 96px); margin-inline: auto; padding: var(--page-padding); outline: 0; }
+@media (min-width: 900px) and (max-width: 1199px) { .principal { padding: var(--page-padding-medium); } }
+/* Telas baixas: itens e espaços do menu mais compactos para o rodapé não empurrar a lista. */
+@media (min-width: 900px) and (max-height: 860px) {
+  .lateral { gap: 20px; padding-top: 20px; }
+  .menu { gap: 2px; }
+  .item { height: 40px; }
+  .grupo { margin-top: 12px; }
+  .rodape { gap: 8px; padding-bottom: 16px; }
+  .usuario { padding: 8px 12px; }
+  .sair { height: 40px; }
+}
 
 /* Barra superior (só <900 px) */
 .barra-topo { display: none; }
@@ -244,9 +279,9 @@ export default class LayoutPrincipal extends Vue {
   .app { flex-direction: column; }
   .barra-topo {
     display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 40; height: 64px; padding: 0 16px;
-    background: var(--color-pine-dark); color: #fff;
+    background: var(--color-pine-dark); color: var(--color-on-ink);
   }
-  .botao-menu { display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 16px; border: 0; border-radius: 24px; background: var(--on-dark-hover); color: #fff; font-size: 15px; font-weight: 700; }
+  .botao-menu { display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 16px; border: 0; border-radius: 24px; background: var(--on-dark-hover); color: var(--color-on-ink); font-size: 15px; font-weight: 700; }
   .cortina { display: block; position: fixed; inset: 0; z-index: 44; background: var(--overlay-scrim); }
   .lateral {
     position: fixed; z-index: 45; top: 0; left: 0; width: 280px; max-width: 86vw; height: 100dvh;

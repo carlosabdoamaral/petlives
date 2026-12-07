@@ -26,7 +26,7 @@ export default class Carregando extends Vue {
 .cartao { flex-direction: row; flex-wrap: wrap; }
 .cartao .bloco { flex: 1 1 240px; width: auto !important; height: 140px; border-radius: var(--radius-kpi); }
 @media (prefers-reduced-motion: no-preference) {
-  .bloco { background: linear-gradient(90deg, var(--color-sand) 0%, #F7F3EA 50%, var(--color-sand) 100%); background-size: 200% 100%; animation: brilho 1.6s ease-in-out infinite; }
+  .bloco { background: linear-gradient(90deg, var(--color-sand) 0%, var(--color-sand-light) 50%, var(--color-sand) 100%); background-size: 200% 100%; animation: brilho 1.6s ease-in-out infinite; }
   @keyframes brilho { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 }
 </style>

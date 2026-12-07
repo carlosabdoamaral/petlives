@@ -40,7 +40,7 @@ export default class PainelLateral extends Vue {
 .contexto { margin-top: 6px; font-size: 15px; color: var(--color-ink-2); }
 .fechar { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--color-sand); color: var(--color-ink); display: inline-flex; align-items: center; justify-content: center; }
 .abas { flex: none; }
-.corpo { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 20px; padding: 2px; margin: -2px; }
+.corpo { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 20px; padding: 6px; margin: -6px; }
 .rodape { flex: none; display: flex; justify-content: flex-end; gap: 10px; padding-top: 4px; }
 @media (max-width: 899px) { .rodape > * { flex: 1 1 0; } }
 </style>

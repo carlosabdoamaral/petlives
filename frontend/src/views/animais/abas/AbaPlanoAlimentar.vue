@@ -93,7 +93,7 @@
             <CampoTexto v-model="i.notas" rotulo="Observação do item (opcional)" />
             <BotaoPl v-if="form.itens.length > 1" variante="texto" :tamanho="40" @click="form.itens.splice(n, 1)">Remover item {{ n + 1 }}</BotaoPl>
           </div>
-          <p v-if="erros.itens" class="erro-campo" role="alert">{{ erros.itens }}</p>
+          <MensagemErro v-if="erros.itens">{{ erros.itens }}</MensagemErro>
           <BotaoPl variante="neutra" :tamanho="44" icone="plus" @click="form.itens.push(itemVazio())">Adicionar item</BotaoPl>
         </fieldset>
       </form>
@@ -109,6 +109,7 @@
 import { Component, Prop, Vue } from 'vue-facing-decorator'
 import ModalCorrigirExecucao from '@/components/animal/ModalCorrigirExecucao.vue'
 import Cartao from '@/components/ui/Cartao.vue'
+import MensagemErro from '@/components/ui/MensagemErro.vue'
 import SeloCorrigida from '@/components/ui/SeloCorrigida.vue'
 import BotaoPl from '@/components/ui/BotaoPl.vue'
 import Carregando from '@/components/ui/Carregando.vue'
@@ -144,7 +145,7 @@ interface CampoAberto {
  * Aba "Plano alimentar": versão vigente (F2), aderência (F7), execuções de hoje (F5) com marcação feito/parcial/não feito
  * (F6) e nova versão (F4, só Veterinário; F1 se ainda não há plano). Versão nova nunca edita a vigente.
  */
-@Component({ components: { ModalCorrigirExecucao, SeloCorrigida, Cartao, BotaoPl, Carregando, EstadoErro, EstadoVazio, FaixaAviso, Icone, PainelLateral, CampoSelect, CampoTexto, CampoArea } })
+@Component({ components: { MensagemErro, ModalCorrigirExecucao, SeloCorrigida, Cartao, BotaoPl, Carregando, EstadoErro, EstadoVazio, FaixaAviso, Icone, PainelLateral, CampoSelect, CampoTexto, CampoArea } })
 export default class AbaPlanoAlimentar extends Vue {
   @Prop({ required: true }) readonly animal!: AnimalDetail
   @Prop({ type: Boolean, default: false }) readonly podePrescrever!: boolean
@@ -404,6 +405,5 @@ export default class AbaPlanoAlimentar extends Vue {
 .itens-form legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
 .item-form { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: var(--radius-field); background: var(--color-sand); }
 .duas { display: grid; grid-template-columns: 1fr 120px; gap: 12px; }
-.erro-campo { margin: 0; font-size: var(--fs-support); color: var(--color-critical); }
 @media (max-width: 899px) { .campo { margin-left: 0; } }
 </style>

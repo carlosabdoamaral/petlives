@@ -20,7 +20,7 @@
         <div class="linha">
           <CampoTexto id-campo="rel-de" rotulo="De" tipo="date" obrigatorio :model-value="de" :erro="erros.periodo" @update:model-value="(v: string | number | null) => (de = String(v ?? ''))" />
           <CampoTexto id-campo="rel-ate" rotulo="Até" tipo="date" obrigatorio :model-value="ate" @update:model-value="(v: string | number | null) => (ate = String(v ?? ''))" />
-          <CampoSelect id-campo="rel-especie" rotulo="Espécie" placeholder="Todas as espécies" :opcoes="opcoesEspecie" :model-value="especie" @update:model-value="(v: string | null) => (especie = v ?? '')" />
+          <FiltroSelect id-campo="rel-especie" rotulo="Espécie" :opcoes="[{ valor: '', rotulo: 'Todas as espécies' }, ...opcoesEspecie]" :model-value="especie" @update:model-value="(v: string) => (especie = v)" />
         </div>
         <p class="apoio">O período pode ter até {{ MAX_DIAS_RELATORIO }} dias (12 meses).</p>
 
@@ -53,6 +53,7 @@ import { Component, Vue } from 'vue-facing-decorator'
 import ResumoRelatorio from '@/components/relatorios/ResumoRelatorio.vue'
 import BotaoPl from '@/components/ui/BotaoPl.vue'
 import CabecalhoPagina from '@/components/ui/CabecalhoPagina.vue'
+import FiltroSelect from '@/components/filtros/FiltroSelect.vue'
 import CampoSelect from '@/components/ui/CampoSelect.vue'
 import CampoTexto from '@/components/ui/CampoTexto.vue'
 import Cartao from '@/components/ui/Cartao.vue'
@@ -87,7 +88,7 @@ const dataRelativa = (dias: number): string => {
  * O resumo (G1) vale para todos os perfis do portal. A exportação CSV (G2) é de ADMIN e VET: para o Observador
  * o botão nem aparece (o servidor também responde 403) e a tela explica que dados de tutores não são incluídos.
  */
-@Component({ components: { BotaoPl, CabecalhoPagina, CampoSelect, CampoTexto, Cartao, Carregando, ControleSegmentado, EstadoErro, FaixaAviso, Icone, ResumoRelatorio } })
+@Component({ components: { BotaoPl, CabecalhoPagina, CampoSelect, FiltroSelect, CampoTexto, Cartao, Carregando, ControleSegmentado, EstadoErro, FaixaAviso, Icone, ResumoRelatorio } })
 export default class RelatoriosView extends Vue {
   readonly titulo: string = PAGINAS.relatorios.titulo
   readonly MAX_DIAS_RELATORIO = MAX_DIAS_RELATORIO
@@ -228,7 +229,7 @@ export default class RelatoriosView extends Vue {
 
 <style scoped>
 .filtros { display: flex; flex-direction: column; gap: 16px; }
-.linha { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.linha { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; align-items: end; }
 .animal { display: flex; flex-direction: column; gap: 14px; }
 .apoio { margin: 0; color: var(--color-ink-2); font-size: 15px; }
 .acoes { display: flex; justify-content: flex-end; }
@@ -236,5 +237,4 @@ export default class RelatoriosView extends Vue {
 .linha-export { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; }
 .linha-export > :first-child { flex: 1 1 280px; }
 .erro { display: flex; gap: 8px; margin: 0; color: var(--color-critical); font-weight: 700; }
-@media (max-width: 899px) { .linha { grid-template-columns: 1fr; } }
 </style>

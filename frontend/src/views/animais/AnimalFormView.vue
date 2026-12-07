@@ -1,5 +1,5 @@
 <template>
-  <div class="pagina com-rodape">
+  <div class="pagina">
     <CabecalhoPagina :titulo="tituloPagina" :subtitulo="subtitulo" :migalhas="migalhas" />
 
     <Carregando v-if="carregandoTela" variante="cartao" :quantidade="3" />
@@ -46,7 +46,7 @@
               <input v-model="form.breedOriginIds" type="checkbox" :value="r.id" />
               <span>{{ r.name }}</span>
             </label>
-            <p v-if="erro('breedOriginIds')" class="erro-campo" role="alert">{{ erro('breedOriginIds') }}</p>
+            <MensagemErro v-if="erro('breedOriginIds')">{{ erro('breedOriginIds') }}</MensagemErro>
           </fieldset>
           <p v-else class="apoio">Sem raça definida (SRD): o animal é registrado sem raça.</p>
           <ControleSegmentado v-model="form.sex" :opcoes="opcoesSexo" rotulo="Sexo" />
@@ -138,19 +138,19 @@
       </Cartao>
     </form>
 
-    <div v-if="!carregandoTela && !erroTela" class="rodape-fixo">
-      <div class="botoes">
-        <BotaoPl variante="neutra" :tamanho="52" @click="cancelar">Cancelar</BotaoPl>
-        <BotaoPl variante="primaria" :tamanho="52" :carregando="salvando" :desabilitado="salvando" @click="salvar">Salvar animal</BotaoPl>
-      </div>
-    </div>
+    <BarraAcoes v-if="!carregandoTela && !erroTela">
+      <BotaoPl variante="neutra" :tamanho="52" @click="cancelar">Cancelar</BotaoPl>
+      <BotaoPl variante="primaria" :tamanho="52" :carregando="salvando" :desabilitado="salvando" @click="salvar">Salvar animal</BotaoPl>
+    </BarraAcoes>
   </div>
 </template>
 
 <script lang="ts">
 import { Component, Vue, Watch } from 'vue-facing-decorator'
 import BuscaSelecao, { type OpcaoBusca } from '@/components/animal/BuscaSelecao.vue'
+import BarraAcoes from '@/components/ui/BarraAcoes.vue'
 import BotaoPl from '@/components/ui/BotaoPl.vue'
+import MensagemErro from '@/components/ui/MensagemErro.vue'
 import CabecalhoPagina from '@/components/ui/CabecalhoPagina.vue'
 import Cartao from '@/components/ui/Cartao.vue'
 import CampoArea from '@/components/ui/CampoArea.vue'
@@ -219,7 +219,7 @@ const GENITORES: ConfigGenitor[] = [
  *   no servidor e deixa recarregar o cadastro ou continuar editando.
  * - Tutor (perfil) cria com campos limitados: sem busca de tutor (o servidor força o próprio) e sem genitores.
  */
-@Component({ components: { BuscaSelecao, BotaoPl, CabecalhoPagina, Cartao, CampoArea, CampoSelect, CampoTexto, Carregando, ControleSegmentado, EstadoErro, FaixaAviso } })
+@Component({ components: { MensagemErro, BuscaSelecao, BarraAcoes, BotaoPl, CabecalhoPagina, Cartao, CampoArea, CampoSelect, CampoTexto, Carregando, ControleSegmentado, EstadoErro, FaixaAviso } })
 export default class AnimalFormView extends Vue {
   readonly sessao = SessaoStore.instancia
   readonly catalogo = CatalogoStore.instancia
@@ -648,8 +648,7 @@ export default class AnimalFormView extends Vue {
 </script>
 
 <style scoped>
-.com-rodape { padding-bottom: 150px; }
-.formulario { display: flex; flex-direction: column; gap: var(--grid-gap); max-width: 720px; }
+.formulario { display: flex; flex-direction: column; gap: var(--grid-gap); max-width: var(--form-max); }
 .secao { display: flex; flex-direction: column; gap: 18px; padding-bottom: 12px; }
 .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .grupo { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -657,7 +656,6 @@ export default class AnimalFormView extends Vue {
 .marcar { display: flex; align-items: center; gap: 12px; min-height: 44px; }
 .marcar input { width: 22px; height: 22px; accent-color: var(--color-pine); }
 .apoio { margin: 0; font-size: var(--fs-support); color: var(--color-ink-2); }
-.erro-campo { margin: 0; font-size: var(--fs-support); color: var(--color-critical); }
 .resumo { margin: 6px 0 0; padding-left: 20px; }
 .conflito { display: flex; flex-direction: column; gap: 8px; }
 .conflito p { margin: 0; }
@@ -666,14 +664,7 @@ export default class AnimalFormView extends Vue {
 .atuais { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
 .linha-id { display: grid; grid-template-columns: 200px 1fr auto; gap: 12px; align-items: start; }
 .genitor { display: flex; flex-direction: column; gap: 12px; padding-bottom: 8px; }
-.rodape-fixo {
-  position: fixed; left: var(--sidebar-width); right: 0; bottom: 0; z-index: 5; display: flex; justify-content: flex-end;
-  padding: 12px 48px 16px; background: var(--color-ground); box-shadow: 0 -1px 0 var(--color-line);
-}
-.botoes { display: flex; gap: 10px; }
 @media (max-width: 899px) {
-  .rodape-fixo { left: 0; padding: 12px 16px 16px; }
-  .botoes { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
   .linha-id { grid-template-columns: 1fr; }
 }
 </style>

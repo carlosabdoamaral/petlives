@@ -37,9 +37,9 @@
         </g>
       </svg>
       <div class="rodape-grafico">
-        <BotaoPl variante="texto" :tamanho="40" icone="list" @click="mostrarTabela = !mostrarTabela">{{ mostrarTabela ? 'Ocultar tabela' : 'Ver como tabela' }}</BotaoPl>
+        <BotaoPl variante="texto" :tamanho="40" icone="list" :aria-expanded="mostrarTabela ? 'true' : 'false'" :aria-controls="idTabela" @click="mostrarTabela = !mostrarTabela">{{ mostrarTabela ? 'Ocultar tabela' : 'Ver como tabela' }}</BotaoPl>
       </div>
-      <table class="tabela" :class="{ 'sr-only': !mostrarTabela }">
+      <table :id="idTabela" class="tabela" :class="{ 'sr-only': !mostrarTabela }">
         <caption>{{ titulo }}: valores registrados</caption>
         <thead>
           <tr><th scope="col">Data</th><th scope="col">Valor</th><th scope="col">Situação</th></tr>
@@ -95,6 +95,7 @@ export default class GraficoPeso extends Vue {
   readonly LARGURA = 760
   readonly ALTURA = 300
   readonly idBase = novoId('grafico')
+  readonly idTabela = novoId('grafico-tabela')
   mostrarTabela = false
 
   readonly opcoesTipo: OpcaoUi[] = [

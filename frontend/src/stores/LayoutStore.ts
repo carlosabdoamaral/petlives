@@ -5,8 +5,8 @@ import type { Aviso } from '@/types/ui'
 
 /** Chave versionada da preferência do menu lateral (recolhido/expandido). */
 export const CHAVE_LAYOUT = 'petlives.layout.v1'
-/** Abaixo disso o menu começa recolhido (trilho de ícones) se a pessoa nunca escolheu. */
-export const QUERY_MENU_COMPACTO = '(max-width: 1023px)'
+/** Abaixo disso (--bp-medium, 1200 px) o menu começa recolhido (trilho de ícones) se a pessoa nunca escolheu. */
+export const QUERY_MENU_COMPACTO = '(max-width: 1199px)'
 
 interface PreferenciaLayout {
   menuRecolhido: boolean
@@ -16,7 +16,7 @@ const ehPreferencia = (v: unknown): v is PreferenciaLayout => ehObjeto(v) && typ
 function telaCompacta(): boolean {
   if (typeof window === 'undefined') return false
   if (typeof window.matchMedia === 'function') return window.matchMedia(QUERY_MENU_COMPACTO).matches
-  return window.innerWidth < 1024
+  return window.innerWidth < 1200
 }
 
 export interface OpcoesAviso {
@@ -29,7 +29,7 @@ export interface OpcoesAviso {
 /**
  * Estado de layout: gaveta do menu no mobile, menu lateral recolhido/expandido no desktop e avisos (toast "Atendimento salvo.").
  * Só a escolha explícita de recolher/expandir é persistida (`petlives.layout.v1`); sem escolha, o padrão acompanha a largura da tela
- * (recolhido abaixo de 1024 px) e é reavaliado quando a janela muda de faixa.
+ * (recolhido abaixo de 1200 px) e é reavaliado quando a janela muda de faixa.
  */
 export class LayoutStore {
   private static inst: LayoutStore | null = null

@@ -66,10 +66,11 @@ export default class Abas extends Vue {
 </script>
 
 <style scoped>
-.lista { display: flex; gap: 6px; overflow-x: auto; padding: 2px; margin: -2px; scrollbar-width: thin; }
-.aba { flex: none; height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: transparent; color: var(--color-ink-2); font-size: 15px; font-weight: 400; white-space: nowrap; }
+/* Padding/margem de 6px: o anel de foco (3px + offset 2px) não é cortado pela rolagem horizontal. */
+.lista { display: flex; gap: 6px; overflow-x: auto; padding: 6px; margin: -6px; scrollbar-width: thin; }
+.aba { flex: none; height: var(--tab-height); padding: 0 18px; border: 0; border-radius: 22px; background: transparent; color: var(--color-ink-2); font-size: 15px; font-weight: 400; white-space: nowrap; }
 .aba:hover:not(.ativa) { background: var(--color-sand); }
-.aba.ativa { background: var(--color-ink); color: #fff; font-weight: 700; }
+.aba.ativa { background: var(--color-ink); color: var(--color-on-ink); font-weight: 700; }
 .painel { margin-top: var(--space-6); outline-offset: 4px; }
 @media (max-width: 899px) { .aba { height: 48px; } }
 </style>

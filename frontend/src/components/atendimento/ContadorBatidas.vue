@@ -172,7 +172,7 @@ export default class ContadorBatidas extends Vue {
 .cronometro { margin: 0; font-size: var(--fs-kpi); line-height: 1; }
 .toque {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 168px; height: 168px; padding: 12px;
-  border: 0; border-radius: 50%; background: var(--color-pine); color: #fff; text-align: center;
+  border: 0; border-radius: 50%; background: var(--color-pine); color: var(--color-on-ink); text-align: center;
 }
 .toque:active { transform: scale(0.97); }
 .toque.encerrada { background: var(--color-ink-3); }

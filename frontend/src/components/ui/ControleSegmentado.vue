@@ -10,6 +10,7 @@
       :role="modo === 'abas' ? 'tab' : 'radio'"
       :aria-checked="modo === 'abas' ? undefined : o.valor === modelValue"
       :aria-selected="modo === 'abas' ? o.valor === modelValue : undefined"
+      :aria-controls="modo === 'abas' && controla ? controla : undefined"
       :aria-disabled="o.desabilitada ? true : undefined"
       :tabindex="indiceFoco === i ? 0 : -1"
       @click="escolher(o)"
@@ -35,8 +36,10 @@ export default class ControleSegmentado extends Vue {
   /** Nome acessível do grupo. */
   @Prop({ required: true }) readonly rotulo!: string
   @Prop({ default: 'radio' }) readonly modo!: 'radio' | 'abas'
-  /** Versão de 36 px para cabeçalhos de cartão. */
+  /** Versão de 40 px para cabeçalhos de cartão (alvo de toque confortável). */
   @Prop({ type: Boolean, default: false }) readonly compacto!: boolean
+  /** `modo="abas"`: id do painel que as abas controlam (o painel leva `role="tabpanel"` e `aria-label`). Sem painel, use `modo="radio"`. */
+  @Prop({ default: '' }) readonly controla!: string
 
   get indiceFoco(): number {
     const i = this.opcoes.findIndex((o) => o.valor === this.modelValue)
@@ -73,8 +76,8 @@ export default class ControleSegmentado extends Vue {
   flex: 1; min-width: 0; height: 40px; padding: 0 14px; border: 0; border-radius: 20px; background: transparent;
   color: var(--color-ink-2); font-size: 15px; font-weight: 400; transition: background var(--duration-fast);
 }
-.compacto .opcao { height: 36px; border-radius: 18px; font-size: 14px; flex: 1 1 auto; }
+.compacto .opcao { height: 40px; border-radius: 20px; font-size: 14px; flex: 1 1 auto; }
 .opcao.ativa { background: var(--color-surface); color: var(--color-ink); font-weight: 700; box-shadow: var(--shadow-card); }
 .opcao[aria-disabled='true'] { color: var(--color-ink-3); cursor: not-allowed; }
-@media (max-width: 899px) { .opcao { height: 48px; } .compacto .opcao { height: 40px; } }
+@media (max-width: 899px) { .opcao { height: 48px; } .compacto .opcao { height: 44px; } }
 </style>

@@ -119,7 +119,7 @@ export default class ResumoAvaliacao extends Vue {
 .itens summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
 .tabela { width: 100%; border-collapse: collapse; font-size: 15px; }
 .tabela th, .tabela td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--color-sand); vertical-align: top; }
-.tabela thead th { font-size: 13px; color: var(--color-ink-2); }
+.tabela thead th { font-size: var(--fs-small); font-weight: 700; color: var(--color-ink-3); }
 .tabela tbody th { font-weight: 400; }
 .critico { font-weight: 700; color: var(--color-warning); }
 .nota { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; white-space: nowrap; }

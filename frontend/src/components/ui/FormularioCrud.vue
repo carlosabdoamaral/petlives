@@ -50,10 +50,10 @@
         <slot name="extra" />
       </form>
     </Cartao>
-    <div class="barra-acoes">
+    <BarraAcoes>
       <BotaoPl variante="neutra" :tamanho="48" :desabilitado="salvando" @click="pedirCancelar">Cancelar</BotaoPl>
       <BotaoPl variante="primaria" :tamanho="48" :carregando="salvando" @click="salvar">{{ rotuloSalvar }}</BotaoPl>
-    </div>
+    </BarraAcoes>
     <ModalDialogo v-if="confirmandoSaida" titulo="Descartar alterações?" contexto="Os dados digitados serão perdidos." @fechar="confirmandoSaida = false">
       <template #rodape>
         <BotaoPl variante="neutra" :tamanho="52" @click="confirmandoSaida = false">Continuar editando</BotaoPl>
@@ -65,6 +65,7 @@
 
 <script lang="ts">
 import { Component, Prop, Vue } from 'vue-facing-decorator'
+import BarraAcoes from './BarraAcoes.vue'
 import BotaoPl from './BotaoPl.vue'
 import CampoCrudItem from './CampoCrudItem.vue'
 import Cartao from './Cartao.vue'
@@ -88,7 +89,7 @@ import { novoId } from '@/utils/ids'
  * - `redefinirBase()` (via ref) marca o estado atual como salvo.
  */
 @Component({
-  components: { BotaoPl, CampoCrudItem, Cartao, FaixaAviso, ModalDialogo, PainelLateral },
+  components: { BarraAcoes, BotaoPl, CampoCrudItem, Cartao, FaixaAviso, ModalDialogo, PainelLateral },
   emits: ['update:modelValue', 'salvar', 'cancelar'],
 })
 export default class FormularioCrud extends Vue {
@@ -168,7 +169,5 @@ export default class FormularioCrud extends Vue {
 .resumo p { font-weight: 700; }
 .resumo ul { margin: 6px 0 0; padding-left: 20px; }
 .resumo a { color: var(--color-critical); }
-.pagina { display: flex; flex-direction: column; gap: 20px; max-width: 720px; }
-.barra-acoes { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 14px 0; background: var(--color-ground); }
-@media (max-width: 899px) { .barra-acoes > * { flex: 1; } }
+.pagina { display: flex; flex-direction: column; gap: 20px; max-width: var(--form-max); }
 </style>

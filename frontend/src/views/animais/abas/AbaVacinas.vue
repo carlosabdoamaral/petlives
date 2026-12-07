@@ -282,10 +282,10 @@ export default class AbaVacinas extends Vue {
 </script>
 
 <style scoped>
-.rolagem { overflow-x: auto; }
+.rolagem { overflow-x: auto; padding: 6px; margin: -6px; }
 .tabela { width: 100%; border-collapse: collapse; font-size: var(--fs-support); }
 .tabela th, .tabela td { text-align: left; padding: 14px 10px; border-bottom: 1px solid var(--color-line); vertical-align: top; }
-.tabela thead th { font-size: var(--fs-label); color: var(--color-ink-3); font-weight: 700; }
+.tabela thead th { font-size: var(--fs-small); font-weight: 700; color: var(--color-ink-3); }
 .vacina { font-weight: 700; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .prazo { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
 .prazo.critico { background: var(--color-critical-bg); color: var(--color-critical); }

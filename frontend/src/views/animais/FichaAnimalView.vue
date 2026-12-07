@@ -1,10 +1,6 @@
 <template>
   <div class="pagina ficha">
-    <nav class="migalhas" aria-label="Você está em">
-      <RouterLink to="/animais">Animais</RouterLink>
-      <span aria-hidden="true"> › </span>
-      <span aria-current="page">{{ animal ? animal.name : 'Animal' }}</span>
-    </nav>
+    <Migalhas :migalhas="migalhas" />
 
     <Carregando v-if="carregandoTela" variante="cartao" :quantidade="2" />
     <EstadoErro v-else-if="erroTela" :mensagem="erroTela" :correlation-id="correlacaoErro" @repetir="carregarAnimal" />
@@ -52,11 +48,11 @@
 
 <script lang="ts">
 import { Component, Vue, Watch } from 'vue-facing-decorator'
-import { RouterLink } from 'vue-router'
 import AlertasAnimal from '@/components/animal/AlertasAnimal.vue'
 import CabecalhoAnimal from '@/components/animal/CabecalhoAnimal.vue'
 import ModalDescartarAlerta from '@/components/alertas/ModalDescartarAlerta.vue'
 import Abas from '@/components/ui/Abas.vue'
+import Migalhas from '@/components/ui/Migalhas.vue'
 import Carregando from '@/components/ui/Carregando.vue'
 import EstadoErro from '@/components/ui/EstadoErro.vue'
 import AbaHistorico from './abas/AbaHistorico.vue'
@@ -73,6 +69,7 @@ import { SessaoStore } from '@/stores/SessaoStore'
 import type { AnimalDetail } from '@/types/animal'
 import type { AlertDto, DadosDescarte } from '@/types/alertaDto'
 import type { MotivoDescarte } from '@/types/catalogo'
+import type { MigalhaUi } from '@/types/ui'
 import { PESO_SEVERIDADE } from '@/types/alerta'
 import { ABAS_FICHA, abaDaQuery, type ChaveAbaFicha } from '@/utils/fichaAbas'
 
@@ -80,11 +77,11 @@ import { ABAS_FICHA, abaDaQuery, type ChaveAbaFicha } from '@/utils/fichaAbas'
  * Ficha do animal (telas 3A/3B, `/animais/:id`): cabeçalho, abas sincronizadas com `?aba=` (router.replace),
  * aside "Alertas ativos" (Admin, Vet e Observador) e as abas Histórico, Vacinas, Reprodução, Plano alimentar e Genealogia.
  * O Observador nunca recebe o tutor (o backend omite; `tutorRedacted`): o cabeçalho esconde o campo.
- * Abaixo de 900 px o aside sobe para antes das abas e fica recolhível.
+ * Abaixo de 1200 px (--bp-medium) o aside sobe para antes das abas e fica recolhível; de 1200 a 1399 px ele tem 280 px.
  * Ações de alerta (L4 a L6) com interface otimista, como no Painel: Reconhecer marca a linha na hora; Resolver e Descartar
  * a retiram; se o servidor recusar, a linha volta e um aviso explica. 409 recarrega a lista; erro do descarte fica no modal.
  */
-@Component({ components: { RouterLink, AlertasAnimal, CabecalhoAnimal, ModalDescartarAlerta, Abas, Carregando, EstadoErro, AbaHistorico, AbaVacinas, AbaReproducao, AbaPlanoAlimentar, AbaGenealogia } })
+@Component({ components: { Migalhas, AlertasAnimal, CabecalhoAnimal, ModalDescartarAlerta, Abas, Carregando, EstadoErro, AbaHistorico, AbaVacinas, AbaReproducao, AbaPlanoAlimentar, AbaGenealogia } })
 export default class FichaAnimalView extends Vue {
   readonly sessao = SessaoStore.instancia
   readonly catalogo = CatalogoStore.instancia
@@ -114,6 +111,9 @@ export default class FichaAnimalView extends Vue {
   get aba(): ChaveAbaFicha {
     return abaDaQuery(this.$route.query.aba)
   }
+  get migalhas(): MigalhaUi[] {
+    return [{ rotulo: 'Animais', para: '/animais' }, { rotulo: this.animal ? this.animal.name : 'Animal' }]
+  }
   get veAlertas(): boolean {
     return this.sessao.pode('alerta.ver')
   }
@@ -123,7 +123,7 @@ export default class FichaAnimalView extends Vue {
 
   async mounted(): Promise<void> {
     if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-      this.consulta = window.matchMedia('(max-width: 899px)')
+      this.consulta = window.matchMedia('(max-width: 1199px)')
       this.estreita = this.consulta.matches
       this.consulta.addEventListener?.('change', this.aoMudarLargura)
     }
@@ -267,14 +267,13 @@ export default class FichaAnimalView extends Vue {
 </script>
 
 <style scoped>
-.migalhas { font-size: var(--fs-support); color: var(--color-ink-2); }
-.migalhas a { color: var(--color-ink-2); }
-.migalhas [aria-current] { color: var(--color-ink); font-weight: 700; }
 .grade { display: grid; grid-template-columns: minmax(0, 1fr) var(--aside-width); gap: var(--grid-gap); align-items: start; }
 .grade.sem-lateral { grid-template-columns: minmax(0, 1fr); }
 .abas { grid-column: 1; grid-row: 1; min-width: 0; }
-.lateral { grid-column: 2; grid-row: 1; margin-top: 68px; }
-@media (max-width: 899px) {
+/* O aside alinha com o 1º cartão sob a faixa de abas: altura da aba + respiro do painel. */
+.lateral { grid-column: 2; grid-row: 1; margin-top: calc(var(--tab-height) + var(--space-6)); }
+@media (min-width: 1200px) and (max-width: 1399px) { .grade:not(.sem-lateral) { grid-template-columns: minmax(0, 1fr) 280px; } }
+@media (max-width: 1199px) {
   .grade { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
   .lateral { grid-column: 1; grid-row: 1; margin-top: 0; }
   .abas { grid-row: 2; }

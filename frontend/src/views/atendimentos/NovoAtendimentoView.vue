@@ -1,5 +1,5 @@
 <template>
-  <div class="pagina com-rodape">
+  <div class="pagina">
     <CabecalhoPagina :titulo="titulo" :subtitulo="subtitulo" :migalhas="migalhas" />
 
     <Carregando v-if="carregandoTela" variante="cartao" :quantidade="3" />
@@ -156,14 +156,14 @@
       </div>
     </template>
 
-    <div v-if="encontro && animal" class="rodape-fixo">
-      <p v-if="erroFinalizar" class="erro-final" role="alert">{{ erroFinalizar }}</p>
-      <p id="fin-ajuda" class="ajuda-final" :class="{ bloqueio: !!motivoBloqueio }">{{ motivoBloqueio || 'Alertas são sinais de apoio: a conduta é sua.' }}</p>
-      <div class="botoes">
-        <BotaoPl variante="neutra" :tamanho="52" @click="cancelar">Cancelar</BotaoPl>
-        <BotaoPl variante="primaria" :tamanho="52" icone="check-circle" :desabilitado="!!motivoBloqueio" :carregando="finalizando" aria-describedby="fin-ajuda" @click="finalizar">Finalizar atendimento</BotaoPl>
-      </div>
-    </div>
+    <BarraAcoes v-if="encontro && animal" rotulo="Ações do atendimento">
+      <template #apoio>
+        <p v-if="erroFinalizar" class="erro-final" role="alert">{{ erroFinalizar }}</p>
+        <p id="fin-ajuda" class="ajuda-final" :class="{ bloqueio: !!motivoBloqueio }">{{ motivoBloqueio || 'Alertas são sinais de apoio: a conduta é sua.' }}</p>
+      </template>
+      <BotaoPl variante="neutra" :tamanho="52" @click="cancelar">Cancelar</BotaoPl>
+      <BotaoPl variante="primaria" :tamanho="52" icone="check-circle" :desabilitado="!!motivoBloqueio" :carregando="finalizando" aria-describedby="fin-ajuda" @click="finalizar">Finalizar atendimento</BotaoPl>
+    </BarraAcoes>
 
     <ModalDialogo v-if="confirmandoSaida" titulo="Sair do atendimento?" :contexto="textoSaida" @fechar="confirmandoSaida = false">
       <template #rodape>
@@ -176,6 +176,7 @@
 
 <script lang="ts">
 import { Component, Vue } from 'vue-facing-decorator'
+import BarraAcoes from '@/components/ui/BarraAcoes.vue'
 import CabecalhoPagina from '@/components/ui/CabecalhoPagina.vue'
 import Cartao from '@/components/ui/Cartao.vue'
 import Carregando from '@/components/ui/Carregando.vue'
@@ -285,7 +286,7 @@ const opcoesDe = (mapa: Record<string, string>): OpcaoUi[] => Object.entries(map
  */
 @Component({
   components: {
-    CabecalhoPagina, Cartao, Carregando, EstadoErro, FaixaAviso, BotaoPl, CampoTexto, CampoSelect, CampoArea, Contador, ControleSegmentado,
+    BarraAcoes, CabecalhoPagina, Cartao, Carregando, EstadoErro, FaixaAviso, BotaoPl, CampoTexto, CampoSelect, CampoArea, Contador, ControleSegmentado,
     ModalDialogo, Icone, LinhaAfericao, AvisoForaDaFaixa, ContadorBatidas, SeletorHidratacao, FormularioAnamnese,
   },
 })
@@ -837,7 +838,6 @@ export default class NovoAtendimentoView extends Vue {
 </script>
 
 <style scoped>
-.com-rodape { padding-bottom: 150px; }
 .dados-gerais { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; padding-bottom: 8px; }
 .grade { display: grid; grid-template-columns: 1fr; gap: var(--grid-gap); align-items: start; }
 @media (min-width: 1200px) { .grade { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
@@ -851,16 +851,8 @@ export default class NovoAtendimentoView extends Vue {
 .salvo { display: flex; align-items: center; gap: 6px; font-size: var(--fs-small); color: var(--color-pine-dark); }
 .alertas-gerados { display: flex; flex-direction: column; gap: 8px; }
 .regra { font-weight: 400; font-size: var(--fs-small); margin-left: 6px; }
-.rodape-fixo {
-  position: fixed; left: var(--sidebar-width); right: 0; bottom: 0; z-index: 5; display: flex; flex-direction: column; gap: 8px; align-items: flex-end;
-  padding: 12px 48px 16px; background: var(--color-ground); box-shadow: 0 -1px 0 var(--color-line);
-}
-.botoes { display: flex; gap: 10px; }
 .ajuda-final { font-size: var(--fs-small); color: var(--color-ink-3); }
 .ajuda-final.bloqueio { color: var(--color-critical); font-weight: 700; }
 .erro-final { font-size: 14px; font-weight: 700; color: var(--color-critical); }
-@media (max-width: 899px) {
-  .rodape-fixo { left: 0; padding: 12px 16px 16px; align-items: stretch; }
-  .botoes { display: grid; grid-template-columns: 1fr 1.4fr; }
-}
+
 </style>

@@ -18,7 +18,7 @@
     <template v-if="form.type === 'PREGNANCY_DIAGNOSIS'">
       <CampoSelect v-model="form.metodo" rotulo="Método" :opcoes="opcoesMetodo" placeholder="Escolha o método" :obrigatorio="true" :erro="erros.metodo ?? ''" />
       <ControleSegmentado v-model="form.resultado" :opcoes="opcoesResultado" rotulo="Resultado" />
-      <p v-if="erros.resultado" class="erro-campo" role="alert">{{ erros.resultado }}</p>
+      <MensagemErro v-if="erros.resultado">{{ erros.resultado }}</MensagemErro>
       <CampoTexto v-model="form.idadeGestacional" rotulo="Idade gestacional em dias (opcional)" inputmode="numeric" />
     </template>
 
@@ -38,6 +38,7 @@
 import { Component, Prop, Vue } from 'vue-facing-decorator'
 import ModalCorrigirRegistro from '@/components/animal/ModalCorrigirRegistro.vue'
 import CampoArea from '@/components/ui/CampoArea.vue'
+import MensagemErro from '@/components/ui/MensagemErro.vue'
 import CampoSelect from '@/components/ui/CampoSelect.vue'
 import CampoTexto from '@/components/ui/CampoTexto.vue'
 import ControleSegmentado from '@/components/ui/ControleSegmentado.vue'
@@ -53,7 +54,7 @@ import { uuidV7 } from '@/utils/uuid'
  * dependem dele. O reprodutor cadastrado é mantido (só o externo é editável). Emite `confirmar(corpo)` já com
  * `correctionReason` e sem `offspring`; quem chama faz o POST.
  */
-@Component({ components: { ModalCorrigirRegistro, CampoArea, CampoSelect, CampoTexto, ControleSegmentado }, emits: ['fechar', 'confirmar'] })
+@Component({ components: { MensagemErro, ModalCorrigirRegistro, CampoArea, CampoSelect, CampoTexto, ControleSegmentado }, emits: ['fechar', 'confirmar'] })
 export default class ModalCorrigirEvento extends Vue {
   @Prop({ required: true }) readonly evento!: ReproductiveEventDto
   @Prop({ default: '' }) readonly nomeAnimal!: string
@@ -106,5 +107,4 @@ export default class ModalCorrigirEvento extends Vue {
 <style scoped>
 .fixo { margin: 0; font-size: var(--fs-support); color: var(--color-ink-2); }
 .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.erro-campo { margin: 0; font-size: var(--fs-support); color: var(--color-critical); }
 </style>

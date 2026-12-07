@@ -261,11 +261,11 @@ export default class AvaliacaoAmbientalView extends Vue {
 .nome-endereco { margin: 0; font-family: var(--font-display); font-weight: var(--display-weight); font-size: 24px; }
 .detalhe-endereco { margin: 0; display: flex; align-items: center; gap: 6px; color: var(--color-ink-2); }
 .titulo-secao { margin: 0 0 12px; font-family: var(--font-display); font-weight: var(--display-weight); font-size: 24px; }
-.formulario { display: flex; flex-direction: column; gap: 18px; max-width: 880px; }
+.formulario { display: flex; flex-direction: column; gap: 18px; max-width: var(--form-wide); }
 .erro-texto { display: flex; gap: 8px; margin: 0; color: var(--color-critical); font-weight: 700; }
 .apoio { display: flex; gap: 8px; align-items: center; margin: 0; color: var(--color-ink-2); font-size: 15px; }
 .acoes-form { display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-end; }
-.avaliacoes { display: flex; flex-direction: column; gap: 16px; max-width: 880px; }
+.avaliacoes { display: flex; flex-direction: column; gap: 16px; max-width: var(--form-wide); }
 .avaliacao-versoes { display: flex; flex-direction: column; gap: 8px; }
 .original { display: flex; align-items: center; gap: 6px; margin: 0; padding: 8px 14px; border-radius: 16px; background: var(--color-sand); font-size: 14px; color: var(--color-ink-2); }
 .acoes-item { display: flex; justify-content: flex-end; }

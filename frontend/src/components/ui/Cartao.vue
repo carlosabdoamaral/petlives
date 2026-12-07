@@ -14,7 +14,7 @@ import { novoId } from '@/utils/ids'
 
 /**
  * Cartão de superfície branca, sem borda, separado por sombra.
- * - `secao` (padrão): raio 28, padding 24/28/16; lista dentro usa linhas com `border-bottom: 1px solid var(--color-line)`.
+ * - `secao` (padrão): raio 28, padding `--card-padding` (28/32); lista dentro usa linhas com `border-bottom: 1px solid var(--color-line)`.
  * - `cabecalho`: raio 28, padding 32 (cabeçalho da ficha).
  * - `resumo`: raio 24, padding 22/24 (cartões de KPI; prefira `CartaoResumo`).
  * `titulo` renderiza o H2 de 24 px; slot `acoes` fica à direita do título.
@@ -30,7 +30,7 @@ export default class Cartao extends Vue {
 
 <style scoped>
 .cartao { background: var(--color-surface); box-shadow: var(--shadow-card); min-width: 0; }
-.secao { border-radius: var(--radius-card); padding: 24px 28px 16px; }
+.secao { border-radius: var(--radius-card); padding: var(--card-padding); }
 .cabecalho { border-radius: var(--radius-card); padding: 32px; }
 .resumo { border-radius: var(--radius-kpi); padding: 22px 24px; display: flex; flex-direction: column; gap: 6px; }
 .topo { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }

@@ -1,6 +1,6 @@
 <template>
   <RouterView />
-  <ToastHost :avisos="layout.estado.avisos" @acionar="acionarAviso" />
+  <ToastHost :avisos="layout.estado.avisos" @acionar="acionarAviso" @fechar="(id: number) => layout.dispensar(id)" />
   <ModalDialogo v-if="sessao.estado.expirada" titulo="Sessão expirada" contexto="Sua sessão expirou. Entre de novo para continuar." :fechar-no-scrim="false" @fechar="entrarDeNovo">
     <template #rodape>
       <BotaoPl variante="primaria" :tamanho="52" @click="entrarDeNovo">Entrar</BotaoPl>

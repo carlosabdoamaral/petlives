@@ -9,6 +9,9 @@
   --color-ink: #1B2A26;           /* texto principal, botão escuro, aba ativa */
   --color-ink-2: #43514B;         /* texto secundário */
   --color-ink-3: #5B6862;         /* apoio, legendas, labels */
+  --color-ink-hover: #000000;     /* hover do botão escuro */
+  --color-on-ink: #FFFFFF;        /* texto sobre fundo tinta/pinho/terracota */
+  --color-sand-light: #F7F3EA;    /* brilho do esqueleto de carregamento */
   --color-scrim: #4B5A54;         /* fundo de modal/sheet */
 
   /* Ação */
@@ -70,6 +73,11 @@
   --space-5: 20px; --space-6: 24px; --space-7: 28px; --space-8: 32px;
   --space-10: 40px; --space-12: 48px; --space-14: 56px;
   --page-padding: 36px 48px 48px;  /* main do portal */
+  --page-padding-medium: 28px 32px 40px;  /* 900 a 1199 px */
+  --content-max: 1440px;           /* largura máxima do conteúdo do main */
+  --form-max: 720px;               /* formulário em coluna única */
+  --form-wide: 960px;              /* formulário com duas colunas */
+  --card-padding: 28px 32px;       /* padding padrão de seção/cartão com título */
   --page-gap: 28px;                /* entre blocos do main */
   --grid-gap: 24px;
 
@@ -78,6 +86,8 @@
   --sidebar-width-collapsed: 72px;  /* trilho de ícones do menu recolhido */
   --aside-width: 320px;            /* coluna lateral da ficha */
   --bp-narrow: 900px;
+  --tab-height: 44px;             /* faixa de abas da ficha */
+  --bp-medium: 1200px;            /* abaixo: menu em trilho por padrão e ficha empilhada (CSS não aceita var em @media: use 1199px) */
 
   /* Complementos (derivados dos tokens acima, usados por vários componentes) */
   --focus-ring: 3px solid var(--color-pine);
@@ -85,6 +95,9 @@
   --overlay-scrim: rgba(75, 90, 84, .6);   /* --color-scrim a 60% sobre a página (modal no portal) */
   --on-dark-hover: rgba(255, 255, 255, .08);
   --duration-fast: 150ms;
+  --sidebar-current: var(--sidebar-width);  /* largura efetiva do menu; o layout troca para a do trilho */
+  --action-bar-height: 76px;       /* barra de ações fixa dos formulários */
+  --toast-bottom: 24px;
   --duration-sidebar: 220ms;
   --ease-sidebar: cubic-bezier(.4, 0, .2, 1);
 }

@@ -112,19 +112,20 @@ export default class LinhaAfericao extends Vue {
 .apoio-linha.salvo { color: var(--color-pine-dark); }
 .direita { display: flex; align-items: baseline; gap: 8px; }
 .valor {
-  width: 5.2ch; min-width: 90px; max-width: 180px; padding: 0 4px; border: 0; border-bottom: 3px solid transparent; border-radius: 6px 6px 0 0;
-  background: transparent; text-align: right; font-size: var(--fs-value-lg); line-height: 1.1; color: var(--color-ink);
+  width: 5.2ch; min-width: 96px; max-width: 180px; padding: 2px 12px; border: 0; border-bottom: 3px solid transparent; border-radius: var(--radius-field);
+  background: var(--color-sand); box-shadow: inset 0 -2px 0 var(--color-line-strong); text-align: right; font-size: var(--fs-value-lg); line-height: 1.1; color: var(--color-ink);
 }
-.valor:hover { background: rgba(0, 0, 0, 0.03); }
+/* Campo visível em repouso (areia + linha inferior) para parecer editável; hover tonal. */
+.valor:hover { background: var(--color-pine-light); }
 .valor:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .valor::placeholder { color: var(--color-ink-3); }
 .unidade { min-width: 3ch; font-size: 16px; color: var(--color-ink-2); }
 .e-fora { background: var(--color-warning-bg); }
-.e-fora .valor { color: var(--color-warning); }
+.e-fora .valor { color: var(--color-warning); background: var(--color-surface); }
 .e-contando { background: var(--color-pine-light); }
-.e-erro .valor { color: var(--color-critical); border-bottom-color: var(--color-critical); }
+.e-erro .valor { color: var(--color-critical); background: var(--color-surface); border-bottom-color: var(--color-critical); }
 .bloqueio { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 .mensagem-erro { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 15px; font-weight: 700; color: var(--color-critical); }
-.erro-geral { color: var(--color-warning); font-size: 14px; }
+.erro-geral { color: var(--color-critical); font-size: 14px; }
 @media (max-width: 899px) { .valor { font-size: var(--fs-value-lg); } }
 </style>

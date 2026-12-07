@@ -7,14 +7,14 @@
         <div class="grade">
           <CampoTexto id-campo="aud-de" rotulo="De" tipo="date" :model-value="de" :erro="erroPeriodo" @update:model-value="(v: string | number | null) => (de = String(v ?? ''))" />
           <CampoTexto id-campo="aud-ate" rotulo="Até" tipo="date" :model-value="ate" @update:model-value="(v: string | number | null) => (ate = String(v ?? ''))" />
-          <CampoSelect id-campo="aud-acao" rotulo="Ação" placeholder="Todas as ações" :opcoes="opcoesAcao" :model-value="acao" @update:model-value="(v: string | null) => (acao = v ?? '')" />
-          <CampoSelect id-campo="aud-entidade" rotulo="Entidade" placeholder="Todas as entidades" :opcoes="opcoesEntidade" :model-value="entidade" @update:model-value="(v: string | null) => (entidade = v ?? '')" />
+          <FiltroSelect id-campo="aud-acao" rotulo="Ação" :opcoes="[{ valor: '', rotulo: 'Todas as ações' }, ...opcoesAcao]" :model-value="acao" @update:model-value="(v: string) => (acao = v)" />
+          <FiltroSelect id-campo="aud-entidade" rotulo="Entidade" :opcoes="[{ valor: '', rotulo: 'Todas as entidades' }, ...opcoesEntidade]" :model-value="entidade" @update:model-value="(v: string) => (entidade = v)" />
           <CampoTexto id-campo="aud-entidade-id" rotulo="Identificador do registro" placeholder="UUID do registro" :model-value="entidadeId" :erro="erroEntidadeId" @update:model-value="(v: string | number | null) => (entidadeId = String(v ?? '').trim())" />
-          <CampoSelect id-campo="aud-endereco" rotulo="Endereço" placeholder="Todos os endereços" :opcoes="opcoesEndereco" :model-value="enderecoId" @update:model-value="(v: string | null) => (enderecoId = v ?? '')" />
+          <FiltroSelect id-campo="aud-endereco" rotulo="Endereço" :opcoes="[{ valor: '', rotulo: 'Todos os endereços' }, ...opcoesEndereco]" :model-value="enderecoId" @update:model-value="(v: string) => (enderecoId = v)" />
         </div>
         <div class="usuario">
           <CampoTexto id-campo="aud-busca-usuario" rotulo="Buscar usuário pelo nome" placeholder="Digite parte do nome" :model-value="buscaUsuario" @update:model-value="(v: string | number | null) => buscarUsuario(String(v ?? ''))" />
-          <CampoSelect id-campo="aud-usuario" rotulo="Usuário" placeholder="Qualquer usuário" :opcoes="opcoesUsuario" :model-value="usuarioId" @update:model-value="(v: string | null) => (usuarioId = v ?? '')" />
+          <FiltroSelect id-campo="aud-usuario" rotulo="Usuário" :opcoes="[{ valor: '', rotulo: 'Qualquer usuário' }, ...opcoesUsuario]" :model-value="usuarioId" @update:model-value="(v: string) => (usuarioId = v)" />
         </div>
         <div class="acoes">
           <BotaoPl variante="neutra" @click="limpar">Limpar filtros</BotaoPl>
@@ -39,7 +39,7 @@ import { Component, Vue } from 'vue-facing-decorator'
 import ListaAuditoria from '@/components/auditoria/ListaAuditoria.vue'
 import BotaoPl from '@/components/ui/BotaoPl.vue'
 import CabecalhoPagina from '@/components/ui/CabecalhoPagina.vue'
-import CampoSelect from '@/components/ui/CampoSelect.vue'
+import FiltroSelect from '@/components/filtros/FiltroSelect.vue'
 import CampoTexto from '@/components/ui/CampoTexto.vue'
 import Cartao from '@/components/ui/Cartao.vue'
 import Carregando from '@/components/ui/Carregando.vue'
@@ -62,7 +62,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
  * Auditoria (telas.md §3.18, contratos §5.5 L1): somente leitura, só ADMIN, mais recentes primeiro, paginação por cursor.
  * Os filtros viram query da L1; o servidor entrega os valores pessoais já mascarados.
  */
-@Component({ components: { BotaoPl, CabecalhoPagina, CampoSelect, CampoTexto, Cartao, Carregando, EstadoErro, EstadoVazio, ListaAuditoria, ListaCarregarMais } })
+@Component({ components: { BotaoPl, CabecalhoPagina, FiltroSelect, CampoTexto, Cartao, Carregando, EstadoErro, EstadoVazio, ListaAuditoria, ListaCarregarMais } })
 export default class AuditoriaView extends Vue {
   readonly titulo: string = PAGINAS.auditoria.titulo
   readonly opcoesAcao: OpcaoUi[] = OPCOES_ACAO_AUDITORIA.map((o) => ({ ...o }))
@@ -156,9 +156,8 @@ export default class AuditoriaView extends Vue {
 
 <style scoped>
 .filtros { display: flex; flex-direction: column; gap: 16px; }
-.grade { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-.usuario { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; align-items: end; }
+.usuario { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; align-items: end; }
 .acoes { display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-end; }
 .total { margin: 0; color: var(--color-ink-2); font-weight: 700; }
-@media (max-width: 899px) { .grade, .usuario { grid-template-columns: 1fr; } }
 </style>

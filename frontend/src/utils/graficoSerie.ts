@@ -118,7 +118,7 @@ function ticksDeDias(d0: number, d1: number): number[] {
 
 const casasDe = (tipo: TipoSerie): number | undefined => (tipo === 'BCS' ? 0 : undefined)
 const fmt = (n: number, casas?: number): string =>
-  new Intl.NumberFormat('pt-BR', casas === undefined ? { maximumFractionDigits: 1 } : { minimumFractionDigits: casas, maximumFractionDigits: casas }).format(n)
+  new Intl.NumberFormat('pt-BR', casas === undefined ? { maximumFractionDigits: Math.abs(n) < 1 ? 3 : 1 } : { minimumFractionDigits: casas, maximumFractionDigits: casas }).format(n)
 
 const SUFIXO_Y: Record<TipoSerie, string> = { WEIGHT: ' kg', TEMPERATURE: ' °C', BCS: '' }
 

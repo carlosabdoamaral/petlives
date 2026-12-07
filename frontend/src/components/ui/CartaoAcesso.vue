@@ -1,7 +1,7 @@
 <template>
   <div class="acesso">
     <main class="coluna">
-      <img class="logo" src="/logo-petlives.png" alt="PetLives: saúde animal em campo" width="190" />
+      <img class="logo" :src="logo" alt="PetLives: saúde animal em campo" width="190" />
       <section class="cartao" :aria-labelledby="idTitulo">
         <h1 :id="idTitulo">{{ titulo }}</h1>
         <p v-if="apoio" class="apoio-titulo">{{ apoio }}</p>
@@ -24,6 +24,8 @@ export default class CartaoAcesso extends Vue {
   @Prop({ required: true }) readonly titulo!: string
   @Prop({ default: '' }) readonly apoio!: string
   readonly idTitulo = novoId('acesso-titulo')
+  /** Respeita a base do build (GitHub Pages serve a demonstração em /petlives/). */
+  readonly logo = `${import.meta.env.BASE_URL}logo-petlives.png`
 }
 </script>
 

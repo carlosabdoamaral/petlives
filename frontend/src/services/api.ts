@@ -199,12 +199,18 @@ async function enviar(url: string, op: OpcoesRequisicao, token: string | null): 
     ...(op.cabecalhos ?? {}),
   }
   try {
-    return await fetch(url, {
+    const init: RequestInit = {
       method: op.metodo ?? 'GET',
       headers,
       body: temCorpo ? (ehForm ? (op.corpo as FormData) : JSON.stringify(op.corpo)) : undefined,
       signal: op.sinal,
-    })
+    }
+    // Build de demonstração: o "servidor" roda no navegador (src/demo). Em build normal este ramo some (`__DEMO__` é false).
+    if (__DEMO__) {
+      const { demoFetch } = await import('@/demo/servidor')
+      return await demoFetch(url, init)
+    }
+    return await fetch(url, init)
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e
     throw new ProblemaApi({ status: 0, titulo: MENSAGEM_REDE, detalhe: MENSAGEM_REDE })

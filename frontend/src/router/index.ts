@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory, type RouteRecordRaw, type RouterHistory } from 'vue-router'
+import { createRouter, createWebHashHistory, createWebHistory, type RouteRecordRaw, type RouterHistory } from 'vue-router'
 import type { Perfil } from '@/types/api'
 import { PAGINAS, type ChavePagina } from '@/data/paginas'
 import { catalogoPorSlug } from '@/data/catalogos'
@@ -88,7 +88,7 @@ export const rotas: RouteRecordRaw[] = [
 ]
 
 /** Cria o router com o guard. Em testes, passe `createMemoryHistory()`. */
-export function criarRouter(history: RouterHistory = createWebHistory()) {
+export function criarRouter(history: RouterHistory = __DEMO__ ? createWebHashHistory() : createWebHistory()) {
   const r = createRouter({ history, routes: rotas, scrollBehavior: (_to, _from, salvo) => salvo ?? { top: 0 } })
 
   r.beforeEach(async (to) => {

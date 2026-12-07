@@ -14,6 +14,15 @@ import org.springframework.stereotype.Component
 @Component
 class CurrentUserLoader(private val jdbc: JdbcClient) {
 
+    /**
+     * A sessão (família do refresh token) segue viva: existe ao menos um refresh token da família sem revogação. A rotação
+     * revoga o token antigo mas cria o novo na mesma transação, então uma sessão que renovou continua viva; logout, reuso
+     * detectado, troca de senha e anonimização revogam a família inteira.
+     */
+    fun isSessionActive(sessionId: UUID): Boolean =
+        jdbc.sql("SELECT EXISTS (SELECT 1 FROM refresh_token WHERE family_id = :f AND revoked_at IS NULL)")
+            .param("f", sessionId).query(Boolean::class.java).single()
+
     /** Usuário existente, não excluído e ACTIVE; senão `null`. */
     fun loadActive(userId: UUID): CurrentUser? {
         val base = jdbc.sql(

@@ -37,7 +37,7 @@ class AuthController(private val auth: AuthService) {
 
     @PostMapping("/auth/forgot-password")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    fun forgotPassword(@RequestBody body: ForgotPasswordRequest) = auth.forgotPassword(body)
+    fun forgotPassword(@RequestBody body: ForgotPasswordRequest, request: HttpServletRequest) = auth.forgotPassword(body, request.remoteAddr)
 
     @PostMapping("/auth/reset-password")
     @ResponseStatus(HttpStatus.NO_CONTENT)

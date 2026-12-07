@@ -41,8 +41,14 @@ abstract class AbstractIntegrationTest {
     @Autowired lateinit var jdbc: JdbcClient
     @Autowired lateinit var mail: CapturingEmailGateway
 
-    fun call(method: HttpMethod, path: String, user: TestUser? = null, body: Any? = null, headers: Map<String, String> = emptyMap(), token: String? = user?.token): Resp {
+    /**
+     * [ip] = endereço do cliente. Sem ele cada chamada usa um IP próprio e único: o limite de falhas por IP (ADR-021) olha
+     * a tabela `login_attempt`, que todas as classes compartilham, e um IP fixo (127.0.0.1) acumularia falhas entre testes.
+     */
+    fun call(method: HttpMethod, path: String, user: TestUser? = null, body: Any? = null, headers: Map<String, String> = emptyMap(), token: String? = user?.token, ip: String? = null): Resp {
         val builder = MockMvcRequestBuilders.request(method, path)
+        val clientIp = ip ?: fx.freshIp()
+        builder.with { it.remoteAddr = clientIp; it }
         token?.let { builder.header("Authorization", "Bearer $it") }
         headers.forEach { (k, v) -> builder.header(k, v) }
         if (body != null) builder.contentType(MediaType.APPLICATION_JSON).content(if (body is String) body else mapper.writeValueAsString(body))
@@ -53,7 +59,7 @@ abstract class AbstractIntegrationTest {
     }
 
     fun get(path: String, user: TestUser? = null, headers: Map<String, String> = emptyMap(), token: String? = user?.token) = call(HttpMethod.GET, path, user, headers = headers, token = token)
-    fun post(path: String, user: TestUser? = null, body: Any? = emptyMap<String, Any>(), headers: Map<String, String> = emptyMap()) = call(HttpMethod.POST, path, user, body, headers)
+    fun post(path: String, user: TestUser? = null, body: Any? = emptyMap<String, Any>(), headers: Map<String, String> = emptyMap(), ip: String? = null) = call(HttpMethod.POST, path, user, body, headers, ip = ip)
     fun patch(path: String, user: TestUser? = null, body: Any? = emptyMap<String, Any>()) = call(HttpMethod.PATCH, path, user, body)
     fun put(path: String, user: TestUser? = null, body: Any? = emptyMap<String, Any>()) = call(HttpMethod.PUT, path, user, body)
     fun delete(path: String, user: TestUser? = null) = call(HttpMethod.DELETE, path, user)

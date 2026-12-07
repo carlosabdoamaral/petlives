@@ -37,8 +37,12 @@ class ProblemHandler(private val writer: ProblemWriter) {
             .body(writer.body(type, status, detail, request.requestURI, errors, extras))
 
     @ExceptionHandler(ProblemException::class)
-    fun problem(e: ProblemException, request: HttpServletRequest) =
-        respond(request, e.type, e.detail, e.status, e.errors, e.extras)
+    fun problem(e: ProblemException, request: HttpServletRequest): ResponseEntity<Map<String, Any?>> {
+        val builder = ResponseEntity.status(e.status).contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        // 429: o cliente (e o nginx) sabe quanto esperar sem interpretar o corpo.
+        (e.extras["retryAfterSeconds"] as? Number)?.let { builder.header("Retry-After", it.toLong().toString()) }
+        return builder.body(writer.body(e.type, e.status, e.detail, request.requestURI, e.errors, e.extras))
+    }
 
     @ExceptionHandler(InvalidCursorException::class)
     fun invalidCursor(e: InvalidCursorException, request: HttpServletRequest) =

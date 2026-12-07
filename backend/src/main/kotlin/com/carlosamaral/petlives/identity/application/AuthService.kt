@@ -1,5 +1,6 @@
 package com.carlosamaral.petlives.identity.application
 
+import com.carlosamaral.petlives.identity.domain.AuthRateLimit
 import com.carlosamaral.petlives.identity.domain.LockoutPolicy
 import com.carlosamaral.petlives.identity.domain.PasswordPolicy
 import com.carlosamaral.petlives.shared.audit.AuditAction
@@ -12,7 +13,6 @@ import com.carlosamaral.petlives.shared.domain.ProblemType
 import com.carlosamaral.petlives.shared.domain.Profile
 import com.carlosamaral.petlives.shared.domain.Problems
 import com.carlosamaral.petlives.shared.domain.Uuid7
-import com.carlosamaral.petlives.shared.mail.EmailGateway
 import com.carlosamaral.petlives.shared.security.CurrentUserLoader
 import com.carlosamaral.petlives.shared.security.JwtService
 import com.carlosamaral.petlives.shared.security.Pseudonymizer
@@ -22,6 +22,7 @@ import java.security.SecureRandom
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.Base64
 import java.util.UUID
 import org.slf4j.LoggerFactory
@@ -40,7 +41,8 @@ class AuthService(
     private val pseudonymizer: Pseudonymizer,
     private val audit: AuditWriter,
     private val devices: SourceDeviceResolver,
-    private val mail: EmailGateway,
+    private val throttle: AuthThrottleRepository,
+    private val links: PasswordLinkSender,
     private val meFactory: UserMeFactory,
     private val scope: ScopeService,
     private val props: PetlivesProperties,
@@ -61,16 +63,25 @@ class AuthService(
         if (request.password.isNullOrEmpty()) errors += FieldError("password", "REQUIRED", "Informe a senha.")
         if (errors.isNotEmpty()) throw Problems.validation(errors)
         val email = request.email!!.trim().lowercase()
-        val now = Instant.now(clock)
+        // Microssegundos, como o banco: `lockedUntil` de e-mail inexistente (lido do banco) e de conta real saem idênticos.
+        val now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS)
         val emailHash = pseudonymizer.hash(email)
         val ipHash = clientIp?.let { pseudonymizer.hash(it) }
         val device = devices.resolve(null)
+
+        // Limite por IP antes de qualquer BCrypt ou consulta de usuário; a tentativa barrada não é gravada (a janela não se estende).
+        if (ipHash != null && AuthRateLimit.loginBlocked(throttle.countLoginFailuresByIp(ipHash, now.minus(AuthRateLimit.LOGIN_WINDOW)))) {
+            throw tooManyRequests(AuthRateLimit.LOGIN_WINDOW)
+        }
 
         val user = users.findByEmail(email)
         if (user == null) {
             encoder.matches(request.password, dummyHash)
             users.recordLoginAttempt(null, emailHash, false, ipHash, device, now)
             audit.record(AuditAction.LOGIN_FAILED, "app_user", null, metadata = mapOf("emailHash" to emailHash), actor = AuditActor(null, null), sourceDevice = device)
+            // Mesma regra de uma conta real (5 falhas, 15 min): a resposta não revela se o e-mail existe.
+            val simulated = LockoutPolicy.simulatedLock(throttle.unknownEmailFailures(emailHash, now.minus(LockoutPolicy.UNKNOWN_EMAIL_HISTORY)), now)
+            if (simulated != null) throw locked(simulated)
             throw invalidCredentials()
         }
         if (LockoutPolicy.isLocked(user.lockedUntil, now)) {
@@ -124,7 +135,7 @@ class AuthService(
             tokens.revokeFamily(row.familyId, now)
             throw ProblemException(ProblemType.REFRESH_TOKEN_REUSED, "Este refresh token já foi usado. Faça login novamente.")
         }
-        return respond(user, newToken, now.plus(Duration.ofDays(props.refreshTokenDays)), now)
+        return respond(user, newToken, row.familyId, now.plus(Duration.ofDays(props.refreshTokenDays)))
     }
 
     // ------------------------------------------------------------------ A3 logout
@@ -141,21 +152,22 @@ class AuthService(
     // ------------------------------------------------------------------ A4 / A5 senha
 
     /** Sempre devolve sem revelar se o e-mail existe. */
-    fun forgotPassword(request: ForgotPasswordRequest) {
+    fun forgotPassword(request: ForgotPasswordRequest, clientIp: String?) {
         val email = request.email?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: throw Problems.validation("email", "REQUIRED", "Informe o e-mail.")
-        val user = users.findByEmail(email)
-        if (user == null || user.status != "ACTIVE") return
-        sendPasswordLink(user.id, user.email, "PetLives: redefinição de senha", "Recebemos um pedido para redefinir sua senha no PetLives.")
+        val now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS)
+        val since = now.minus(AuthRateLimit.FORGOT_WINDOW)
+        val emailHash = pseudonymizer.hash(email)
+        val ipHash = clientIp?.let { pseudonymizer.hash(it) }
+        if (ipHash != null && AuthRateLimit.forgotBlockedByIp(throttle.countForgotByIp(ipHash, since))) throw tooManyRequests(AuthRateLimit.FORGOT_WINDOW)
+        // Acima do limite por e-mail o pedido é aceito (202) e ignorado: não enche a caixa do usuário nem revela nada.
+        val ignored = AuthRateLimit.forgotIgnoredForEmail(throttle.countForgotByEmail(emailHash, since))
+        throttle.recordForgot(emailHash, ipHash, now)
+        // Busca, token e envio rodam fora da requisição: o tempo de resposta não depende de a conta existir.
+        if (!ignored) links.requestAsync(email)
     }
 
-    /** Cria o token de redefinição (1 h) e envia o e-mail com o link; usado também na criação de usuário (U3). */
-    fun sendPasswordLink(userId: UUID, email: String, subject: String, intro: String) {
-        val now = Instant.now(clock)
-        val token = newOpaqueToken()
-        tokens.insertReset(Uuid7.generate(), userId, Pseudonymizer.sha256Hex(token), now.plus(RESET_VALIDITY), now)
-        val link = "${props.appUrl.trimEnd('/')}/redefinir-senha?token=$token"
-        mail.send(email, subject, "$intro\n\nAbra o link para definir uma nova senha (válido por 1 hora):\n$link\n\nSe você não pediu isso, ignore esta mensagem.")
-    }
+    /** Cria o token de redefinição (1 h) e envia o e-mail com o link, de forma síncrona; usado na criação de usuário (U3). */
+    fun sendPasswordLink(userId: UUID, email: String, subject: String, intro: String) = links.send(userId, email, subject, intro)
 
     fun resetPassword(request: ResetPasswordRequest) {
         val errors = ArrayList<FieldError>()
@@ -191,12 +203,13 @@ class AuthService(
         val refresh = newOpaqueToken()
         val expires = now.plus(Duration.ofDays(props.refreshTokenDays))
         tokens.insertRefresh(Uuid7.generate(), user.id, Pseudonymizer.sha256Hex(refresh), familyId, deviceId, sourceDevice, now, expires)
-        return respond(user, refresh, expires, now)
+        return respond(user, refresh, familyId, expires)
     }
 
-    private fun respond(user: AuthUser, refreshToken: String, refreshExpiresAt: Instant, now: Instant): TokenResponse {
+    /** O access token leva `sid` = família do refresh: revogar a família (logout, reuso) derruba também o token de acesso. */
+    private fun respond(user: AuthUser, refreshToken: String, familyId: UUID, refreshExpiresAt: Instant): TokenResponse {
         val fresh = users.findById(user.id) ?: user
-        val access = jwt.issue(fresh.id, fresh.profile, fresh.passwordChangedAt)
+        val access = jwt.issue(fresh.id, fresh.profile, fresh.passwordChangedAt, familyId)
         val current = loader.loadActive(fresh.id) ?: throw ProblemException(ProblemType.ACCOUNT_INACTIVE, "Esta conta está inativa.")
         return TokenResponse(access.token, access.expiresAt, refreshToken, refreshExpiresAt, meFactory.of(current))
     }
@@ -207,6 +220,12 @@ class AuthService(
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
     }
 
+    private fun tooManyRequests(window: Duration) = ProblemException(
+        ProblemType.TOO_MANY_REQUESTS,
+        "Muitas tentativas a partir desta rede. Aguarde alguns minutos e tente novamente.",
+        extras = mapOf("retryAfterSeconds" to window.seconds),
+    )
+
     private fun invalidCredentials() = ProblemException(ProblemType.INVALID_CREDENTIALS, "E-mail ou senha incorretos.")
 
     private fun locked(until: Instant) = ProblemException(
@@ -214,8 +233,4 @@ class AuthService(
         "Muitas tentativas de login. Tente novamente após o horário informado.",
         extras = mapOf("lockedUntil" to until),
     )
-
-    companion object {
-        val RESET_VALIDITY: Duration = Duration.ofHours(1)
-    }
 }

@@ -10,7 +10,7 @@ import tools.jackson.databind.node.ObjectNode
  * Regras de pseudonimização da exportação para dados (RF-B09, ADR-007, skill lgpd-privacy-by-design). Sem Spring, sem banco.
  *
  * - ids de tutor e de usuário só saem como HMAC-SHA256 com o salt do ambiente;
- * - nenhum campo de contato (nome, telefone, e-mail) e nenhum texto livre de observação;
+ * - nenhum campo de contato (nome, telefone, e-mail), nenhum nome de pessoa e nenhum texto livre (observação, motivo, instruções);
  * - endereço sem CEP/rua/número e com coordenadas em 2 casas decimais;
  * - `field_versions` e `server_txid` não saem (carregam ids de usuário e metadados do sync).
  */
@@ -32,19 +32,24 @@ object ExportRules {
     /** Colunas que nunca saem. */
     val DROPPED_EVERYWHERE = setOf(
         "server_txid", "field_versions", "email", "phone", "password_hash", "note", "notes", "dismiss_note", "resolution_note", "correction_reason",
+        // Texto digitado e nomes de pessoas (revisão de segurança, achado 1). A trava `ExportColumnGuardIntegrationTest` exige que
+        // toda coluna de texto de tabela exportada esteja aqui, no `drop` da tabela ou justificada na lista de permitidas.
+        "technician_name", "sire_external_name", "sire_external_registry", "reason", "free_text", "instructions", "change_reason",
+        "not_done_reason", "overall_note", "markings_description",
     )
 
     /** Ordem de exportação. Tabelas que ainda não existem no banco (módulos clínicos fora do merge) são ignoradas. */
     val tables: List<ExportTable> = listOf(
         ExportTable("company", drop = setOf("legal_name", "trade_name", "document_type", "document_number", "contact_email", "contact_phone")),
-        ExportTable("address", drop = setOf("name", "street", "number", "complement", "postal_code"), roundCoordinates = true),
+        ExportTable("address", drop = setOf("name", "street", "number", "complement", "postal_code", "district"), roundCoordinates = true),
         ExportTable("tutor", drop = setOf("name"), hash = setOf("id")),
-        ExportTable("animal", drop = setOf("name", "mother_external_name", "mother_external_registry", "father_external_name", "father_external_registry")),
+        ExportTable("animal", drop = setOf("name", "mother_external_name", "mother_external_registry", "father_external_name", "father_external_registry", "coat_pattern")),
         ExportTable("animal_identifier"),
-        ExportTable("coat_history"),
+        ExportTable("coat_history", drop = setOf("coat_pattern")),
         ExportTable("encounter"),
         ExportTable("measurement"),
-        ExportTable("anamnesis"),
+        // `answers` (JSONB com respostas digitadas) sai inteiro: não há como separar escolha fechada de texto digitado.
+        ExportTable("anamnesis", drop = setOf("answers")),
         ExportTable("vaccination"),
         ExportTable("reproductive_event"),
         ExportTable("feeding_plan"),

@@ -58,6 +58,7 @@ class AnimalService(
     private val mapper: ObjectMapper,
     private val clock: Clock,
     private val props: PetlivesProperties,
+    private val reproductiveStatusPort: org.springframework.beans.factory.ObjectProvider<com.carlosamaral.petlives.shared.integration.ReproductiveStatusPort>,
 ) {
     private fun today(): LocalDate = LocalDate.now(clock.withZone(ZoneId.of(props.timezone)))
 
@@ -90,7 +91,7 @@ class AnimalService(
             mother = r.motherId?.let { refs[it] }, father = r.fatherId?.let { refs[it] },
             motherExternal = r.motherExternalName?.let { ExternalParentDto(it, r.motherExternalRegistry) },
             fatherExternal = r.fatherExternalName?.let { ExternalParentDto(it, r.fatherExternalRegistry) },
-            reproductiveStatus = null,
+            reproductiveStatus = if (r.sex == "FEMALE") reproductiveStatusPort.ifAvailable?.statusOf(r.id, r.sex) else null,
             completeness = completeness(r, identifiers),
             validatedBy = authors.one(r.validatedBy, observer), validatedAt = r.validatedAt,
             openConflicts = emptyList(),

@@ -92,8 +92,9 @@ class DataExportService(
     /** X1 e agendamento: grava a execução `RUNNING` (409 se já houver uma) e processa em segundo plano. */
     fun start(trigger: String, userId: UUID?): DataExportRunDto {
         val id = startRun(trigger, userId)
+        val accepted = get(id) // lido antes de iniciar o trabalho: a resposta 202 sempre mostra RUNNING
         executor.execute { runExport(id) }
-        return get(id)
+        return accepted
     }
 
     /** Cria a linha `RUNNING` (commit imediato). Separado de [start] para os testes executarem [runExport] de forma síncrona. */

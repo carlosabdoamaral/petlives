@@ -106,19 +106,32 @@ class PrivacyIntegrationTest : AbstractIntegrationTest() {
     fun `P2 apaga o valor do tutor em conflitos e respostas de sync guardadas`() {
         val w = world()
         val vet = fx.vet(listOf(w.company), listOf(w.address))
+        val serverName = "Nome do servidor ${fx.next()}"
+        val deviceName = "Nome do aparelho ${fx.next()}"
+        // o servidor muda o nome (versão do campo 2); o aparelho edita a versão 1: conflito de campo
+        patch("/api/web/v1/tutors/${w.tutor}", vet, mapOf("baseVersion" to 1, "name" to serverName)).expect(200)
         val op = mapOf(
             "idempotencyKey" to UUID.randomUUID().toString(), "entity" to "tutor", "id" to w.tutor.toString(), "op" to "UPSERT", "baseVersion" to 1,
-            "changedFields" to listOf("name"), "payload" to mapOf("name" to "Nome vindo do aparelho ${fx.next()}"), "recordedAt" to java.time.Instant.now().toString(),
+            "changedFields" to listOf("name"), "payload" to mapOf("name" to deviceName), "recordedAt" to java.time.Instant.now().toString(),
         )
-        // o animal do tutor está no escopo do veterinário, então o push é aceito
-        patch("/api/web/v1/tutors/${w.tutor}", vet, mapOf("baseVersion" to 1, "phone" to "(48) 97777-0000")).expect(200)
-        val r = post("/api/mobile/v1/sync/push", vet, mapOf("deviceId" to "d", "operations" to listOf(op)), mapOf("X-Device-Platform" to "ANDROID")).expect(200)
+        val headers = mapOf("X-Device-Platform" to "ANDROID")
+        val batch = mapOf("deviceId" to "d", "operations" to listOf(op))
+        val r = post("/api/mobile/v1/sync/push", vet, batch, headers).expect(200)
+        assertEquals("CONFLICT", r["results"][0]["status"].stringValue(), r.body.toString())
         val key = op["idempotencyKey"].toString()
-        assertTrue(r["results"][0]["status"].stringValue() in setOf("APPLIED", "CONFLICT"))
+        val storedBefore = jdbc.sql("SELECT CAST(response AS text) FROM sync_operation WHERE idempotency_key = CAST(:k AS uuid)").param("k", key).query(String::class.java).single()
+        assertTrue(storedBefore.contains(serverName), "pré-condição: a resposta guardada tem o valor do servidor")
+
         post("/api/admin/v1/tutors/${w.tutor}/anonymize", fx.admin(), confirm).expect(200)
-        val stored = jdbc.sql("SELECT CAST(response AS text) FROM sync_operation WHERE idempotency_key = CAST(:k AS uuid)").param("k", key).query(String::class.java).list().joinToString()
-        assertFalse(stored.contains("Nome vindo do aparelho"))
+
+        val stored = jdbc.sql("SELECT CAST(response AS text) FROM sync_operation WHERE idempotency_key = CAST(:k AS uuid)").param("k", key).query(String::class.java).single()
+        assertFalse(stored.contains(serverName) || stored.contains(deviceName))
         val conflicts = jdbc.sql("SELECT coalesce(string_agg(CAST(client_value AS text) || CAST(server_value AS text), ' '), '') FROM sync_conflict WHERE entity = 'tutor' AND entity_id = :id").param("id", w.tutor).query(String::class.java).single()
-        assertFalse(conflicts.contains("Nome vindo do aparelho"))
+        assertFalse(conflicts.contains(serverName) || conflicts.contains(deviceName))
+        assertEquals(1, jdbc.sql("SELECT count(*) FROM sync_conflict WHERE entity = 'tutor' AND entity_id = :id").param("id", w.tutor).query(Int::class.java).single())
+        // reenvio da mesma operação continua respondendo DUPLICATE, agora com a resposta redigida
+        val replay = post("/api/mobile/v1/sync/push", vet, batch, headers).expect(200)
+        assertEquals("DUPLICATE", replay["results"][0]["status"].stringValue())
+        assertFalse(replay.body.toString().contains(serverName) || replay.body.toString().contains(deviceName))
     }
 }

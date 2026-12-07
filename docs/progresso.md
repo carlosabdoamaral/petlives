@@ -34,3 +34,14 @@ Integração das frentes (portal):
 Pendências do portal:
 - Relatórios (G1) para TUTOR não estão no portal; a área do tutor cobre o que ele vê dos próprios animais.
 - Lacunas de contrato da frente de cadastros: histórico de versões de catálogo via K1 `includeRetired`; reativação por PATCH `active`; G2 sem `companyId`; formatos de V2, F2, F5 a confirmar no backend; vocabulário de `index.band` (M2/M3) a fixar.
+
+## Portal: correções da revisão veterinária (frontend)
+
+Aplicadas no portal: R-01, R-02, R-03, R-06, R-07, R-09, R-15 (parte do frontend), R-18 (parte do frontend) e T-02, T-03, T-04 (ver `docs/revisao-veterinaria.md` e REV-01, 02, 03, 10, 14, 17).
+
+Dependências do backend (lacunas de contrato, não resolvidas no frontend):
+- Hidratação: o portal agora envia em `details` só os sinais que o veterinário marcou (`skinTurgor`, `mucousMembranes`, `enophthalmos`, `crtSeconds`); sem sinal marcado, `details` vai vazio. O backend (`ClinicalRules.kt`, validação de `HYDRATION`) ainda exige os três primeiros (400 `REQUIRED`); precisa aceitá-los como opcionais ("não avaliado") para a escolha só do nível funcionar.
+- Hidratação: o portal grava 0% na faixa < 5% e o ponto médio nas demais (REV-03); `HydrationRules.suggestedPercent` (mínimo da faixa) e o déficit de 0% precisam acompanhar.
+- Contador: `countSeconds` agora leva os segundos efetivamente contados (decimal com 1 casa, por exemplo 7 ou 12,3), e janelas de 15, 30 e 60 s.
+- Execução do plano e adesão: o portal já aplica a tolerância de 60 min e a cor INFO até 24 h sobre `state`/`lateMinutes`; a adesão exibida é a `adherencePercent` da API (a regra PARCIAL = 0,5 é do backend, REV-14).
+- Ficam no backend: T-01, T-05, T-06, T-07 e o resumo textual de R-15 (gravar datas, não "há N dias").

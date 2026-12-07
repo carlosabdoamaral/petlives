@@ -17,21 +17,23 @@
       <span class="legenda">{{ terminou ? 'Janela encerrada' : textoToque }}</span>
     </button>
     <p class="projecao" aria-live="polite">
-      <template v-if="toques > 0"><span class="tabular">{{ projecao.texto }}</span></template>
+      <template v-if="toques > 0 && projecao.texto"><span class="tabular">{{ projecao.texto }}</span></template>
+      <template v-else-if="toques > 0">Contando…</template>
       <template v-else>Toque no botão (ou use a tecla Espaço) a cada {{ modo === 'FC' ? 'batida' : 'respiração' }}.</template>
     </p>
+    <p v-if="toques > 0 && !projecao.utilizavel" class="aguarde" role="note">Aguarde pelo menos {{ SEGUNDOS_MINIMOS_CONTAGEM }} s de contagem para usar o valor.</p>
     <div class="acoes">
-      <BotaoPl variante="tonal" :tamanho="48" :desabilitado="toques === 0" @click="usar">Usar valor</BotaoPl>
+      <BotaoPl variante="tonal" :tamanho="48" :desabilitado="toques === 0 || !projecao.utilizavel" @click="usar">Usar valor</BotaoPl>
       <BotaoPl variante="neutra" :tamanho="48" @click="zerar">Zerar</BotaoPl>
     </div>
   </section>
 </template>
 
 <script lang="ts">
-import { Component, Vue, Watch } from 'vue-facing-decorator'
+import { Component, Prop, Vue, Watch } from 'vue-facing-decorator'
 import ControleSegmentado from '@/components/ui/ControleSegmentado.vue'
 import BotaoPl from '@/components/ui/BotaoPl.vue'
-import { formatarCronometro, projetarContagem, type JanelaContagem, type ProjecaoContagem } from '@/utils/contagem'
+import { SEGUNDOS_MINIMOS_CONTAGEM, formatarCronometro, janelaPadrao, projetarContagem, type JanelaContagem, type ProjecaoContagem } from '@/utils/contagem'
 import type { OpcaoUi } from '@/types/ui'
 
 export type ModoContagem = 'FC' | 'FR'
@@ -39,16 +41,22 @@ export interface ResultadoContagem {
   modo: ModoContagem
   valor: number
   janelaSeg: JanelaContagem
+  /** Segundos efetivamente contados (o tempo decorrido se a janela não fechou): vai para `countSeconds`. */
+  segundos: number
   toques: number
 }
 
 /**
- * Contador de FC/FR por toque (telas.md §3.9): cronômetro, botão grande (também tecla Espaço) e projeção por
- * minuto ("6 × 4 = 24 rpm (parcial)"). A contagem começa no primeiro toque e para ao fim da janela (15 ou 30 s).
+ * Contador de FC/FR por toque (telas.md §3.9, REV-01): cronômetro, botão grande (também tecla Espaço) e projeção por
+ * minuto: toques × 60 ÷ segundos efetivamente contados ("6 × 60 ÷ 7 s = 51 bpm (parcial)"). A contagem começa no
+ * primeiro toque e para ao fim da janela (15, 30 ou 60 s). "Usar valor" fica bloqueado com menos de 10 s.
  * Emite `contando` (modo ou null) para a linha correspondente mostrar "Contando…" e `usar` com o resultado.
+ * `especie` (código da espécie) define a janela padrão da FR (60 s em grandes animais).
  */
 @Component({ components: { ControleSegmentado, BotaoPl }, emits: ['usar', 'contando'] })
 export default class ContadorBatidas extends Vue {
+  @Prop({ type: String, default: '' }) readonly especie!: string
+
   modoSelecionado: string = 'FC'
   janelaTexto: string = '15'
   toques = 0
@@ -63,13 +71,15 @@ export default class ContadorBatidas extends Vue {
   readonly opcoesJanela: OpcaoUi[] = [
     { valor: '15', rotulo: '15 s' },
     { valor: '30', rotulo: '30 s' },
+    { valor: '60', rotulo: '60 s' },
   ]
+  readonly SEGUNDOS_MINIMOS_CONTAGEM = SEGUNDOS_MINIMOS_CONTAGEM
 
   get modo(): ModoContagem {
     return this.modoSelecionado === 'FR' ? 'FR' : 'FC'
   }
   get janela(): JanelaContagem {
-    return this.janelaTexto === '30' ? 30 : 15
+    return this.janelaTexto === '60' ? 60 : this.janelaTexto === '30' ? 30 : 15
   }
   get tempo(): string {
     return formatarCronometro(this.decorridoMs)
@@ -80,8 +90,11 @@ export default class ContadorBatidas extends Vue {
   get textoToque(): string {
     return this.modo === 'FC' ? 'Toque a cada batida' : 'Toque a cada respiração'
   }
+  get unidade(): 'bpm' | 'mpm' {
+    return this.modo === 'FC' ? 'bpm' : 'mpm'
+  }
   get projecao(): ProjecaoContagem {
-    return projetarContagem(this.toques, this.decorridoMs, this.janela, this.modo === 'FC' ? 'bpm' : 'rpm')
+    return projetarContagem(this.toques, this.decorridoMs, this.janela, this.unidade)
   }
 
   tocar(): void {
@@ -121,14 +134,24 @@ export default class ContadorBatidas extends Vue {
   }
 
   usar(): void {
-    if (this.toques === 0) return
-    // Janela incompleta: o valor é a projeção atual (marcada como parcial na tela).
-    this.$emit('usar', { modo: this.modo, valor: this.projecao.valor, janelaSeg: this.janela, toques: this.toques } satisfies ResultadoContagem)
+    if (this.toques === 0 || this.inicio === null) return
+    // Tempo real no instante do toque em "Usar valor" (o relógio da tela atualiza a cada 100 ms).
+    const decorrido = Math.min(Date.now() - this.inicio, this.janela * 1000)
+    const p = projetarContagem(this.toques, decorrido, this.janela, this.unidade)
+    if (!p.utilizavel) return
+    // Janela incompleta: valor = toques × 60 ÷ segundos decorridos (nunca a janela inteira).
+    this.$emit('usar', { modo: this.modo, valor: p.valor, janelaSeg: this.janela, segundos: p.segundos, toques: this.toques } satisfies ResultadoContagem)
     this.zerar()
+  }
+
+  @Watch('especie')
+  aoTrocarEspecie(): void {
+    this.janelaTexto = String(janelaPadrao(this.modo, this.especie))
   }
 
   @Watch('modoSelecionado')
   aoTrocarModo(): void {
+    this.janelaTexto = String(janelaPadrao(this.modo, this.especie))
     this.zerar()
   }
 
@@ -156,6 +179,7 @@ export default class ContadorBatidas extends Vue {
 .numero { font-size: 64px; line-height: 1; }
 .legenda { font-size: 14px; font-weight: 700; line-height: 1.2; max-width: 130px; }
 .projecao { min-height: 24px; text-align: center; font-size: var(--fs-body); color: var(--color-ink-2); }
+.aguarde { margin: 0; font-size: var(--fs-support); color: var(--color-ink-2); text-align: center; }
 .acoes { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
 @media (prefers-reduced-motion: reduce) { .toque:active { transform: none; } }
 </style>

@@ -366,7 +366,8 @@ describe('reprodução e plano alimentar', () => {
 
     const base = { planItemId: 'i', planVersionId: 'v', food: { id: 'f', name: 'Ração' }, plannedQuantity: 320, unit: 'g', scheduledAt: '2026-10-01T15:00:00Z', lateMinutes: null, execution: null }
     expect(textoOcorrencia({ ...base, state: 'PENDING' })).toBe('pendente')
-    expect(textoOcorrencia({ ...base, state: 'LATE', lateMinutes: 40 })).toBe('atrasada 40 min')
+    expect(textoOcorrencia({ ...base, state: 'LATE', lateMinutes: 90 })).toBe('atrasada 1 h 30 min')
+    expect(textoOcorrencia({ ...base, state: 'LATE', lateMinutes: 40 })).toBe('pendente') // tolerância de 60 min (REV-14)
   })
 })
 

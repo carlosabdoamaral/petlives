@@ -145,13 +145,13 @@ export interface PrazoClassificado {
 
 /**
  * Status de prazo de vacina/agenda (telas.md §3.4 e §3.12):
- * atrasada ≥ 15 d crítico, atrasada < 15 d atenção, a vencer informativo ("em 18 dias"), hoje informativo.
+ * atrasada = atenção (WARNING, VAC-AGENDA-02/03, VET-15, REV-10: vacina nunca é crítica), a vencer e hoje = informativo.
  */
 export function classificarPrazo(alvo: string | Date, agora: Date = new Date()): PrazoClassificado {
   const d = diasAte(alvo, agora)
   if (d < 0) {
     const atraso = -d
-    return { texto: formatarAtraso(atraso), severidade: atraso >= 15 ? 'CRITICAL' : 'WARNING', dias: d }
+    return { texto: formatarAtraso(atraso), severidade: 'WARNING', dias: d }
   }
   return { texto: d === 0 ? 'Vence hoje' : formatarRelativo(alvo, agora), severidade: 'INFO', dias: d }
 }

@@ -98,7 +98,7 @@ describe('PainelView', () => {
     expect(t).toContain('6 execuções pendentes hoje')
     expect(t).toContain('Ração terapêutica · 12:00')
     expect(t).toContain('pendente')
-    expect(t).toContain('atrasada 40 min')
+    expect(t).toContain('atrasada 2 h 10 min')
     expect(w!.findAll('a').filter((a) => a.text() === 'Ver agenda').map((a) => a.attributes('href'))).toEqual(['/agenda?aba=sanitaria', '/agenda?aba=reprodutiva', '/agenda?aba=alimentar'])
   })
 

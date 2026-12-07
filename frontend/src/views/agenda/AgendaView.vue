@@ -21,7 +21,7 @@
               @repetir="store.vencidas.carregarPrimeira()" @carregar-mais="store.vencidas.carregarMais()"
             >
               <template #celula-animal="{ linha }"><RouterLink :to="`/animais/${linha.animal.id}`" class="link">{{ linha.animal.name }}</RouterLink></template>
-              <template #celula-status="{ linha }"><StatusPrazo :texto="linha.status.texto" :severidade="linha.status.severidade" /></template>
+              <template #celula-status="{ linha }"><StatusPrazo :texto="linha.status.texto" :severidade="linha.status.severidade" :apoio="linha.status.apoio" /></template>
               <template v-if="podeRegistrarVacina" #acoes-linha="{ linha }">
                 <BotaoPl variante="tonal" :tamanho="40" :para="`/animais/${linha.animal.id}?aba=vacinas`" :aria-label="`Registrar vacina de ${linha.animal.name}`">Registrar vacina</BotaoPl>
               </template>
@@ -76,7 +76,7 @@
             <EstadoErro v-if="estado.erroAderencia" :mensagem="mensagem(estado.erroAderencia)" :correlation-id="estado.erroAderencia.correlationId" @repetir="store.carregarAba(true)" />
             <Carregando v-else-if="estado.carregandoAderencia && !estado.aderencia" />
             <template v-else-if="estado.aderencia">
-              <p class="geral"><strong>{{ formatarNumero(estado.aderencia.adherencePercent, 0) }}%</strong> de aderência nos últimos 7 dias ({{ estado.aderencia.done + estado.aderencia.partial }} de {{ estado.aderencia.expected }} execuções previstas)</p>
+              <p class="geral"><strong>{{ formatarNumero(estado.aderencia.adherencePercent, 0) }}%</strong> de aderência nos últimos 7 dias ({{ estado.aderencia.done }} completas e {{ estado.aderencia.partial }} parciais de {{ estado.aderencia.expected }} execuções previstas)</p>
               <TabelaLeitura
                 :colunas="colunasAderencia" :linhas="linhasAderencia" chave-linha="chave" rotulo-tabela="Aderência por animal"
                 texto-vazio="Sem execuções previstas no período." icone-vazio="calendar"

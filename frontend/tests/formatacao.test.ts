@@ -74,9 +74,9 @@ describe('prazos relativos', () => {
   })
   it('"Atrasada 18 d" e a severidade do status', () => {
     expect(formatarAtraso(18)).toBe('Atrasada 18 d')
-    expect(classificarPrazo('2026-09-12', AGORA)).toMatchObject({ texto: 'Atrasada 18 d', severidade: 'CRITICAL' })
-    expect(classificarPrazo('2026-09-20', AGORA)).toMatchObject({ texto: 'Atrasada 10 d', severidade: 'WARNING' })
-    expect(classificarPrazo('2026-09-15', AGORA).severidade).toBe('CRITICAL') // 15 d
+    // R-09: vacina atrasada é sempre atenção (WARNING), nunca crítica, com 10, 15, 18 ou 60 dias de atraso
+    for (const dia of ['2026-09-20', '2026-09-15', '2026-09-12', '2026-08-01']) expect(classificarPrazo(dia, AGORA).severidade).toBe('WARNING')
+    expect(classificarPrazo('2026-09-12', AGORA)).toMatchObject({ texto: 'Atrasada 18 d', severidade: 'WARNING' })
     expect(classificarPrazo('2026-10-18', AGORA)).toMatchObject({ texto: 'em 18 dias', severidade: 'INFO' })
   })
 })

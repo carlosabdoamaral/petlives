@@ -222,3 +222,87 @@ describe('NovoAtendimentoView: atendimento aberto', () => {
     expect(w!.text()).toContain('Você retomou um atendimento aberto')
   })
 })
+
+const FAIXAS_HIDRATACAO = [
+  { id: 'h1', code: 'HYD-01', minPercent: 0, maxPercent: 5, signs: 'Sem sinais clínicos detectáveis', rule: { mucousMembranes: 'MOIST', skinTurgor: 'NORMAL', crtMaxSeconds: 2, enophthalmos: false } },
+  { id: 'h2', code: 'HYD-02', minPercent: 5, maxPercent: 6, signs: 'Mucosas levemente secas', rule: { mucousMembranes: 'TACKY', skinTurgor: 'NORMAL' } },
+  { id: 'h3', code: 'HYD-03', minPercent: 6, maxPercent: 8, signs: 'Turgor diminuído', rule: { skinTurgor: 'DECREASED', crtMinSeconds: 2, crtMaxSeconds: 3 } },
+  { id: 'h4', code: 'HYD-04', minPercent: 8, maxPercent: 10, signs: 'Turgor muito diminuído', rule: { skinTurgor: 'MARKEDLY_DECREASED', enophthalmos: true, mucousMembranes: 'DRY' } },
+  { id: 'h5', code: 'HYD-05', minPercent: 10, maxPercent: 12, signs: 'Sinais anteriores + TPC > 3 s', rule: { skinTurgor: 'MARKEDLY_DECREASED', enophthalmos: true, crtMinSeconds: 3.01 } },
+  { id: 'h6', code: 'HYD-06', minPercent: 12, maxPercent: 15, signs: 'Choque', rule: null },
+]
+
+describe('NovoAtendimentoView: hidratação (R-02, R-03) e contador (R-01)', () => {
+  const hidratacoes = () => corpos.filter((c) => c.type === 'HYDRATION')
+  const painel = () => w!.get('.hidratacao')
+  const nivel = (texto: string) => painel().findAll('[role="radio"]').find((b) => b.text().startsWith(texto))!
+  const registrar = () => painel().findAll('button').find((b) => b.text() === 'Registrar hidratação')!
+
+  beforeEach(() => {
+    catalogos.hydrationReferences = FAIXAS_HIDRATACAO as never
+  })
+  afterEach(() => {
+    catalogos.hydrationReferences = []
+  })
+
+  it('escolher nível e sinais não grava nada; "Registrar hidratação" envia UMA aferição só com os sinais marcados', async () => {
+    instalarApi()
+    aoMedir = (corpo) => json({ measurement: medicao(corpo, 'WITHIN'), alerts: [] }, 201)
+    await montar()
+
+    await nivel('Moderada').trigger('click')
+    await nivel('Grave').trigger('click')
+    await painel().findAll('select')[0].setValue('MARKEDLY_DECREASED') // turgor
+    await flushPromises()
+    expect(hidratacoes()).toHaveLength(0)
+
+    await registrar().trigger('click')
+    await flushPromises()
+    expect(hidratacoes()).toHaveLength(1)
+    // Grave -> primeira faixa do nível (8–10 %): ponto médio 9 %; mucosas, enoftalmia e TPC não foram observados
+    expect(hidratacoes()[0]).toMatchObject({ type: 'HYDRATION', numericValue: 9, unit: 'percent', details: { skinTurgor: 'MARKEDLY_DECREASED' } })
+    const d = hidratacoes()[0].details as Record<string, unknown>
+    expect(Object.keys(d)).toEqual(['skinTurgor'])
+
+    // depois de registrada, não há segundo envio (mudança é correção, com motivo)
+    await registrar().trigger('click')
+    await flushPromises()
+    expect(hidratacoes()).toHaveLength(1)
+    expect(painel().text()).toContain('corrija a aferição informando o motivo')
+  })
+
+  it('só o nível, sem sinais: details vazio (nenhum turgor, mucosa, enoftalmia ou TPC inventado)', async () => {
+    instalarApi()
+    aoMedir = (corpo) => json({ measurement: medicao(corpo, 'WITHIN'), alerts: [] }, 201)
+    await montar()
+    await nivel('Sem desidratação').trigger('click')
+    await registrar().trigger('click')
+    await flushPromises()
+    expect(hidratacoes()).toHaveLength(1)
+    expect(hidratacoes()[0].numericValue).toBe(0)
+    expect(hidratacoes()[0].details).toEqual({})
+  })
+
+  it('hidratação composta e não confirmada é gravada uma única vez ao finalizar', async () => {
+    instalarApi()
+    aoMedir = (corpo) => json({ measurement: medicao(corpo, 'WITHIN'), alerts: [] }, 201)
+    await montar()
+    await nivel('Leve').trigger('click')
+    await flushPromises()
+    expect(hidratacoes()).toHaveLength(0)
+    await botaoFinalizar().trigger('click')
+    await flushPromises()
+    expect(hidratacoes()).toHaveLength(1)
+    expect(hidratacoes()[0]).toMatchObject({ numericValue: 5.5, details: {} })
+  })
+
+  it('"Usar valor" do contador envia o valor projetado e countSeconds com os segundos realmente contados', async () => {
+    instalarApi()
+    aoMedir = (corpo) => json({ measurement: medicao(corpo, 'WITHIN'), alerts: [] }, 201)
+    await montar()
+    ;(w!.vm as unknown as { usarContagem(r: unknown): void }).usarContagem({ modo: 'FC', valor: 51, janelaSeg: 15, segundos: 7, toques: 6 })
+    await flushPromises()
+    const fc = corpos.find((c) => c.type === 'HEART_RATE')!
+    expect(fc).toMatchObject({ numericValue: 51, details: { countSeconds: 7, rawCount: 6 } })
+  })
+})

@@ -109,7 +109,7 @@ export function painel(p: Partial<DashboardTodayResponse> = {}): DashboardTodayR
       pendingTodayCount: 6,
       pendingToday: [
         { animal: animalRef('a1', 'Thor'), food: { id: 'f1', name: 'Ração terapêutica' }, scheduledAt: '2026-09-30T15:00:00Z', state: 'PENDING', lateMinutes: null, planItemId: 'p1' },
-        { animal: animalRef('a5', 'Mel', 'Gata'), food: { id: 'f2', name: 'Ração úmida' }, scheduledAt: '2026-09-30T14:00:00Z', state: 'LATE', lateMinutes: 40, planItemId: 'p2' },
+        { animal: animalRef('a5', 'Mel', 'Gata'), food: { id: 'f2', name: 'Ração úmida' }, scheduledAt: '2026-09-30T14:00:00Z', state: 'LATE', lateMinutes: 130, planItemId: 'p2' },
       ],
     },
     ...p,

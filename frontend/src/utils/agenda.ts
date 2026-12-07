@@ -2,19 +2,32 @@ import type { Severity } from '@/types/alerta'
 import type { PendingExecutionItem, VaccineAgendaItem } from '@/types/agenda'
 import { formatarAtraso } from '@/utils/formatacao'
 
-/** Atrasada a partir de 15 dias é crítico (telas.md §3.4); abaixo disso, atenção. */
-export const LIMITE_ATRASO_CRITICO = 15
+/** Atraso acima do qual a VAC-AGENDA-03 (WARNING) orienta o veterinário a avaliar o esquema. */
+export const DIAS_ATRASO_ORIENTACAO = 30
+
+/** Tolerância antes de rotular a execução do plano como "atrasada" (REV-14). */
+export const TOLERANCIA_ATRASO_MIN = 60
+/** Até aqui o atraso da execução é informativo; depois, atenção (VET-19, REV-14). */
+export const LIMITE_ATRASO_ATENCAO_MIN = 24 * 60
 
 export interface StatusExibido {
   texto: string
   severidade: Severity
+  /** Orientação de apoio (VAC-AGENDA-03). A decisão é sempre do veterinário. */
+  apoio?: string
 }
 
-/** Status de uma vacina da agenda: texto sempre presente, a cor só reforça. */
+/**
+ * Status de uma vacina da agenda: texto sempre presente, a cor só reforça. A severidade segue a regra do banco
+ * (VAC-AGENDA-01 INFO, 02 e 03 WARNING): atrasada é atenção, nunca crítica (VET-15, REV-10). O texto relativo vem
+ * de `daysOverdue`/`daysUntil` da API (calculados na consulta), nunca de um `summary` gravado.
+ */
 export function statusVacina(item: Pick<VaccineAgendaItem, 'status' | 'daysOverdue' | 'daysUntil'>): StatusExibido {
   if (item.status === 'OVERDUE') {
     const dias = item.daysOverdue ?? 0
-    return { texto: formatarAtraso(dias), severidade: dias >= LIMITE_ATRASO_CRITICO ? 'CRITICAL' : 'WARNING' }
+    const status: StatusExibido = { texto: formatarAtraso(dias), severidade: 'WARNING' }
+    if (dias > DIAS_ATRASO_ORIENTACAO) status.apoio = 'Atraso acima de 30 dias: em séries de filhotes, avalie reiniciar o esquema.'
+    return status
   }
   const dias = item.daysUntil
   if (dias === null || dias === undefined) return { texto: 'a vencer', severidade: 'INFO' }
@@ -23,13 +36,16 @@ export function statusVacina(item: Pick<VaccineAgendaItem, 'status' | 'daysOverd
   return { texto: `em ${dias} dias`, severidade: 'INFO' }
 }
 
-/** Execução do plano alimentar: "pendente" (ainda não chegou) ou "atrasada 40 min" (atenção). */
+/**
+ * Execução do plano alimentar: "pendente" (ainda não chegou ou dentro da tolerância de 60 min), "atrasada 2 h"
+ * (informativa até 24 h; atenção depois, REV-14).
+ */
 export function statusExecucao(item: Pick<PendingExecutionItem, 'state' | 'lateMinutes'>): StatusExibido {
-  if (item.state === 'LATE') {
-    const m = item.lateMinutes
-    return { texto: m === null || m === undefined ? 'atrasada' : `atrasada ${formatarDuracao(m)}`, severidade: 'WARNING' }
-  }
-  return { texto: 'pendente', severidade: 'INFO' }
+  if (item.state !== 'LATE') return { texto: 'pendente', severidade: 'INFO' }
+  const m = item.lateMinutes
+  if (m === null || m === undefined) return { texto: 'atrasada', severidade: 'INFO' }
+  if (m < TOLERANCIA_ATRASO_MIN) return { texto: 'pendente', severidade: 'INFO' }
+  return { texto: `atrasada ${formatarDuracao(m)}`, severidade: m >= LIMITE_ATRASO_ATENCAO_MIN ? 'WARNING' : 'INFO' }
 }
 
 /** 40 -> "40 min"; 125 -> "2 h 5 min"; 120 -> "2 h". */

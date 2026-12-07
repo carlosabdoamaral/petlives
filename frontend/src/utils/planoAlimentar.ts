@@ -2,6 +2,7 @@
 import type { FeedingGoal, FeedingOccurrence, FeedingPlanVersionInput, UnidadeAlimento } from '@/types/planoAlimentar'
 import { formatarHora, formatarNumero, lerDecimal, hoje } from './formatacao'
 import { nomeDoAutor } from './afericao'
+import { TOLERANCIA_ATRASO_MIN } from './agenda'
 
 export const ROTULO_OBJETIVO: Record<FeedingGoal, string> = {
   MAINTENANCE: 'Manutenção',
@@ -33,6 +34,7 @@ export function textoOcorrencia(o: FeedingOccurrence): string {
     case 'NOT_DONE':
       return ex ? `não feito${ex.notDoneReason ? `: ${ex.notDoneReason}` : ''}, por ${quem}` : 'não feito'
     case 'LATE':
+      if (o.lateMinutes !== null && o.lateMinutes < TOLERANCIA_ATRASO_MIN) return 'pendente' // tolerância de 60 min (REV-14)
       return o.lateMinutes !== null ? `atrasada ${formatarAtrasoMinutos(o.lateMinutes)}` : 'atrasada'
     default:
       return 'pendente'

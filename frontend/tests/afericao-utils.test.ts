@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { ProblemaApi } from '@/services/api'
-import { projetarContagem, formatarCronometro } from '@/utils/contagem'
+import { JANELAS_CONTAGEM, SEGUNDOS_MINIMOS_CONTAGEM, formatarCronometro, janelaPadrao, projetarContagem } from '@/utils/contagem'
 import {
+  ROTULO_METODO_PESO,
+  ROTULO_NIVEL_HIDRATACAO,
+  SINAIS_NAO_AVALIADOS,
+  detalhesDeSinais,
   extrairLimiteRigido,
   extrairUuid,
   faixaPadraoDoNivel,
@@ -10,7 +14,7 @@ import {
   nivelDaFaixa,
   nomeDoAutor,
   percentualDaFaixa,
-  sinaisPadraoDaFaixa,
+  sugerirFaixa,
   textoForaDaFaixa,
   textoReferencia,
   textoSugestao,
@@ -18,21 +22,52 @@ import {
 } from '@/utils/afericao'
 import type { ReferenciaHidratacao } from '@/types/catalogo'
 
-describe('contador de FC/FR: projeção', () => {
-  it('janela de 15 s multiplica por 4 e marca parcial enquanto a janela não fechou', () => {
-    const p = projetarContagem(6, 9000, 15, 'rpm')
-    expect(p.fator).toBe(4)
-    expect(p.valor).toBe(24)
+describe('contador de FC/FR: projeção (R-01, REV-01)', () => {
+  it('janela incompleta projeta com os segundos decorridos, nunca com a janela', () => {
+    // 6 batidas em 7 s numa janela de 15 s: 6 × 60 ÷ 7 ≈ 51 (e não 6 × 4 = 24)
+    const p = projetarContagem(6, 7000, 15, 'bpm')
+    expect(p.segundos).toBe(7)
+    expect(p.valor).toBe(51)
     expect(p.parcial).toBe(true)
-    expect(p.texto).toBe('6 × 4 = 24 rpm (parcial)')
+    expect(p.utilizavel).toBe(false)
+    expect(p.texto).toBe('6 × 60 ÷ 7 s = 51 bpm (parcial)')
   })
 
-  it('janela de 30 s multiplica por 2; janela completa não é parcial', () => {
-    const p = projetarContagem(40, 30_000, 30, 'bpm')
-    expect(p.fator).toBe(2)
-    expect(p.valor).toBe(80)
-    expect(p.parcial).toBe(false)
-    expect(p.texto).toBe('40 × 2 = 80 bpm')
+  it('equino com 72 bpm contado por 10 s não sai subestimado', () => {
+    const p = projetarContagem(12, 10_000, 15, 'bpm')
+    expect(p.valor).toBe(72)
+    expect(p.utilizavel).toBe(true)
+  })
+
+  it('janela completa usa a janela; 30 s e 60 s multiplicam por 2 e 1', () => {
+    const p30 = projetarContagem(40, 30_000, 30, 'bpm')
+    expect(p30).toMatchObject({ segundos: 30, valor: 80, parcial: false, utilizavel: true, texto: '40 × 60 ÷ 30 s = 80 bpm' })
+    const p60 = projetarContagem(12, 60_000, 60, 'mpm')
+    expect(p60).toMatchObject({ valor: 12, texto: '12 × 60 ÷ 60 s = 12 mpm' })
+    expect(projetarContagem(18, 15_000, 15, 'bpm').valor).toBe(72)
+  })
+
+  it('usa 1 casa dos segundos decorridos e bloqueia abaixo de 10 s', () => {
+    expect(SEGUNDOS_MINIMOS_CONTAGEM).toBe(10)
+    expect(projetarContagem(5, 9_900, 15, 'mpm').utilizavel).toBe(false)
+    const p = projetarContagem(10, 12_340, 15, 'bpm')
+    expect(p.segundos).toBe(12.3)
+    expect(p.valor).toBe(49)
+    expect(p.texto).toBe('10 × 60 ÷ 12,3 s = 49 bpm (parcial)')
+    expect(p.utilizavel).toBe(true)
+  })
+
+  it('sem tempo decorrido não projeta nada', () => {
+    const p = projetarContagem(1, 0, 15, 'bpm')
+    expect(p).toMatchObject({ valor: 0, texto: '', utilizavel: false })
+  })
+
+  it('janelas disponíveis e padrão por espécie (FC 15 s; FR 30 s em pets e 60 s em grandes animais)', () => {
+    expect(JANELAS_CONTAGEM).toEqual([15, 30, 60])
+    expect(janelaPadrao('FC', 'EQUINE')).toBe(15)
+    expect(janelaPadrao('FR', 'DOG')).toBe(30)
+    expect(janelaPadrao('FR', undefined)).toBe(30)
+    for (const e of ['EQUINE', 'BOVINE', 'OVINE', 'CAPRINE', 'SWINE']) expect(janelaPadrao('FR', e)).toBe(60)
   })
 
   it('cronômetro formata mm:ss', () => {
@@ -52,25 +87,74 @@ const FAIXAS: ReferenciaHidratacao[] = [
   hidratacao('6', 12, 15, null),
 ]
 
-describe('hidratação: 4 níveis sobre as 6 faixas da API', () => {
-  it('agrupa as faixas por nível', () => {
-    expect(FAIXAS.map(nivelDaFaixa)).toEqual(['NORMAL', 'MILD', 'MILD', 'MODERATE', 'SEVERE', 'SEVERE'])
-    expect(faixasDoNivel(FAIXAS, 'MILD').map((f) => f.id)).toEqual(['2', '3'])
+describe('hidratação: níveis sobre as 6 faixas da API (R-06, REV-03)', () => {
+  it('agrupa as faixas em 5 níveis, com a faixa de choque separada', () => {
+    expect(FAIXAS.map(nivelDaFaixa)).toEqual(['NORMAL', 'MILD', 'MODERATE', 'SEVERE', 'SEVERE', 'SHOCK'])
+    expect(faixasDoNivel(FAIXAS, 'SEVERE').map((f) => f.id)).toEqual(['4', '5'])
+    expect(Object.values(ROTULO_NIVEL_HIDRATACAO)).toEqual(['Sem desidratação detectável', 'Leve', 'Moderada', 'Grave', 'Choque'])
   })
 
-  it('choque (sem regra) nunca é a faixa padrão do nível', () => {
-    expect(faixaPadraoDoNivel(FAIXAS, 'SEVERE')?.id).toBe('5')
+  it('tocar no nível só escolhe a faixa menos grave; choque só por escolha do nível Choque', () => {
+    expect(faixaPadraoDoNivel(FAIXAS, 'SEVERE')?.id).toBe('4')
     expect(faixaPadraoDoNivel(FAIXAS, 'NORMAL')?.id).toBe('1')
+    expect(faixaPadraoDoNivel(FAIXAS, 'SHOCK')?.id).toBe('6')
   })
 
-  it('percentual confirmado é o ponto médio da faixa e os sinais obrigatórios vêm da regra', () => {
-    expect(percentualDaFaixa(FAIXAS[3])).toBe(9)
-    expect(percentualDaFaixa(FAIXAS[1])).toBe(5.5)
-    expect(sinaisPadraoDaFaixa(FAIXAS[3].rule)).toEqual({ skinTurgor: 'MARKEDLY_DECREASED', mucousMembranes: 'DRY', enophthalmos: true })
-    // Sem regra: valores neutros preenchidos (a API exige os três campos)
-    expect(sinaisPadraoDaFaixa(null)).toEqual({ skinTurgor: 'NORMAL', mucousMembranes: 'MOIST', enophthalmos: false })
+  it('percentual: < 5 % grava 0; demais, ponto médio (5,5; 7; 9; 11; 13,5)', () => {
+    expect(FAIXAS.map(percentualDaFaixa)).toEqual([0, 5.5, 7, 9, 11, 13.5])
   })
 })
+
+describe('hidratação: só sinais observados (R-02, REV-02)', () => {
+  it('sem sinais marcados, details fica vazio: nada é derivado da faixa', () => {
+    expect(detalhesDeSinais(SINAIS_NAO_AVALIADOS)).toEqual({})
+  })
+
+  it('details leva apenas o que o veterinário marcou, inclusive "não" na enoftalmia e o TPC medido', () => {
+    expect(detalhesDeSinais({ ...SINAIS_NAO_AVALIADOS, skinTurgor: 'DECREASED' })).toEqual({ skinTurgor: 'DECREASED' })
+    expect(detalhesDeSinais({ skinTurgor: null, mucousMembranes: 'TACKY', enophthalmos: false, crtSeconds: 2.5 })).toEqual({
+      mucousMembranes: 'TACKY',
+      enophthalmos: false,
+      crtSeconds: 2.5,
+    })
+  })
+
+  it('sugestão exige todos os critérios marcados: sinal não avaliado nunca casa (R-07)', () => {
+    expect(sugerirFaixa(SINAIS_NAO_AVALIADOS, FAIXAS)).toBeNull()
+    expect(sugerirFaixa({ skinTurgor: 'NORMAL', mucousMembranes: 'MOIST', enophthalmos: false, crtSeconds: null }, FAIXAS)?.id).toBe('1')
+    expect(sugerirFaixa({ skinTurgor: 'NORMAL', mucousMembranes: 'TACKY', enophthalmos: null, crtSeconds: null }, FAIXAS)?.id).toBe('2')
+    // turgor normal marcado, mucosas não avaliadas: não casa com a faixa "normal"
+    expect(sugerirFaixa({ skinTurgor: 'NORMAL', mucousMembranes: null, enophthalmos: false, crtSeconds: null }, FAIXAS)).toBeNull()
+  })
+
+  it('sem TPC, nunca sugere faixa que exige TPC (10–12 %) e não há plano B', () => {
+    const grave = { skinTurgor: 'MARKEDLY_DECREASED', mucousMembranes: null, enophthalmos: true, crtSeconds: null } as const
+    expect(sugerirFaixa(grave, FAIXAS)).toBeNull()
+    // com mucosas secas casa a faixa 8–10, que não exige TPC
+    expect(sugerirFaixa({ ...grave, mucousMembranes: 'DRY' }, FAIXAS)?.id).toBe('4')
+    // com TPC medido > 3 s, a faixa 10–12 passa a ser sugerida (e vence a mais grave)
+    expect(sugerirFaixa({ ...grave, mucousMembranes: 'DRY', crtSeconds: 3.5 }, FAIXAS)?.id).toBe('5')
+    // turgor diminuído sem TPC: a faixa 6–8 exige TPC, então não há sugestão
+    expect(sugerirFaixa({ skinTurgor: 'DECREASED', mucousMembranes: null, enophthalmos: null, crtSeconds: null }, FAIXAS)).toBeNull()
+    expect(sugerirFaixa({ skinTurgor: 'DECREASED', mucousMembranes: null, enophthalmos: null, crtSeconds: 2.5 }, FAIXAS)?.id).toBe('3')
+  })
+
+  it('a faixa de choque nunca é sugerida', () => {
+    for (const t of ['NORMAL', 'DECREASED', 'MARKEDLY_DECREASED'] as const)
+      for (const m of ['MOIST', 'TACKY', 'DRY'] as const)
+        expect(sugerirFaixa({ skinTurgor: t, mucousMembranes: m, enophthalmos: true, crtSeconds: 5 }, FAIXAS)?.id).not.toBe('6')
+  })
+})
+
+describe('terminologia (T-02, T-03)', () => {
+  it('FR em mpm e métodos de peso com nomes inequívocos', () => {
+    expect(unidadeExibicao('mpm')).toBe('mpm')
+    expect(formatarValorAfericao({ type: 'RESPIRATORY_RATE', numericValue: 24, unit: 'mpm', details: {} })).toBe('24 mpm')
+    expect(ROTULO_METODO_PESO.VISUAL_ESTIMATE).toBe('Estimativa visual')
+    expect(ROTULO_METODO_PESO.FORMULA).toBe('Fórmula (medidas)')
+  })
+})
+
 
 describe('referência e fora da faixa (não bloqueia)', () => {
   it('formata a referência e o texto da linha âmbar', () => {
@@ -85,7 +169,7 @@ describe('referência e fora da faixa (não bloqueia)', () => {
 
   it('formata valores com unidade de exibição', () => {
     expect(unidadeExibicao('degC')).toBe('°C')
-    expect(unidadeExibicao('mpm')).toBe('rpm')
+    expect(unidadeExibicao('mpm')).toBe('mpm')
     expect(formatarValorAfericao({ type: 'TEMPERATURE', numericValue: 39.8, unit: 'degC', details: {} })).toBe('39,8 °C')
     expect(formatarValorAfericao({ type: 'BCS', numericValue: 5, unit: 'score', details: { scaleMax: 9 } })).toBe('5 / 9')
     expect(formatarValorAfericao({ type: 'HEART_RATE', numericValue: 96, unit: 'bpm', details: {} })).toBe('96 bpm')

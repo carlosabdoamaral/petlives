@@ -59,7 +59,7 @@ export type EstadoLinhaAfericao = 'vazio' | 'gravado' | 'fora' | 'contando' | 'e
 export default class LinhaAfericao extends Vue {
   @Prop({ required: true }) readonly nome!: string
   @Prop({ default: '' }) readonly referencia!: string
-  /** Unidade já formatada para exibição ("°C", "rpm"). */
+  /** Unidade já formatada para exibição ("°C", "mpm"). */
   @Prop({ required: true }) readonly unidade!: string
   /** Unidade da API, usada só no texto da sugestão. */
   @Prop({ default: '' }) readonly unidadeApi!: string

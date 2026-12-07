@@ -24,18 +24,31 @@ afterEach(() => {
 })
 
 describe('utils/agenda', () => {
-  it('status de vacina: atraso >= 15 d é crítico, abaixo disso atenção, a vencer é informativo; sempre com texto', () => {
-    expect(statusVacina({ status: 'OVERDUE', daysOverdue: 18, daysUntil: null })).toEqual({ texto: 'Atrasada 18 d', severidade: 'CRITICAL' })
-    expect(statusVacina({ status: 'OVERDUE', daysOverdue: 15, daysUntil: null }).severidade).toBe('CRITICAL')
+  it('status de vacina: atrasada é sempre atenção (VAC-AGENDA-02/03), nunca crítica; a vencer é informativo; sempre com texto', () => {
+    expect(statusVacina({ status: 'OVERDUE', daysOverdue: 18, daysUntil: null })).toEqual({ texto: 'Atrasada 18 d', severidade: 'WARNING' })
+    expect(statusVacina({ status: 'OVERDUE', daysOverdue: 15, daysUntil: null }).severidade).toBe('WARNING')
     expect(statusVacina({ status: 'OVERDUE', daysOverdue: 14, daysUntil: null })).toEqual({ texto: 'Atrasada 14 d', severidade: 'WARNING' })
+    expect(statusVacina({ status: 'OVERDUE', daysOverdue: 90, daysUntil: null }).severidade).toBe('WARNING')
+    // mais de 30 dias: continua WARNING, com a orientação da VAC-AGENDA-03
+    expect(statusVacina({ status: 'OVERDUE', daysOverdue: 31, daysUntil: null }).apoio).toContain('reiniciar o esquema')
+    expect(statusVacina({ status: 'OVERDUE', daysOverdue: 30, daysUntil: null }).apoio).toBeUndefined()
     expect(statusVacina({ status: 'DUE_SOON', daysOverdue: null, daysUntil: 18 })).toEqual({ texto: 'em 18 dias', severidade: 'INFO' })
     expect(statusVacina({ status: 'DUE_SOON', daysOverdue: null, daysUntil: 0 }).texto).toBe('vence hoje')
     expect(statusVacina({ status: 'DUE_SOON', daysOverdue: null, daysUntil: 1 }).texto).toBe('vence amanhã')
   })
-  it('status de execução e duração', () => {
+  it('texto de vacina vem de daysOverdue/daysUntil da API e nunca fica fixo (R-15)', () => {
+    expect(statusVacina({ status: 'OVERDUE', daysOverdue: 1, daysUntil: null }).texto).toBe('Atrasada 1 d')
+    expect(statusVacina({ status: 'OVERDUE', daysOverdue: 30, daysUntil: null }).texto).toBe('Atrasada 30 d')
+    expect(statusVacina({ status: 'DUE_SOON', daysOverdue: null, daysUntil: 15 }).texto).toBe('em 15 dias')
+    expect(statusVacina({ status: 'DUE_SOON', daysOverdue: null, daysUntil: 2 }).texto).toBe('em 2 dias')
+  })
+  it('status de execução e duração: tolerância de 60 min, informativa até 24 h e atenção depois (REV-14)', () => {
     expect(statusExecucao({ state: 'PENDING', lateMinutes: null })).toEqual({ texto: 'pendente', severidade: 'INFO' })
-    expect(statusExecucao({ state: 'LATE', lateMinutes: 40 })).toEqual({ texto: 'atrasada 40 min', severidade: 'WARNING' })
-    expect(statusExecucao({ state: 'LATE', lateMinutes: 125 }).texto).toBe('atrasada 2 h 5 min')
+    expect(statusExecucao({ state: 'LATE', lateMinutes: 1 })).toEqual({ texto: 'pendente', severidade: 'INFO' })
+    expect(statusExecucao({ state: 'LATE', lateMinutes: 59 }).texto).toBe('pendente')
+    expect(statusExecucao({ state: 'LATE', lateMinutes: 60 })).toEqual({ texto: 'atrasada 1 h', severidade: 'INFO' })
+    expect(statusExecucao({ state: 'LATE', lateMinutes: 125 })).toEqual({ texto: 'atrasada 2 h 5 min', severidade: 'INFO' })
+    expect(statusExecucao({ state: 'LATE', lateMinutes: 24 * 60 })).toEqual({ texto: 'atrasada 24 h', severidade: 'WARNING' })
     expect(formatarDuracao(120)).toBe('2 h')
   })
   it('soma dias em data pura sem deslocar por fuso', () => {
@@ -62,7 +75,7 @@ function apiAgenda(extra?: (c: Chamada) => unknown) {
       return pagina([{ animal: animalRef('a4', 'Nuvem', 'Coelha'), address: enderecoRef, expectedBirthDate: '2026-10-07', gestationDay: 24, gestationLengthDays: 31, status: 'PREGNANT', sourceEventId: 'ev1' }])
     }
     if (c.caminho.endsWith('/feeding-executions/pending')) {
-      return pagina([{ animal: animalRef('a5', 'Mel', 'Gata'), food: { id: 'f1', name: 'Ração úmida' }, scheduledAt: '2026-09-30T14:00:00Z', state: 'LATE', lateMinutes: 40, planItemId: 'p1' }])
+      return pagina([{ animal: animalRef('a5', 'Mel', 'Gata'), food: { id: 'f1', name: 'Ração úmida' }, scheduledAt: '2026-09-30T14:00:00Z', state: 'LATE', lateMinutes: 130, planItemId: 'p1' }])
     }
     if (c.caminho.endsWith('/feeding/adherence')) {
       return {
@@ -143,8 +156,9 @@ describe('AgendaView', () => {
     await montarAgenda('/agenda?aba=alimentar')
     const t = w!.text()
     expect(t).toContain('Ração úmida · 11:00')
-    expect(t).toContain('atrasada 40 min')
+    expect(t).toContain('atrasada 2 h 10 min')
     expect(t).toContain('86% de aderência nos últimos 7 dias')
+    expect(t).toMatch(/\d+ completas e \d+ parciais de \d+ execuções previstas/) // parcial não conta como completa (R-18)
     expect(t).toContain('90% de aderência')
     expect(t).toContain('70% de aderência')
     const f8 = chamadas.find((c) => c.caminho.endsWith('/feeding-executions/pending'))!

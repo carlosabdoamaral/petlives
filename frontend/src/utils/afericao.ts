@@ -29,13 +29,13 @@ export const NOME_TIPO: Record<MeasurementType, string> = {
   BODY_MEASUREMENT: 'Medida corporal',
 }
 
-/** Unidade SI da API para o texto exibido ("degC" vira "°C", "mpm" vira "rpm"). */
+/** Unidade SI da API para o texto exibido ("degC" vira "°C"; FR fica "mpm", T-02). */
 export function unidadeExibicao(unidade: string): string {
   switch (unidade) {
     case 'degC':
       return '°C'
     case 'mpm':
-      return 'rpm'
+      return 'mpm'
     case 'percent':
       return '%'
     case 'score':
@@ -50,7 +50,7 @@ export const normalizarUnidade = unidadeExibicao
 
 const UNIDADE_COM_ESPACO = (u: string): string => (u === '' || u === '%' ? u : ` ${u}`)
 
-/** "39,8 °C", "32,4 kg", "24 rpm", "5 / 9" (ECC com a escala), "10 %". */
+/** "39,8 °C", "32,4 kg", "24 mpm", "5 / 9" (ECC com a escala), "10 %". */
 export function formatarValorAfericao(m: Pick<MeasurementDto, 'type' | 'numericValue' | 'unit' | 'details'>): string {
   if (m.numericValue === null || m.numericValue === undefined) return '—'
   const u = unidadeExibicao(m.unit)
@@ -168,27 +168,39 @@ export const ROTULO_VIA_TEMPERATURA: Record<string, string> = {
 export const ROTULO_METODO_PESO: Record<string, string> = {
   SCALE: 'Balança',
   WEIGHT_TAPE: 'Fita',
-  VISUAL_ESTIMATE: 'Estimado',
-  FORMULA: 'Fórmula',
+  VISUAL_ESTIMATE: 'Estimativa visual',
+  FORMULA: 'Fórmula (medidas)',
 }
 
-// ---------------------------------------------------------------- hidratação (VET-25)
+// ---------------------------------------------------------------- hidratação (VET-25, REV-02, REV-03)
 
-export type NivelHidratacao = 'NORMAL' | 'MILD' | 'MODERATE' | 'SEVERE'
+/** Níveis da tela (REV-03): agrupamento só do frontend sobre as 6 faixas da API. */
+export type NivelHidratacao = 'NORMAL' | 'MILD' | 'MODERATE' | 'SEVERE' | 'SHOCK'
 
 export const ROTULO_NIVEL_HIDRATACAO: Record<NivelHidratacao, string> = {
-  NORMAL: 'Normal',
+  NORMAL: 'Sem desidratação detectável',
   MILD: 'Leve',
   MODERATE: 'Moderada',
-  SEVERE: 'Intensa',
+  SEVERE: 'Grave',
+  SHOCK: 'Choque',
 }
 
-/** O nível visual de 4 posições (tela 1B) de uma faixa da API: <5 normal, 5 a 8 leve, 8 a 10 moderada, ≥10 intensa. */
+/** Intervalo de cada nível, para o texto de apoio ("5–6 %"). */
+export const INTERVALO_NIVEL_HIDRATACAO: Record<NivelHidratacao, string> = {
+  NORMAL: '< 5 %',
+  MILD: '5–6 %',
+  MODERATE: '6–8 %',
+  SEVERE: '8–12 %',
+  SHOCK: '> 12 % (só por escolha do veterinário)',
+}
+
+/** Nível de uma faixa da API: < 5 normal, 5 a 6 leve, 6 a 8 moderada, 8 a 12 grave, ≥ 12 choque. */
 export function nivelDaFaixa(faixa: Pick<ReferenciaHidratacao, 'minPercent'>): NivelHidratacao {
   if (faixa.minPercent < 5) return 'NORMAL'
-  if (faixa.minPercent < 8) return 'MILD'
-  if (faixa.minPercent < 10) return 'MODERATE'
-  return 'SEVERE'
+  if (faixa.minPercent < 6) return 'MILD'
+  if (faixa.minPercent < 8) return 'MODERATE'
+  if (faixa.minPercent < 12) return 'SEVERE'
+  return 'SHOCK'
 }
 
 /** Faixas da API (6 na semente) que pertencem ao nível, da menos para a mais grave. */
@@ -199,32 +211,61 @@ export function faixasDoNivel(faixas: ReferenciaHidratacao[], nivel: NivelHidrat
 /** Choque (faixa sem regra automática): nunca é sugerido; só entra por escolha explícita do veterinário. */
 export const ehFaixaDeChoque = (f: ReferenciaHidratacao): boolean => f.rule === null
 
-/** Faixa escolhida por padrão ao tocar no nível: a primeira que não é choque. */
+/** Faixa inicial ao tocar no nível (escolha explícita do veterinário): a menos grave do nível. */
 export function faixaPadraoDoNivel(faixas: ReferenciaHidratacao[], nivel: NivelHidratacao): ReferenciaHidratacao | null {
-  const lista = faixasDoNivel(faixas, nivel)
-  return lista.find((f) => !ehFaixaDeChoque(f)) ?? null
+  return faixasDoNivel(faixas, nivel)[0] ?? null
 }
 
-/** Percentual confirmado enviado como `numericValue`: ponto médio da faixa (arredondado a 1 casa). */
+/**
+ * Percentual confirmado enviado como `numericValue` (REV-03): a faixa que começa em 0 (< 5 %) grava 0 %;
+ * nas demais, o ponto médio (5,5; 7; 9; 11; 13,5), com 1 casa. Sugerido e confirmado usam o mesmo valor.
+ */
 export function percentualDaFaixa(f: Pick<ReferenciaHidratacao, 'minPercent' | 'maxPercent'>): number {
+  if (f.minPercent <= 0) return 0
   return Math.round(((f.minPercent + f.maxPercent) / 2) * 10) / 10
 }
 
+/** Sinais de hidratação. `null` = não avaliado: nunca recebe valor padrão (REV-02). */
 export interface SinaisHidratacao {
-  skinTurgor: 'NORMAL' | 'DECREASED' | 'MARKEDLY_DECREASED'
-  mucousMembranes: 'MOIST' | 'TACKY' | 'DRY'
-  enophthalmos: boolean
-  crtSeconds?: number
+  skinTurgor: 'NORMAL' | 'DECREASED' | 'MARKEDLY_DECREASED' | null
+  mucousMembranes: 'MOIST' | 'TACKY' | 'DRY' | null
+  enophthalmos: boolean | null
+  /** TPC só se foi medido, em campo próprio e opcional. */
+  crtSeconds: number | null
 }
 
-/** Sinais iniciais derivados da regra da faixa (editáveis pelo veterinário). Campos obrigatórios do `details`. */
-export function sinaisPadraoDaFaixa(regra: RegraHidratacao | null): SinaisHidratacao {
-  return {
-    skinTurgor: regra?.skinTurgor ?? 'NORMAL',
-    mucousMembranes: regra?.mucousMembranes ?? 'MOIST',
-    enophthalmos: regra?.enophthalmos ?? false,
-    ...(regra?.crtMaxSeconds !== undefined && regra.crtMinSeconds === undefined ? { crtSeconds: regra.crtMaxSeconds } : {}),
+export const SINAIS_NAO_AVALIADOS: SinaisHidratacao = { skinTurgor: null, mucousMembranes: null, enophthalmos: null, crtSeconds: null }
+
+/** `details` da aferição: só os sinais que o veterinário marcou. Nunca deriva sinal da faixa escolhida. */
+export function detalhesDeSinais(s: SinaisHidratacao): Record<string, string | number | boolean> {
+  const d: Record<string, string | number | boolean> = {}
+  if (s.skinTurgor !== null) d.skinTurgor = s.skinTurgor
+  if (s.mucousMembranes !== null) d.mucousMembranes = s.mucousMembranes
+  if (s.enophthalmos !== null) d.enophthalmos = s.enophthalmos
+  if (s.crtSeconds !== null) d.crtSeconds = s.crtSeconds
+  return d
+}
+
+/**
+ * Sugere a faixa pelos sinais observados (espelha `HydrationRules.suggest` e REV-03). Todos os critérios da regra
+ * precisam estar marcados e coincidir: sinal não avaliado nunca casa. Regra que exige TPC (`crtMinSeconds`) só
+ * entra com TPC medido; não há "plano B". Choque nunca é sugerido. Vence a mais grave; sem faixa, nulo.
+ */
+export function sugerirFaixa(sinais: SinaisHidratacao, faixas: ReferenciaHidratacao[]): ReferenciaHidratacao | null {
+  const casa = (r: NonNullable<ReferenciaHidratacao['rule']>): boolean => {
+    if (Object.keys(r).length === 0) return false
+    if (r.mucousMembranes !== undefined && sinais.mucousMembranes !== r.mucousMembranes) return false
+    if (r.skinTurgor !== undefined && sinais.skinTurgor !== r.skinTurgor) return false
+    if (r.enophthalmos !== undefined && sinais.enophthalmos !== r.enophthalmos) return false
+    if (r.crtMinSeconds !== undefined && sinais.crtSeconds === null) return false
+    if (sinais.crtSeconds !== null) {
+      if (r.crtMaxSeconds !== undefined && sinais.crtSeconds > r.crtMaxSeconds) return false
+      if (r.crtMinSeconds !== undefined && sinais.crtSeconds < r.crtMinSeconds) return false
+    }
+    return true
   }
+  const candidatas = faixas.filter((f) => f.rule !== null && casa(f.rule))
+  return candidatas.reduce<ReferenciaHidratacao | null>((a, f) => (a === null || f.minPercent > a.minPercent ? f : a), null)
 }
 
 // ---------------------------------------------------------------- data e hora do evento

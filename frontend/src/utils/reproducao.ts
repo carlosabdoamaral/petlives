@@ -17,7 +17,7 @@ export function textoStatusReprodutivo(s: ReproductiveStatus): TextoStatus {
       return { titulo: `Gestante${dia}`, apoio: s.expectedBirthDate ? `Parto previsto ${formatarData(s.expectedBirthDate)}` : desde }
     }
     case 'BRED':
-      return { titulo: 'Coberta, aguardando diagnóstico', apoio: s.expectedBirthDate ? `Parto previsto ${formatarData(s.expectedBirthDate)} se confirmada` : desde }
+      return { titulo: 'Coberta ou inseminada, aguardando diagnóstico', apoio: s.expectedBirthDate ? `Parto previsto ${formatarData(s.expectedBirthDate)} se confirmada` : desde }
     case 'POSTPARTUM':
       return { titulo: 'Pós-parto', apoio: desde }
     case 'LACTATING':

@@ -54,7 +54,7 @@
               <RouterLink :to="`/animais/${v.animal.id}`" class="item-nome">{{ v.animal.name }}</RouterLink>
               <span class="item-apoio">{{ v.vaccine.name }} · {{ v.doseLabel }}</span>
             </div>
-            <StatusPrazo :texto="statusVacina(v).texto" :severidade="statusVacina(v).severidade" />
+            <StatusPrazo :texto="statusVacina(v).texto" :severidade="statusVacina(v).severidade" :apoio="statusVacina(v).apoio" />
           </li>
         </ul>
         <BotaoPl variante="texto" :tamanho="44" para="/agenda?aba=sanitaria">Ver agenda</BotaoPl>

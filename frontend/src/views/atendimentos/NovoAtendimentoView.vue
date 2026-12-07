@@ -105,12 +105,21 @@
 
         <div class="coluna">
           <Cartao titulo="Contador de FC e FR">
-            <ContadorBatidas @usar="usarContagem" @contando="contando = $event" />
+            <ContadorBatidas :especie="animal?.species.code ?? ''" @usar="usarContagem" @contando="contando = $event" />
           </Cartao>
 
           <Cartao titulo="Hidratação e condição corporal">
             <div class="avaliacao">
-              <SeletorHidratacao :faixas="faixasHidratacao" :limite="hid.limite" :erro="hid.erro" :salvo="hid.salvo ? `Registrado ${horaDe(hid.salvo)}` : ''" @escolher="escolherHidratacao" />
+              <SeletorHidratacao
+                :faixas="faixasHidratacao"
+                :limite="hid.limite"
+                :erro="hid.erro"
+                :salvo="hid.salvo ? `Registrado ${horaDe(hid.salvo)}` : ''"
+                :gravando="hid.gravando"
+                :registrada="!!hid.salvo"
+                @escolher="rascunharHidratacao"
+                @confirmar="confirmarHidratacao"
+              />
               <div v-if="escala" class="ecc">
                 <Contador
                   :model-value="ecc.valor"
@@ -203,6 +212,7 @@ import {
   ROTULO_VIA_TEMPERATURA,
   deInputLocal,
   extrairLimiteRigido,
+  detalhesDeSinais,
   extrairUuid,
   paraInputLocal,
   textoForaDaFaixa,
@@ -299,7 +309,8 @@ export default class NovoAtendimentoView extends Vue {
 
   dados: Record<string, EstadoLinha> = Object.fromEntries(CONFIGURACOES.map((c) => [c.tipo, novaLinha(c.metodoPadrao)]))
   pa: EstadoLinha = novaLinha('DOPPLER')
-  hid = { salvo: null as MeasurementDto | null, limite: '', erro: '' }
+  /** `rascunho`: avaliação composta na tela e ainda não confirmada (nada foi gravado). `idPendente` evita duplicar no reenvio. */
+  hid = { salvo: null as MeasurementDto | null, limite: '', erro: '', rascunho: null as EscolhaHidratacao | null, gravando: false, idPendente: null as string | null }
   ecc = { valor: null as number | null, salvo: null as MeasurementDto | null, limite: '', erro: '' }
   private temporizadorEcc: ReturnType<typeof setTimeout> | null = null
 
@@ -355,10 +366,10 @@ export default class NovoAtendimentoView extends Vue {
   get temAlgumRegistro(): boolean {
     const gravou = Object.values(this.dados).some((l) => l.salvo) || !!this.pa.salvo || !!this.hid.salvo || !!this.ecc.salvo || (this.encontro?.measurements.length ?? 0) > 0 || !!this.encontro?.anamnesis
     const digitou = Object.values(this.dados).some((l) => lerDecimal(l.texto) !== null)
-    return gravou || digitou || Object.keys(this.respostas).length > 0 || this.textoLivreAnamnese.trim() !== '' || this.observacoes.trim() !== ''
+    return gravou || digitou || !!this.hid.rascunho || Object.keys(this.respostas).length > 0 || this.textoLivreAnamnese.trim() !== '' || this.observacoes.trim() !== ''
   }
   get gravandoAlgo(): boolean {
-    return Object.values(this.dados).some((l) => l.gravando) || this.pa.gravando
+    return Object.values(this.dados).some((l) => l.gravando) || this.pa.gravando || this.hid.gravando
   }
   /** Mensagem do motivo de "Finalizar" estar desabilitado (ligada por `aria-describedby`). */
   get motivoBloqueio(): string {
@@ -367,7 +378,7 @@ export default class NovoAtendimentoView extends Vue {
     return ''
   }
   get temTextoDigitado(): boolean {
-    return Object.values(this.dados).some((l) => l.texto.trim() !== '') || Object.keys(this.respostas).length > 0 || this.observacoes.trim() !== ''
+    return Object.values(this.dados).some((l) => l.texto.trim() !== '') || !!this.hid.rascunho || Object.keys(this.respostas).length > 0 || this.observacoes.trim() !== ''
   }
   get jaGravouAlgo(): boolean {
     return Object.values(this.dados).some((l) => l.salvo) || !!this.pa.salvo || !!this.hid.salvo || !!this.ecc.salvo || (this.encontro?.measurements.length ?? 0) > 0
@@ -614,7 +625,8 @@ export default class NovoAtendimentoView extends Vue {
     const tipo = r.modo === 'FC' ? 'HEART_RATE' : 'RESPIRATORY_RATE'
     const l = this.dados[tipo]
     l.texto = String(r.valor)
-    l.detalhesExtra = { countSeconds: r.janelaSeg, rawCount: r.toques }
+    // countSeconds = tempo efetivamente contado (REV-01), não a janela escolhida.
+    l.detalhesExtra = { countSeconds: r.segundos, rawCount: r.toques }
     l.limite = null
     l.rejeitado = null
     l.idPendente = null
@@ -678,28 +690,47 @@ export default class NovoAtendimentoView extends Vue {
 
   // hidratação e ECC
 
-  async escolherHidratacao(e: EscolhaHidratacao): Promise<void> {
-    if (!this.encontro) return
-    const eventAt = this.eventoIso()
-    if (!eventAt) return
+  /** Rascunho local da hidratação (REV-02/R-03): não grava nada; só guarda para confirmar ou salvar ao finalizar. */
+  rascunharHidratacao(e: EscolhaHidratacao | null): void {
+    this.hid.rascunho = e
     this.hid.limite = ''
     this.hid.erro = ''
+  }
+
+  /** Uma única aferição por avaliação, só na confirmação. Só os sinais marcados vão em `details`. */
+  async confirmarHidratacao(e: EscolhaHidratacao): Promise<boolean> {
+    if (!this.encontro || this.hid.salvo || this.hid.gravando) return !!this.hid.salvo
+    const eventAt = this.eventoIso()
+    if (!eventAt) return false
+    this.hid.limite = ''
+    this.hid.erro = ''
+    this.hid.gravando = true
     try {
+      this.hid.idPendente ??= uuidV7()
       const r = await registrarAfericao(this.encontro.id, {
-        id: uuidV7(),
+        id: this.hid.idPendente,
         type: 'HYDRATION',
         numericValue: e.percentual,
         unit: 'percent',
-        details: { ...e.sinais },
+        details: detalhesDeSinais(e.sinais),
         context: this.contexto,
         eventAt,
       })
       this.hid.salvo = r.measurement
+      this.hid.idPendente = null
       this.acumularAlertas(r.alerts)
+      return true
     } catch (err) {
       const limite = extrairLimiteRigido(err)
-      if (limite) this.hid.limite = limite.mensagem
-      else this.hid.erro = mensagemDeErro(err)
+      if (limite) {
+        this.hid.limite = limite.mensagem
+        this.hid.idPendente = null
+      } else {
+        this.hid.erro = mensagemDeErro(err)
+      }
+      return false
+    } finally {
+      this.hid.gravando = false
     }
   }
 
@@ -752,6 +783,11 @@ export default class NovoAtendimentoView extends Vue {
       if (this.temporizadorEcc) {
         clearTimeout(this.temporizadorEcc)
         await this.gravarEcc()
+      }
+      // Hidratação composta e não confirmada: grava uma única aferição ao salvar o atendimento.
+      if (this.hid.rascunho && !this.hid.salvo && !(await this.confirmarHidratacao(this.hid.rascunho))) {
+        this.erroFinalizar = this.hid.limite ? 'Há um valor impossível a corrigir antes de finalizar.' : 'Não foi possível registrar a hidratação. Confirme-a ou limpe a escolha antes de finalizar.'
+        return
       }
       for (const c of CONFIGURACOES) {
         if (this.dados[c.tipo].texto.trim() !== '') await this.confirmarLinha(c.tipo)

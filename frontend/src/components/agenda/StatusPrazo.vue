@@ -2,6 +2,7 @@
   <span class="status" :class="classe">
     <Icone :nome="icone" :tamanho="16" />
     <span>{{ texto }}</span>
+    <small v-if="apoio" class="apoio">{{ apoio }}</small>
   </span>
 </template>
 
@@ -19,6 +20,8 @@ const CLASSES: Record<Severity, string> = { CRITICAL: 'critico', WARNING: 'atenc
 export default class StatusPrazo extends Vue {
   @Prop({ required: true }) readonly texto!: string
   @Prop({ required: true }) readonly severidade!: Severity
+  /** Orientação de apoio (ex.: VAC-AGENDA-03). Opcional. */
+  @Prop({ type: String, default: '' }) readonly apoio!: string
 
   get icone(): NomeIcone {
     return ICONES[this.severidade]
@@ -30,7 +33,8 @@ export default class StatusPrazo extends Vue {
 </script>
 
 <style scoped>
-.status { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.status { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.apoio { flex-basis: 100%; font-size: var(--fs-support); font-weight: 400; color: var(--color-ink-2); white-space: normal; }
 .critico { color: var(--color-critical); }
 .atencao { color: var(--color-warning); }
 .informativo { color: var(--color-info); }

@@ -28,3 +28,78 @@ Cada decisão tem contexto, decisão e consequência. Decisões clínicas ficam 
 
 ## ADR-007 · Observabilidade e infraestrutura nesta entrega (2026-12-06)
 - Decisão: docker compose local (Postgres, backend, frontend), GitHub Actions com build e testes, Actuator health, logs JSON com correlação. ELK, SonarQube, Traefik, Azure, Databricks e IA ficam como itens seguintes; a exportação incremental pseudonimizada (RF-B09) é entregue como job que gera arquivos.
+
+## ADR-008 · Paginação por cursor em todas as listagens (2026-12-06)
+- Contexto: §9.4 pede cursor nas listagens grandes; os CRUDs admin poderiam usar página/tamanho. Ter dois estilos duplica componentes no portal.
+- Decisão: todas as listagens usam `cursor` opaco + `limit` (padrão 20, máx. 100) + `q`/`sort` declarados por rota, e respondem `Page<T> { items, nextCursor, totalCount }`. O pull do sync é a única exceção: cursor numérico `server_seq`.
+- Consequência: um só componente de lista no portal ("carregar mais"). `totalCount` alimenta "Carregar anteriores (43)". Não há salto para uma página arbitrária, o que basta para o volume do piloto.
+
+## ADR-009 · Versão por campo em JSONB nos cadastros (2026-12-06)
+- Contexto: §5.3 e regra de ouro 7 pedem LWW por campo com detecção de conflito em `company`, `address`, `tutor` e `animal`.
+- Decisão: coluna `field_versions JSONB` com `{campo: {v, at, by}}`, em que `v` é a `version` da linha na última escrita do campo. Uma escrita traz `baseVersion` e os campos alterados. Há conflito quando `field_versions[campo].v > baseVersion` e o valor novo difere do atual. No sync, o servidor aplica os campos sem conflito e grava `sync_conflict` para os demais, mantendo o valor do servidor. No portal (online), responde 409 `field-conflict` sem aplicar nada.
+- Consequência: não exige tabela de histórico por campo nem colunas extras por atributo. Conflito só aparece quando o mesmo campo muda dos dois lados.
+
+## ADR-010 · Linha do tempo por visão UNION, sem tabela de projeção (2026-12-06)
+- Contexto: a ficha (tela 3A) mostra eventos de várias tabelas clínicas em ordem cronológica, com autoria e versões originais.
+- Decisão: a visão `animal_timeline_v` faz `UNION ALL` das versões vigentes (atendimento agrupando suas aferições e anamnese, vacinação, evento reprodutivo, execução e versão de plano, pelagem). A paginação usa a chave `(event_at DESC, record_id DESC)`. O serviço carrega em lote os detalhes e a cadeia `previous_version_id` de cada item.
+- Consequência: nada a manter em sincronia e sempre consistente. Se a latência passar de 500 ms (p95), o caminho é materializar a visão.
+
+## ADR-011 · Ocorrências do plano alimentar calculadas, não materializadas (2026-12-06)
+- Contexto: cada ocorrência prevista vira um item de checklist (§4.5.12), inclusive offline.
+- Decisão: as ocorrências são derivadas de `valid_from..valid_to × schedule_times`; só a execução é gravada. Idempotência por `UNIQUE (plan_item_id, scheduled_at) WHERE previous_version_id IS NULL`.
+- Consequência: nova versão do plano não exige regerar linhas, e o app calcula o mesmo checklist offline. Aderência e pendências são consultas sobre a janela.
+
+## ADR-012 · Pull seguro com `server_txid` (2026-12-06)
+- Contexto: `server_seq` vem de uma sequência. Uma transação lenta pode gravar uma seq menor e só confirmar depois que o cliente já avançou o cursor, e essa mudança seria pulada.
+- Decisão: o gatilho grava também `server_txid = pg_current_xact_id()`. O pull só devolve linhas com `server_txid < pg_snapshot_xmin(pg_current_snapshot())`, ou seja, de transações que já não estão em andamento. O mesmo limite vale como marca d'água da exportação (RF-B09).
+- Consequência: nenhuma mudança é perdida no pull, ao custo de uma coluna `xid8` por tabela sincronizável.
+
+## ADR-013 · Tutor pertence a uma empresa (2026-12-06)
+- Contexto: o escopo é por endereço, mas o tutor é cadastrado antes do animal e pode ter animais em mais de um endereço.
+- Decisão: `tutor.company_id` é obrigatório. VET vê um tutor quando ao menos um animal dele está nos seus endereços. Tutor ainda sem animal fica visível na empresa vinculada, para permitir cadastrar e depois vincular. ADMIN vê todos. O animal só aceita tutor da mesma empresa do seu endereço. O usuário `TUTOR` liga-se ao registro por `app_user.tutor_id` e vê só animais com `tutor_id` igual ao seu, dentro dos seus endereços.
+- Consequência: um tutor com animais em duas empresas tem dois registros, um por empresa. Isso é aceitável no piloto e simplifica a anonimização por empresa.
+
+## ADR-014 · Deduplicação de alertas ativos por `dedup_key` (2026-12-06)
+- Contexto: as regras de tendência e de agenda rodam em job e após o sync, e não podem gerar alertas repetidos.
+- Decisão: cada alerta tem `dedup_key` (faixa: regra+aferição; tendência: regra+animal; agenda: regra+assunto[+ocorrência]) com índice único parcial enquanto `OPEN`/`ACKNOWLEDGED`. O servidor é a fonte de verdade dos alertas: os alertas que o app calcula offline servem só para exibição em campo e são recalculados no push.
+- Consequência: reprocessar é idempotente. Depois que o alerta é resolvido ou descartado, a condição pode disparar um novo.
+
+## ADR-015 · Versionamento de correções e de catálogos clínicos (2026-12-06)
+- Contexto: a regra 3 vale para todo registro clínico, não só para a aferição (ADR-004). Os catálogos clínicos precisam ser versionados e rastreáveis (regra 6).
+- Decisão:
+  - As colunas `previous_version_id`, `correction_reason`, `divergent_correction` e `rejected_by_conflict_id` existem em `measurement`, `anamnesis`, `vaccination`, `reproductive_event`, `feeding_execution` e `environment_assessment`.
+  - A versão vigente é a folha da cadeia que não foi preterida. Correção divergente é resolvida na central de conflitos escolhendo uma versão; as outras são marcadas, nunca apagadas.
+  - Os catálogos clínicos usam `code` estável + `rule_version`: alterar valor cria uma nova linha e retira a anterior. Registros e alertas guardam o id da linha usada.
+  - Um gatilho bloqueia UPDATE de conteúdo e DELETE nas tabelas clínicas.
+- Consequência: o histórico é completo e auditável, e a precisão de cada versão de regra pode ser medida (§9.7).
+
+## ADR-016 · Resolução das lacunas de permissão do §4.1 (2026-12-06)
+- Contexto: a matriz de permissões contradiz as regras gerais em alguns pontos.
+- Decisão:
+  1. O ADMIN não **cria** registro clínico (atendimento, aferição, anamnese, vacina, evento reprodutivo, prescrição, avaliação ambiental). Pode corrigir (§4.1: "outro veterinário ou o administrador") e marcar execução de plano (§4.5.12).
+  2. Correção clínica é permitida a qualquer VET no escopo, autor ou outro, e ao ADMIN. Isso concilia "autor" da matriz com "outro veterinário" das regras.
+  3. O TUTOR marca execução do plano alimentar (§4.5.12 e tela 3A, "Portal do tutor").
+  4. Reconhecer, resolver e descartar alerta: VET e ADMIN. §4.1 dá acesso total ao admin, e tratar alerta não é registrar dado clínico; o desenho 3.5 prevê o admin.
+  5. O TUTOR não acessa alertas nem o painel. O relatório dele é restrito aos próprios animais.
+  6. "Exportar os próprios" (VET) significa registros com `created_by` igual a ele.
+- Consequência: a matriz fica resolvida para implementação. Os itens 2, 4 e 5 devem ser confirmados com o dono e com a Duda.
+
+## ADR-017 · Rotas de autenticação nos dois prefixos (2026-12-06)
+- Contexto: app e portal autenticam com o mesmo mecanismo, mas os prefixos são separados (RF-B01).
+- Decisão: `auth/*` e `me` existem com contrato idêntico em `/api/web/v1` e `/api/mobile/v1`, servidos pelo mesmo controlador. O prefixo e os cabeçalhos `X-Device-*` definem `source_device`. `/api/admin/v1` não tem login próprio: usa o token do portal com perfil ADMIN.
+- Consequência: não há rota de autenticação compartilhada fora dos prefixos versionados, e a auditoria distingue a origem do login.
+
+## ADR-018 · Catálogo clínico segue o vocabulário da semente veterinária (2026-12-06)
+- Contexto: `docs/semente-clinica.json` (v0.1.0) define grandezas, grupos etários, porte, vias e o formato de `params` das regras. O documento `decisoes-veterinarias.md` lista 11 dependências de contrato.
+- Decisão:
+  1. As tabelas de catálogo espelham a semente: `reference_range` por `age_group`/`size_class`/`temperature_route`; enum `Quantity` igual ao da semente; `alert_rule.params` gravado como veio, com vocabulário fechado e validado.
+  2. `alert_rule.type` continua `RANGE|TREND|SCHEDULE`; composição e categoria ficam em `params.kind`.
+  3. Novas colunas e tabelas: `measurement.context` (rebaixamento WARNING → INFO, VET-02); `measurement.reference_status = NOT_COMPARABLE` para via não retal; `gestation_reference.breed_id`; colunas de idade, porte, antecedência de vacina e pressão em `species`; `weight_formula`; `clinical_setting` (escala e índice ambiental); carência em `vaccination`.
+  4. Quando várias regras disparam na mesma aferição (ou atendimento) e grandeza, só a de maior severidade efetiva vira alerta. No empate, vence `priority=HIGH` (regras de raça). Não há coluna `supersedes`.
+  5. Quando a semente não traz código, o gerador do seed cria códigos determinísticos. Os códigos de regra do desenho (TEMP-CAN-01 "acima de 39,2", PESO-VAR-03, VAC-AGENDA-07) são ilustrativos; vale a semente.
+- Consequência: o seed `900` é gerado do JSON sem perda de informação, e uma nova versão da semente entra como changelog novo. A faixa de peso do filhote do gráfico 3A não é reproduzida no MVP: a semente só tem o peso adulto por raça, e curvas de crescimento são pós-MVP.
+
+## ADR-019 · Master do Liquibase com includeAll (2026-12-06)
+- Contexto: o modelo de dados sugeria includes explícitos; a construção acontece em paralelo por vários agentes, cada um com sua faixa de numeração.
+- Decisão: o master usa `includeAll` na pasta `changes/`, em ordem alfabética garantida pelos três dígitos. Arquivos fora do padrão `NNN-nome.sql` são proibidos na pasta.
+- Consequência: nenhum agente precisa tocar o master; a revisão de PR confere que só entram arquivos da faixa do módulo.

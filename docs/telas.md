@@ -1,5 +1,15 @@
 # PetLives · Especificação de telas do portal (Vue)
 
+> **Precedência:** quando esta especificação divergir de `docs/contratos-api.md`, `docs/modelo-dados.md` ou `docs/decisoes.md` (ADR-016), os contratos valem. Divergências conhecidas, resolvidas a favor dos contratos:
+> - Abrir atendimento (3.9) e registrar avaliação ambiental (3.16) são só do Veterinário; o Admin corrige, não cria registro clínico.
+> - Fora do MVP (não implementar): CPF, endereço e consentimento do tutor; "castrado"; CRMV; IP na auditoria; fotos; "Salvar rascunho"; "Reenviar convite" e "Redefinir senha" pelo admin; lista de solicitações LGPD com link de 24 h; "Diagnósticos de gestação pendentes".
+> - Listas usam "Carregar mais" com cursor (ADR-008), não páginas numeradas.
+> - Observador não exporta CSV (3.17).
+> - Tutor não desmarca execução: corrigir gera nova versão (append-only).
+> - A central de conflitos (3.13) mostra conflitos de campos de cadastro, edição de registro excluído e correções divergentes; valor clínico novo nunca conflita.
+> - Códigos de regra seguem a semente (`TEMP-REF-01`, `PESO-CAN-01`, `VAC-AGENDA-01`), não os textos ilustrativos do desenho.
+
+
 Fonte: `docs/requisitos.md` (4.1, 7.2, 18), `docs/design/telas/*.png` e `docs/design/html/*.dc.html` (valores abaixo extraídos do HTML). Telas desenhadas: 2A, 2B, 3A, 3B (portal) e 1A/1B/1C (mobile, reaproveitadas no atendimento do portal). Demais telas seguem os padrões daqui. Nomes e valores clínicos nos exemplos são fictícios.
 
 ---

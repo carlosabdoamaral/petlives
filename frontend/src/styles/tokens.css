@@ -1,0 +1,87 @@
+/* Design tokens do PetLives (docs/telas.md §1.1). Nada de cor solta em componente: use estas variáveis. */
+:root {
+  /* Cores base */
+  --color-ground: #F5F1E8;        /* fundo geral */
+  --color-surface: #FFFFFF;       /* cartões, painéis */
+  --color-sand: #EFEAE0;          /* campos, botões neutros, segmentado, stepper */
+  --color-line: #DCD4C4;          /* divisores de lista, contorno de swatch */
+  --color-line-strong: #B9AF9B;   /* borda do selo Descartado, alça de sheet */
+  --color-ink: #1B2A26;           /* texto principal, botão escuro, aba ativa */
+  --color-ink-2: #43514B;         /* texto secundário */
+  --color-ink-3: #5B6862;         /* apoio, legendas, labels */
+  --color-scrim: #4B5A54;         /* fundo de modal/sheet */
+
+  /* Ação */
+  --color-pine: #1E5D4A;          /* primário */
+  --color-pine-dark: #144536;     /* menu lateral, texto em tonal, links */
+  --color-pine-light: #DDEBE3;    /* tonal, sincronizado, resolvido */
+  --color-pine-line: #9CC2B0;     /* borda do selo Resolvido */
+  --color-on-pine-dark: #E8F1EC;  /* texto do menu */
+  --color-on-pine-dark-2: #C9DDD3;/* apoio no menu */
+  --color-terracotta: #B4532A;    /* contador de pendências */
+
+  /* Semânticas (texto / fundo) */
+  --color-critical: #9B1C1C;      --color-critical-bg: #FCE9E7;
+  --color-warning: #6E4400;       --color-warning-bg: #FFEFC2;
+  --color-info: #164E75;          --color-info-bg: #E1EFF8;
+  --color-offline: #1F4560;       --color-offline-bg: #E3EBF1;
+  --color-corrected: #7E3616;     --color-corrected-bg: #F6E2D6; /* selo "corrigida", avatar */
+
+  /* Tipografia */
+  --font-display: 'Bricolage Grotesque', 'Atkinson Hyperlegible', system-ui, sans-serif; /* opsz 12..96, wght 500..800 */
+  --font-body: 'Atkinson Hyperlegible', system-ui, sans-serif;                          /* 400, 700 */
+  --display-tracking: -0.01em;
+  --display-weight: 600;
+  --fs-h1: 52px;        /* título de página ("Hoje", "Thor"); line-height 1.05 */
+  --fs-kpi: 52px;       /* número de cartão de resumo; 56px na aderência */
+  --fs-modal-title: 30px;
+  --fs-h2: 24px;        /* título de cartão/seção */
+  --fs-value-lg: 40px;  /* valor de sinal vital na linha de aferição */
+  --fs-value-md: 26px;  /* valor na linha do tempo */
+  --fs-value-xl: 72px;  /* campo de valor em edição (bloqueio) */
+  --fs-brand: 26px;
+  --fs-lead: 17px;      /* subtítulo de página, nome em lista de alertas, rótulo de linha */
+  --fs-body: 16px;
+  --fs-button: 15px;    /* 14px em botões 40px; 16px em botões 52px */
+  --fs-support: 14px;
+  --fs-small: 13px;
+  --fs-label: 12px;     /* rótulo acima de campo/valor */
+  --lh-body: 1.5;
+
+  /* Raios */
+  --radius-card: 28px;       /* cartões de seção */
+  --radius-kpi: 24px;        /* cartões de resumo, faixa de conflito, banner */
+  --radius-modal: 32px;
+  --radius-sync: 22px;
+  --radius-field: 16px;      /* select/textarea de formulário */
+  --radius-nav: 14px;        /* item do menu */
+  --radius-icon: 12px;       /* quadrado de ícone 36/40px */
+  --radius-badge-severity: 999px;
+  --radius-badge-state: 8px;
+  --radius-pill: 999px;      /* botões = altura/2 */
+
+  /* Sombras */
+  --shadow-card: 0 1px 2px rgba(27,42,38,.06), 0 10px 30px rgba(27,42,38,.05);
+  --shadow-modal: 0 30px 80px rgba(20,40,32,.35);
+  --shadow-hairline: inset 0 0 0 1px #DCD4C4;
+
+  /* Espaçamento (base 4) */
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-7: 28px; --space-8: 32px;
+  --space-10: 40px; --space-12: 48px; --space-14: 56px;
+  --page-padding: 36px 48px 48px;  /* main do portal */
+  --page-gap: 28px;                /* entre blocos do main */
+  --grid-gap: 24px;
+
+  /* Layout */
+  --sidebar-width: 248px;
+  --aside-width: 320px;            /* coluna lateral da ficha */
+  --bp-narrow: 900px;
+
+  /* Complementos (derivados dos tokens acima, usados por vários componentes) */
+  --focus-ring: 3px solid var(--color-pine);
+  --focus-ring-on-dark: 3px solid #FFFFFF;
+  --overlay-scrim: rgba(75, 90, 84, .6);   /* --color-scrim a 60% sobre a página (modal no portal) */
+  --on-dark-hover: rgba(255, 255, 255, .08);
+  --duration-fast: 150ms;
+}

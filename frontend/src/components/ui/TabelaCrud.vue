@@ -1,0 +1,262 @@
+<template>
+  <section class="crud" @keydown.esc="menuAberto = null">
+    <div class="toolbar">
+      <div class="busca">
+        <label :for="idBusca" class="sr-only">Buscar</label>
+        <Icone nome="search" :tamanho="18" class="lupa" />
+        <input :id="idBusca" type="search" class="campo-busca" :value="textoBusca" :placeholder="placeholderBusca" autocomplete="off" @input="aoDigitar" />
+      </div>
+      <label v-if="permiteInativos" class="inativos">
+        <input type="checkbox" :checked="mostrarInativos" @change="aoAlternarInativos" />
+        <span>Mostrar inativos</span>
+      </label>
+      <div v-if="$slots.filtros" class="filtros"><slot name="filtros" /></div>
+    </div>
+
+    <EstadoErro v-if="erro" :mensagem="erro" :correlation-id="correlationId" @repetir="$emit('repetir')" />
+    <Carregando v-else-if="carregando && linhas.length === 0" />
+    <EstadoVazio v-else-if="linhas.length === 0" :titulo="textoVazio" :apoio="apoioVazio" icone="search">
+      <template v-if="$slots['vazio-acao']" #acao><slot name="vazio-acao" /></template>
+    </EstadoVazio>
+
+    <template v-else>
+      <table class="tabela so-largo" :aria-label="rotuloTabela" :aria-busy="carregando ? 'true' : undefined">
+        <thead>
+          <tr>
+            <th v-for="c in colunas" :key="c.chave" scope="col" :style="c.largura ? { width: c.largura } : undefined">{{ c.rotulo }}</th>
+            <th v-if="temAcoes" scope="col" class="col-acoes"><span class="sr-only">Ações</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="linha in linhas" :key="String(linha[chaveLinha])" :class="{ inativa: estaInativa(linha) }">
+            <td v-for="c in colunas" :key="c.chave">
+              <slot :name="`celula-${c.chave}`" :linha="linha" :valor="valorDe(linha, c.chave)">{{ texto(linha, c) }}</slot>
+            </td>
+            <td v-if="temAcoes" class="col-acoes">
+              <div class="acoes">
+                <BotaoPl v-if="!somenteLeitura" variante="texto" :tamanho="40" @click="$emit('editar', linha)">Editar</BotaoPl>
+                <slot name="acoes-linha" :linha="linha" />
+                <div v-if="itensMenu(linha).length" class="menu-wrap">
+                  <button
+                    type="button"
+                    class="mais"
+                    :aria-label="`Mais ações para ${rotuloLinha(linha)}`"
+                    aria-haspopup="true"
+                    :aria-expanded="menuAberto === chaveDe(linha)"
+                    @click.stop="alternarMenu(linha)"
+                  >
+                    <Icone nome="more" :tamanho="20" />
+                  </button>
+                  <ul v-if="menuAberto === chaveDe(linha)" class="menu">
+                    <li v-for="i in itensMenu(linha)" :key="i.chave"><button type="button" @click="acionar(i.chave, linha)">{{ i.rotulo }}</button></li>
+                  </ul>
+                </div>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <ul class="cartoes so-estreito" :aria-label="rotuloTabela">
+        <li v-for="linha in linhas" :key="String(linha[chaveLinha])" class="cartao-linha" :class="{ inativa: estaInativa(linha) }">
+          <p class="titulo-cartao">
+            <slot :name="`celula-${colunaTitulo.chave}`" :linha="linha" :valor="valorDe(linha, colunaTitulo.chave)">{{ texto(linha, colunaTitulo) }}</slot>
+          </p>
+          <dl>
+            <div v-for="c in colunasCartao" :key="c.chave">
+              <dt>{{ c.rotuloCartao || c.rotulo }}</dt>
+              <dd><slot :name="`celula-${c.chave}`" :linha="linha" :valor="valorDe(linha, c.chave)">{{ texto(linha, c) }}</slot></dd>
+            </div>
+          </dl>
+          <div v-if="temAcoes" class="acoes-cartao">
+            <BotaoPl v-if="!somenteLeitura" variante="tonal" :tamanho="44" @click="$emit('editar', linha)">Editar</BotaoPl>
+            <slot name="acoes-linha" :linha="linha" />
+            <BotaoPl v-for="i in itensMenu(linha)" :key="i.chave" variante="texto" :tamanho="44" @click="acionar(i.chave, linha)">{{ i.rotulo }}</BotaoPl>
+          </div>
+        </li>
+      </ul>
+    </template>
+
+    <ListaCarregarMais :tem-mais="temMais" :restantes="restantes" :carregando="carregandoMais" :erro="erroMais" @carregar="$emit('carregar-mais')" />
+    <p v-if="totalTexto" class="total apoio" aria-live="polite">{{ totalTexto }}</p>
+  </section>
+</template>
+
+<script lang="ts">
+import { Component, Prop, Vue } from 'vue-facing-decorator'
+import BotaoPl from './BotaoPl.vue'
+import Carregando from './Carregando.vue'
+import EstadoErro from './EstadoErro.vue'
+import EstadoVazio from './EstadoVazio.vue'
+import Icone from './Icone.vue'
+import ListaCarregarMais from './ListaCarregarMais.vue'
+import type { ColunaCrud } from '@/types/ui'
+import { novoId } from '@/utils/ids'
+
+export interface AcaoMenuCrud {
+  chave: string
+  rotulo: string
+}
+type Linha = Record<string, unknown>
+
+/**
+ * Lista do padrão CRUD de Cadastros (telas.md §3.14): busca com debounce de 300 ms, "Mostrar inativos", filtros
+ * por slot, tabela (cartões abaixo de 900 px), ações "Editar" + menu "…" (Histórico, Inativar/Reativar) e
+ * "Carregar mais" por cursor (ADR-008). É controlada: o pai carrega os dados (ex.: com `PaginadorCursor`).
+ *
+ * Props principais: `colunas` (ColunaCrud[]), `linhas`, `carregando`, `erro`, `temMais/restantes/carregandoMais`.
+ * Eventos: `buscar(texto)` (debounce), `update:mostrarInativos`, `editar(linha)`, `acao({chave, linha})`
+ * (chaves "historico", "inativar", "reativar" e as de `acoesExtras`), `carregar-mais`, `repetir`.
+ * Slots: `filtros`, `celula-<chave>` ({linha, valor}), `acoes-linha`, `vazio-acao`.
+ */
+@Component({ components: { BotaoPl, Carregando, EstadoErro, EstadoVazio, Icone, ListaCarregarMais }, emits: ['buscar', 'update:mostrarInativos', 'editar', 'acao', 'carregar-mais', 'repetir'] })
+export default class TabelaCrud extends Vue {
+  @Prop({ required: true }) readonly colunas!: ColunaCrud[]
+  @Prop({ default: () => [] }) readonly linhas!: Linha[]
+  @Prop({ default: 'id' }) readonly chaveLinha!: string
+  /** Nome acessível da tabela (ex.: "Raças"). */
+  @Prop({ required: true }) readonly rotuloTabela!: string
+  /** Campo usado no `aria-label` do menu "…" (padrão: `name`, depois `id`). */
+  @Prop({ default: 'name' }) readonly campoRotuloLinha!: string
+  @Prop({ default: false }) readonly carregando!: boolean
+  @Prop({ default: '' }) readonly erro!: string
+  @Prop({ default: null }) readonly correlationId!: string | null
+  @Prop({ default: 'Buscar' }) readonly placeholderBusca!: string
+  @Prop({ default: '' }) readonly busca!: string
+  @Prop({ default: true }) readonly permiteInativos!: boolean
+  @Prop({ default: false }) readonly mostrarInativos!: boolean
+  @Prop({ default: 'Nenhum registro encontrado com esses filtros.' }) readonly textoVazio!: string
+  @Prop({ default: '' }) readonly apoioVazio!: string
+  @Prop({ default: false }) readonly temMais!: boolean
+  @Prop({ default: 0 }) readonly restantes!: number
+  @Prop({ default: false }) readonly carregandoMais!: boolean
+  @Prop({ default: '' }) readonly erroMais!: string
+  /** `totalCount` do filtro; mostra "N registros" abaixo da lista. */
+  @Prop({ default: null }) readonly total!: number | null
+  /** Sem "Editar" nem Inativar/Reativar (Veterinário e Observador em leitura). */
+  @Prop({ default: false }) readonly somenteLeitura!: boolean
+  /** Itens extras do menu "…" além de Histórico e Inativar/Reativar. */
+  @Prop({ default: () => [] }) readonly acoesExtras!: AcaoMenuCrud[]
+  /** Mostra o item "Histórico" no menu. */
+  @Prop({ default: true }) readonly comHistorico!: boolean
+  /** Define se a linha está inativa (padrão: `active === false` ou `status === 'INACTIVE'`). */
+  @Prop({ default: () => (l: Linha): boolean => l.active === false || l.status === 'INACTIVE' }) readonly estaInativa!: (linha: Linha) => boolean
+
+  readonly idBusca = novoId('busca')
+  textoBusca = ''
+  menuAberto: string | null = null
+  private temporizador: ReturnType<typeof setTimeout> | null = null
+
+  created(): void {
+    this.textoBusca = this.busca
+  }
+  mounted(): void {
+    document.addEventListener('click', this.fecharMenu)
+  }
+  beforeUnmount(): void {
+    document.removeEventListener('click', this.fecharMenu)
+    if (this.temporizador) clearTimeout(this.temporizador)
+  }
+
+  fecharMenu = (): void => {
+    this.menuAberto = null
+  }
+
+  get temAcoes(): boolean {
+    return !this.somenteLeitura || this.$slots['acoes-linha'] !== undefined || this.acoesExtras.length > 0 || this.comHistorico
+  }
+  get colunaTitulo(): ColunaCrud {
+    return this.colunas.find((c) => c.titulo) ?? this.colunas[0]
+  }
+  get colunasCartao(): ColunaCrud[] {
+    return this.colunas.filter((c) => c !== this.colunaTitulo)
+  }
+  get totalTexto(): string {
+    if (this.total === null || this.carregando) return ''
+    return `${this.total} ${this.total === 1 ? 'registro' : 'registros'}`
+  }
+
+  chaveDe(linha: Linha): string {
+    return String(linha[this.chaveLinha])
+  }
+  rotuloLinha(linha: Linha): string {
+    return String(linha[this.campoRotuloLinha] ?? linha[this.chaveLinha])
+  }
+  valorDe(linha: Linha, caminho: string): unknown {
+    return caminho.split('.').reduce<unknown>((acc, parte) => (acc !== null && typeof acc === 'object' ? (acc as Linha)[parte] : undefined), linha)
+  }
+  texto(linha: Linha, c: ColunaCrud): string {
+    const v = this.valorDe(linha, c.chave)
+    if (c.formatar) return c.formatar(v, linha)
+    return v === null || v === undefined || v === '' ? '—' : String(v)
+  }
+  itensMenu(linha: Linha): AcaoMenuCrud[] {
+    const itens: AcaoMenuCrud[] = []
+    if (this.comHistorico) itens.push({ chave: 'historico', rotulo: 'Histórico' })
+    itens.push(...this.acoesExtras)
+    if (!this.somenteLeitura) itens.push(this.estaInativa(linha) ? { chave: 'reativar', rotulo: 'Reativar' } : { chave: 'inativar', rotulo: 'Inativar' })
+    return itens
+  }
+
+  alternarMenu(linha: Linha): void {
+    const k = this.chaveDe(linha)
+    this.menuAberto = this.menuAberto === k ? null : k
+  }
+  acionar(chave: string, linha: Linha): void {
+    this.menuAberto = null
+    this.$emit('acao', { chave, linha })
+  }
+  aoDigitar(e: Event): void {
+    this.textoBusca = (e.target as HTMLInputElement).value
+    if (this.temporizador) clearTimeout(this.temporizador)
+    this.temporizador = setTimeout(() => this.$emit('buscar', this.textoBusca.trim()), 300)
+  }
+  aoAlternarInativos(e: Event): void {
+    this.$emit('update:mostrarInativos', (e.target as HTMLInputElement).checked)
+  }
+}
+</script>
+
+<style scoped>
+.crud { display: flex; flex-direction: column; gap: 16px; background: var(--color-surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 20px 28px 16px; min-width: 0; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.busca { position: relative; flex: 1 1 280px; max-width: 420px; }
+.lupa { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--color-ink-3); pointer-events: none; }
+.campo-busca { width: 100%; height: 44px; padding: 0 16px 0 44px; border: 0; border-radius: 22px; background: var(--color-sand); font-size: 15px; }
+.inativos { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; }
+.inativos input { width: 22px; height: 22px; accent-color: var(--color-pine); }
+.filtros { display: flex; flex-wrap: wrap; gap: 12px; }
+
+.tabela { width: 100%; border-collapse: collapse; }
+th { text-align: left; padding: 10px 12px; font-size: var(--fs-small); font-weight: 700; color: var(--color-ink-3); border-bottom: 1px solid var(--color-line); white-space: nowrap; }
+td { padding: 12px; border-bottom: 1px solid var(--color-line); font-size: 15px; vertical-align: middle; }
+tbody tr:last-child td { border-bottom: 0; }
+tr.inativa td { color: var(--color-ink-3); }
+.col-acoes { width: 1%; white-space: nowrap; text-align: right; }
+.acoes { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.menu-wrap { position: relative; }
+.mais { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--color-ink-2); display: inline-flex; align-items: center; justify-content: center; }
+.mais:hover, .mais[aria-expanded='true'] { background: var(--color-sand); }
+.menu { position: absolute; right: 0; top: 44px; z-index: 5; min-width: 180px; margin: 0; padding: 6px; list-style: none; background: var(--color-surface); border-radius: 16px; box-shadow: var(--shadow-card), var(--shadow-hairline); text-align: left; }
+.menu button { width: 100%; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: transparent; text-align: left; font-size: 15px; }
+.menu button:hover { background: var(--color-sand); }
+
+.cartoes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.cartao-linha { padding: 16px; border-radius: 20px; background: var(--color-ground); display: flex; flex-direction: column; gap: 10px; }
+.titulo-cartao { font-size: var(--fs-lead); font-weight: 700; }
+dl { margin: 0; display: grid; gap: 6px; }
+dl > div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+dt { color: var(--color-ink-3); }
+dd { margin: 0; text-align: right; }
+.acoes-cartao { display: flex; flex-wrap: wrap; gap: 8px; }
+.total { text-align: right; }
+
+.so-estreito { display: none; }
+@media (max-width: 899px) {
+  .so-largo { display: none; }
+  .so-estreito { display: flex; }
+  .crud { padding: 16px; }
+  .busca { max-width: none; flex-basis: 100%; }
+  .campo-busca { height: 48px; }
+}
+</style>

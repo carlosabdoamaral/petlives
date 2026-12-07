@@ -15,6 +15,13 @@ Monólito modular em `com.carlosamaral.petlives`: `shared`, `identity`, `organiz
    `set -a; . ./.env; set +a; ./mvnw spring-boot:run` (porta 8080; troque com `SERVER_PORT`).
 4. Com `LIQUIBASE_CONTEXTS=default,dev`, a migração 905 cria o administrador de desenvolvimento
    `admin@petlives.local` com a senha `petlives-dev`. Nunca use o contexto `dev` em produção.
+5. No mesmo contexto, a migração 910 (`910-seed-demo.sql`) carrega a demonstração do doc §6.1: 2 empresas, 3 endereços,
+   10 animais com histórico clínico, vacinas, reprodução, plano alimentar, alertas e 3 conflitos de sincronização.
+   As datas são relativas a `now()` (fuso America/Sao_Paulo), então a semente é "de hoje" a cada instalação nova.
+   Usuários demo, todos com a senha `petlives-dev`: `helena.bortolini@petlives.local` e `marcos.lemos@petlives.local`
+   (veterinários), `aluno@petlives.local` (observador) e `rafael.menegazzo.tutor@petlives.local` (tutor).
+   Para rever a demonstração, apague o banco (`docker compose down -v`) e suba de novo. O `DemoSeedIntegrationTest`
+   roda a semente em um Postgres próprio, sem afetar o contexto compartilhado dos testes.
 
 Prefixos: `/api/web/v1`, `/api/mobile/v1`, `/api/admin/v1`. Erros em RFC 7807 (`application/problem+json`).
 O cabeçalho `X-Correlation-Id` é aceito, gerado quando falta, devolvido e propagado ao log (JSON).

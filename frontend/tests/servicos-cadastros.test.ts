@@ -202,7 +202,7 @@ describe('ambiente, relatórios e área do tutor', () => {
     expect(ultima().url).toContain('format=csv')
     expect(ultima().url).toContain('kind=MEASUREMENTS')
     expect(ultima().cabecalhos.Accept).toBe('text/csv')
-    expect(blob).toBeInstanceOf(Blob)
+    expect(Object.prototype.toString.call(blob)).toBe("[object Blob]")
   })
 
   it('F6 marca a execução e R5 corrige a própria marcação', async () => {

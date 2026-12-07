@@ -27,5 +27,5 @@ export default class ToastHost extends Vue {
 .acao { border: 0; background: transparent; color: var(--color-on-ink); font-weight: 700; font-size: 15px; text-decoration: underline; padding: 6px 4px; min-height: 40px; }
 .acao:focus-visible, .fechar:focus-visible { outline: var(--focus-ring-on-dark); }
 .fechar { flex: none; width: 40px; height: 40px; margin: -8px -10px -8px 0; border: 0; border-radius: 50%; background: transparent; color: var(--color-on-ink); display: inline-flex; align-items: center; justify-content: center; }
-.fechar:hover { background: rgba(255, 255, 255, .16); }
+.fechar:hover { background: var(--on-dark-hover-strong); }
 </style>

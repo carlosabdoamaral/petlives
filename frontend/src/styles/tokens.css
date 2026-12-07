@@ -76,7 +76,7 @@
   --page-padding-medium: 28px 32px 40px;  /* 900 a 1199 px */
   --content-max: 1440px;           /* largura máxima do conteúdo do main */
   --form-max: 720px;               /* formulário em coluna única */
-  --form-wide: 960px;              /* formulário com duas colunas */
+  --form-wide: 880px;              /* formulário/histórico largo */
   --card-padding: 28px 32px;       /* padding padrão de seção/cartão com título */
   --page-gap: 28px;                /* entre blocos do main */
   --grid-gap: 24px;
@@ -94,8 +94,10 @@
   --focus-ring-on-dark: 3px solid #FFFFFF;
   --overlay-scrim: rgba(75, 90, 84, .6);   /* --color-scrim a 60% sobre a página (modal no portal) */
   --on-dark-hover: rgba(255, 255, 255, .08);
+  --on-dark-hover-strong: rgba(255, 255, 255, .16);
+  --on-dark-line: rgba(255, 255, 255, .18);
   --duration-fast: 150ms;
-  --sidebar-current: var(--sidebar-width);  /* largura efetiva do menu; o layout troca para a do trilho */
+  --sidebar-current: 0px;          /* largura efetiva do menu; o layout liga com body.com-menu-lateral (completo ou trilho) */
   --action-bar-height: 76px;       /* barra de ações fixa dos formulários */
   --toast-bottom: 24px;
   --duration-sidebar: 220ms;

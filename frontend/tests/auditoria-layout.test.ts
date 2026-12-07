@@ -161,11 +161,17 @@ describe('layout principal: foco no título e largura do menu', () => {
 
   it('o body recebe menu-recolhido conforme o estado do menu', async () => {
     await abrir()
+    expect(document.body.classList.contains('com-menu-lateral')).toBe(true)
     LayoutStore.instancia.definirRecolhido(true)
     await flushPromises()
     expect(document.body.classList.contains('menu-recolhido')).toBe(true)
     LayoutStore.instancia.definirRecolhido(false)
     await flushPromises()
+    expect(document.body.classList.contains('menu-recolhido')).toBe(false)
+    // Sem o layout (login), as classes somem e o toast fica centralizado na janela.
+    aberto!.unmount()
+    aberto = null
+    expect(document.body.classList.contains('com-menu-lateral')).toBe(false)
     expect(document.body.classList.contains('menu-recolhido')).toBe(false)
   })
 })

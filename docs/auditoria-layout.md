@@ -8,7 +8,7 @@ Resumo da auditoria de layout e do que foi aplicado em `feat/sidebar-collapsible
 - 900 a 1199 px: menu em trilho (72 px) por padrão (preferência salva em `petlives.layout.v1` vence), padding do `main` 28/32/40.
 - Menu lateral: botão recolher/expandir, rodapé colado na base, itens de 40 px em telas baixas (`max-height: 860px`).
 - Conteúdo do `main` limitado a 1440 px (`--content-max`), centralizado.
-- Barras fixas nunca usam `left: var(--sidebar-width)`: `BarraAcoes` é `sticky` no fluxo. O toast usa `--sidebar-current` (classe `menu-recolhido` no `body`).
+- Barras fixas nunca usam `left: var(--sidebar-width)`: `BarraAcoes` é `sticky` no fluxo. O toast usa `--sidebar-current` (classes `com-menu-lateral` e `menu-recolhido` no `body`; sem o layout, como no login, vale 0).
 
 ## Itens
 
@@ -44,7 +44,7 @@ Resumo da auditoria de layout e do que foi aplicado em `feat/sidebar-collapsible
 | 29 | Animais: "Limpar filtros" no vazio e total visível | feito |
 | 30 | Painel: esqueleto reservado para os cartões inferiores | feito |
 | 31 | Cabeçalho de tabela unificado (`--fs-small`, 700, `--color-ink-3`); bordas `--color-line` | feito |
-| 32 | `main` com 1440 px; `--form-max` (720) e `--form-wide` (960) | feito |
+| 32 | `main` com 1440 px; `--form-max` (720) e `--form-wide` (880, valor que as telas já usavam) | feito |
 | 33 | CartaoAnimalTutor clicável inteiro via `::after` | feito |
 | 34 | ControleSegmentado em modo abas com `aria-controls` e painel `role=tabpanel` (Painel, Linha do tempo, Sincronização) | feito |
 

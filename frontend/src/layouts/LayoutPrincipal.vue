@@ -162,7 +162,9 @@ export default class LayoutPrincipal extends Vue {
   }
   /** Expõe a largura efetiva do menu ao CSS global (toast, barras fixas): trilho, completo ou nenhum (<900 px). */
   private publicarMenu(): void {
-    if (typeof document !== 'undefined') document.body.classList.toggle('menu-recolhido', this.recolhido)
+    if (typeof document === 'undefined') return
+    document.body.classList.add('com-menu-lateral')
+    document.body.classList.toggle('menu-recolhido', this.recolhido)
   }
   async sair(): Promise<void> {
     this.layout.fecharMenu()
@@ -174,7 +176,7 @@ export default class LayoutPrincipal extends Vue {
     this.publicarMenu()
   }
   beforeUnmount(): void {
-    if (typeof document !== 'undefined') document.body.classList.remove('menu-recolhido')
+    if (typeof document !== 'undefined') document.body.classList.remove('com-menu-lateral', 'menu-recolhido')
   }
   @Watch('recolhido')
   aoMudarRecolhido(): void {
@@ -222,7 +224,7 @@ export default class LayoutPrincipal extends Vue {
   flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0;
   border: 0; border-radius: var(--radius-icon); background: var(--on-dark-hover); color: var(--color-on-pine-dark);
 }
-.alternar-menu:hover { background: rgba(255, 255, 255, .16); color: var(--color-on-ink); }
+.alternar-menu:hover { background: var(--on-dark-hover-strong); color: var(--color-on-ink); }
 .grupo { margin: 20px 14px 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--color-on-pine-dark-2); }
 .grupo-itens { display: flex; flex-direction: column; gap: 4px; }
 
@@ -251,7 +253,7 @@ export default class LayoutPrincipal extends Vue {
     box-shadow: 0 0 0 2px var(--color-pine-dark);
   }
   .recolhida .item.ativo .contador { box-shadow: 0 0 0 2px var(--color-surface); }
-  .recolhida .grupo { height: 1px; margin: 12px 8px; padding: 0; overflow: hidden; font-size: 0; background: rgba(255, 255, 255, .18); }
+  .recolhida .grupo { height: 1px; margin: 12px 8px; padding: 0; overflow: hidden; font-size: 0; background: var(--on-dark-line); }
   .recolhida .usuario { justify-content: center; padding: 0; background: transparent; }
   .recolhida .sair { justify-content: center; padding: 0; }
   .recolhida .idioma { display: none; }

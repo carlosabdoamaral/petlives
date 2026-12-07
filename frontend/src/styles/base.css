@@ -74,8 +74,9 @@ button { cursor: pointer; }
   .grade-3 > :last-child:nth-child(odd) { grid-column: auto; }
 }
 
-/* Largura efetiva do menu lateral (a classe é posta no body pelo layout): usada por toast e barras fixas. */
-body.menu-recolhido { --sidebar-current: var(--sidebar-width-collapsed); }
+/* Largura efetiva do menu lateral (classes postas no body pelo layout; telas sem menu, como o login, ficam em 0): usada pelo toast. */
+body.com-menu-lateral { --sidebar-current: var(--sidebar-width); }
+body.com-menu-lateral.menu-recolhido { --sidebar-current: var(--sidebar-width-collapsed); }
 /* Há barra de ações fixa na página: o toast sobe acima dela. */
 body.com-barra-acoes { --toast-bottom: calc(var(--action-bar-height) + 12px); }
-@media (max-width: 899px) { :root, body.menu-recolhido { --sidebar-current: 0px; } }
+@media (max-width: 899px) { :root, body.com-menu-lateral, body.com-menu-lateral.menu-recolhido { --sidebar-current: 0px; } }

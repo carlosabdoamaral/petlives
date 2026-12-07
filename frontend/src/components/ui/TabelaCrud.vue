@@ -241,7 +241,7 @@ export default class TabelaCrud extends Vue {
       const menu = Array.isArray(itens) ? itens[0] : itens
       const botoes = menu ? Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')) : []
       if (botoes.length === 0) return
-      botoes[(indice + botoes.length) % botoes.length]?.focus()
+      botoes[(indice + botoes.length) % botoes.length]?.focus({ preventScroll: true })
     })
   }
   aoTeclaMenu(e: KeyboardEvent): void {
@@ -249,16 +249,16 @@ export default class TabelaCrud extends Vue {
     const atual = itens.indexOf(document.activeElement as HTMLElement)
     if (e.key === 'ArrowDown') {
       e.preventDefault()
-      itens[(atual + 1) % itens.length]?.focus()
+      itens[(atual + 1) % itens.length]?.focus({ preventScroll: true })
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
-      itens[(atual - 1 + itens.length) % itens.length]?.focus()
+      itens[(atual - 1 + itens.length) % itens.length]?.focus({ preventScroll: true })
     } else if (e.key === 'Home') {
       e.preventDefault()
-      itens[0]?.focus()
+      itens[0]?.focus({ preventScroll: true })
     } else if (e.key === 'End') {
       e.preventDefault()
-      itens[itens.length - 1]?.focus()
+      itens[itens.length - 1]?.focus({ preventScroll: true })
     } else if (e.key === 'Tab') {
       this.menuAberto = null
     }
@@ -267,11 +267,11 @@ export default class TabelaCrud extends Vue {
   fecharMenuComFoco(): void {
     if (this.menuAberto === null) return
     this.menuAberto = null
-    this.botaoMenu?.focus()
+    this.botaoMenu?.focus({ preventScroll: true })
   }
   acionar(chave: string, linha: Linha): void {
     this.menuAberto = null
-    this.botaoMenu?.focus()
+    this.botaoMenu?.focus({ preventScroll: true })
     this.$emit('acao', { chave, linha })
   }
   aoDigitar(e: Event): void {

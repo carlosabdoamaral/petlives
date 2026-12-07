@@ -23,6 +23,7 @@ import com.carlosamaral.petlives.shared.domain.ProblemException
 import com.carlosamaral.petlives.shared.domain.ProblemType
 import com.carlosamaral.petlives.shared.domain.Problems
 import com.carlosamaral.petlives.shared.domain.Uuid7
+import com.carlosamaral.petlives.shared.integration.OpenConflictQuery
 import com.carlosamaral.petlives.shared.persistence.BaseVersion
 import com.carlosamaral.petlives.shared.persistence.LwwPatcher
 import com.carlosamaral.petlives.shared.persistence.ParseMode
@@ -33,6 +34,7 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -58,6 +60,7 @@ class AnimalService(
     private val mapper: ObjectMapper,
     private val clock: Clock,
     private val props: PetlivesProperties,
+    private val openConflicts: ObjectProvider<OpenConflictQuery>,
 ) {
     private fun today(): LocalDate = LocalDate.now(clock.withZone(ZoneId.of(props.timezone)))
 
@@ -93,7 +96,8 @@ class AnimalService(
             reproductiveStatus = null,
             completeness = completeness(r, identifiers),
             validatedBy = authors.one(r.validatedBy, observer), validatedAt = r.validatedAt,
-            openConflicts = emptyList(),
+            openConflicts = openConflicts.getIfAvailable()?.openFieldConflicts(scope.current(), "animal", r.id)
+                ?.map { OpenConflictDto(it.field, it.conflictId) } ?: emptyList(),
             createdAt = r.createdAt, updatedAt = r.updatedAt,
         )
     }

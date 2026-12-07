@@ -1,12 +1,14 @@
 package com.carlosamaral.petlives.identity.application
 
 import com.carlosamaral.petlives.shared.domain.Profile
+import com.carlosamaral.petlives.shared.integration.OpenConflictQuery
 import com.carlosamaral.petlives.shared.security.CurrentUser
 import com.carlosamaral.petlives.shared.security.Scope
+import org.springframework.beans.factory.ObjectProvider
 import org.springframework.stereotype.Component
 
 @Component
-class UserMeFactory {
+class UserMeFactory(private val openConflicts: ObjectProvider<OpenConflictQuery>) {
     fun of(user: CurrentUser): UserMe {
         val scope = user.scope
         val effective = when (scope) {
@@ -23,8 +25,8 @@ class UserMeFactory {
         return UserMe(
             id = user.id, name = user.name, email = user.email, profile = user.profile, tutorId = user.tutorId,
             companies = user.companies, addresses = user.addresses, effectiveScope = effective,
-            // O contador de conflitos de sincronização chega com o módulo sync (tabela sync_conflict ainda não existe).
-            counters = MeCounters(openSyncConflicts = 0),
+            // Selo "Sincronização N": ADMIN e VET; os demais perfis ficam em 0 (o módulo sync implementa a porta).
+            counters = MeCounters(openSyncConflicts = openConflicts.getIfAvailable()?.openCount(user) ?: 0),
             displaySubtitle = subtitle,
         )
     }

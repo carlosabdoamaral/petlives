@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Valor impossível bloqueado</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Atkinson Hyperlegible',system-ui,sans-serif;color:#1B2A26;background:#F5F1E8}
+*{box-sizing:border-box}
+button,select,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+table{border-collapse:collapse}
+a{color:#144536}
+</style>
+</helmet>
+<div style="width:390px;height:844px;background:#F5F1E8;color:#1B2A26;font-family:'Atkinson Hyperlegible',system-ui,sans-serif;position:relative;display:flex;flex-direction:column">
+<div role="status" style="margin:12px 16px 12px;padding:12px 16px;border-radius:22px;background:#E3EBF1;color:#1F4560;display:flex;gap:12px;align-items:center;min-height:68px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="m2 2 20 20"></path><path d="M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193"></path><path d="M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07"></path></svg><div style="min-width:0"><div style="font-size:15px;font-weight:700;line-height:1.25">Offline · 3 registros pendentes de envio</div><div style="font-size:13px;line-height:1.3;margin-top:2px">Última sincronização hoje, 07:42</div></div></div><div style="flex:1;background:#4B5A54"></div><div role="dialog" aria-label="Temperatura" style="background:#fff;border-radius:32px 32px 0 0;padding:12px 24px 28px;display:flex;flex-direction:column;gap:20px;box-shadow:0 1px 2px rgba(27,42,38,.06),0 10px 30px rgba(27,42,38,.05)">
+<div aria-hidden="true" style="align-self:center;width:40px;height:5px;border-radius:3px;background:#B9AF9B"></div>
+<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-family:'Bricolage Grotesque','Atkinson Hyperlegible',system-ui,sans-serif;letter-spacing:-.01em;font-size:28px;font-weight:600">Temperatura</h2><button type="button" aria-label="Fechar" style="width:48px;height:48px;border-radius:50%;border:0;background:#EFEAE0;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div>
+<div style="display:flex;flex-direction:column;gap:8px"><label for="t" style="font-size:14px;color:#43514B">Valor medido</label><div style="display:flex;align-items:baseline;gap:8px;border-bottom:3px solid #9B1C1C;padding-bottom:6px"><input id="t" value="398" aria-invalid="true" aria-describedby="e" style="width:100%;min-width:0;border:0;background:transparent;font-family:'Bricolage Grotesque','Atkinson Hyperlegible',system-ui,sans-serif;letter-spacing:-.01em;font-size:72px;font-weight:600;color:#9B1C1C;outline:0;padding:0"><span style="font-size:22px;color:#43514B">°C</span></div>
+<div id="e" role="alert" style="display:flex;gap:8px;align-items:flex-start;color:#9B1C1C;font-size:15px;font-weight:700;line-height:1.35"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M12 16h.01"></path><path d="M12 8v4"></path><path d="M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z"></path></svg><span>Valor impossível para cães (aceito de 30 a 45 °C). Verifique a digitação.</span></div></div>
+<button type="button" style="height:56px;padding:0 25px;border-radius:28px;border:0;background:#DDEBE3;color:#144536;font-size:16px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg><span>Você quis dizer 39,8 °C? Usar valor</span></button>
+<div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px"><button type="button" style="height:60px;padding:0 27px;border-radius:30px;border:0;background:#EFEAE0;color:#1B2A26;font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;"><span>Cancelar</span></button><button type="button" aria-disabled="true" style="height:60px;padding:0 27px;border-radius:30px;border:0;background:#EFEAE0;color:#5B6862;font-size:17px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;"><span>Salvar</span></button></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Descartar alerta com motivo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Atkinson Hyperlegible',system-ui,sans-serif;color:#1B2A26;background:#F5F1E8}
+*{box-sizing:border-box}
+button,select,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+table{border-collapse:collapse}
+a{color:#144536}
+</style>
+</helmet>
+<div style="width:720px;height:600px;background:#F5F1E8;color:#1B2A26;font-family:'Atkinson Hyperlegible',system-ui,sans-serif;position:relative;display:flex;flex-direction:column">
+<div style="flex:1;background:#4B5A54;display:flex;align-items:center;justify-content:center"><div role="dialog" aria-labelledby="dd-t" aria-modal="true" style="width:600px;background:#fff;border-radius:24px;border:1px solid #DCD4C4;padding:28px;display:flex;flex-direction:column;gap:18px;box-shadow:0 24px 60px rgba(20,40,32,.35)">
+<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><h2 id="dd-t" style="margin:0;font-family:'Bricolage Grotesque','Atkinson Hyperlegible',system-ui,sans-serif;font-size:26px;font-weight:800">Descartar alerta</h2><button type="button" aria-label="Fechar" style="width:44px;height:44px;border-radius:12px;border:0;background:#EFEAE0;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button></div>
+<div style="padding:14px;border-radius:14px;background:#FFEFC2;border:1.5px solid #D9A72B;display:flex;flex-direction:column;gap:6px"><div><span style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#FFEFC2;color:#6E4400;border:1px solid #D9A72B;font-size:13px;font-weight:700;line-height:1.25"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg><span>Atenção</span></span></div><div style="font-weight:700;font-size:16px;color:#1B2A26">Thor · Temperatura acima da referência: 39,8 °C</div><div style="font-size:13px;color:#43514B">Regra TEMP-CAN-01 · cães adultos: acima de 39,2 °C</div></div>
+<div style="display:flex;flex-direction:column;gap:6px"><label for="dd-m" style="font-size:14px;font-weight:700">Motivo do descarte <span style="color:#9B1C1C">(obrigatório)</span></label>
+<select id="dd-m" style="height:48px;padding:0 12px;border-radius:10px;border:1.5px solid #B9AF9B;background:#fff;font-size:15px"><option>Falso positivo: animal agitado durante a aferição</option><option>Erro de aferição</option><option>Já tratado em outro atendimento</option><option>Fora do contexto clínico</option><option>Outro motivo</option></select></div>
+<div style="display:flex;flex-direction:column;gap:6px"><label for="dd-o" style="font-size:14px;font-weight:700">Observação</label>
+<textarea id="dd-o" rows="3" style="padding:12px;border-radius:10px;border:1.5px solid #B9AF9B;background:#fff;font-size:15px;resize:none;line-height:1.4">Animal ofegante após deslocamento; nova aferição em 20 minutos.</textarea></div>
+<div style="display:flex;gap:10px;font-size:13px;color:#43514B;line-height:1.4"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg><span>O descarte não apaga o alerta. Ele fica na trilha de auditoria com seu nome, o motivo e o horário.</span></div>
+<div style="display:flex;justify-content:flex-end;gap:10px"><button type="button" style="height:48px;padding:0 18px;border-radius:14px;border:1.5px solid #B9AF9B;background:#fff;color:#1B2A26;font-size:15px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;"><span>Cancelar</span></button><button type="button" style="height:48px;padding:0 18px;border-radius:14px;border:1.5px solid #1B2A26;background:#1B2A26;color:#fff;font-size:15px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg><span>Descartar alerta</span></button></div>
+</div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":600}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

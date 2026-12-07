@@ -199,3 +199,35 @@ Regras:
 - `tests/setup.ts` corrige storage no jsdom, stuba `window.scrollTo` e limpa `localStorage` a cada teste.
 - Cobertura atual: cliente de API (refresh, erros, paginação), `SessaoStore`, formatação, permissões e menu, componentes de UI, layout e router, views de acesso (login, esqueci/redefinir senha).
 - Para testar uma view lazy com o router, use `await vi.waitFor(() => expect(router.currentRoute.value.path).toBe(...))`.
+- `tests/helpers/portal.ts`: `simularApi` (stub de `fetch` que registra as chamadas), fixtures (`alerta`, `painel`, `CATALOGO`...), `entrarComo(perfil)` e `criarRoteadorDeTeste`. Modais usam teleport; monte com `attachTo: document.body`.
+
+## Painel, alertas, agenda, atendimentos e conflitos
+
+Telas: `PainelView` (Hoje), `AgendaView`, `AtendimentosView`, `SincronizacaoView`. Filtros e abas ficam na URL (`?local=&especie=&aba=&periodo=`). Na agenda, nos atendimentos e nas abas, a view só troca a query e um `@Watch('$route.query')` aplica o filtro na store (caminho único, sem requisição dupla).
+
+- Serviços (`services/`): `alertas.ts` (L1 a L6), `painel.ts` (B1), `agenda.ts` (F4 a F8), `conflitos.ts` (S1 e S3), `atendimentos.ts` (E1) e `filtros.ts` (catálogo, motivos de descarte e locais, com cache limpo no logout).
+- Stores singleton: `PainelStore` (central de alertas com UI otimista), `ConflitosStore`, `AgendaStore`, `AtendimentosStore`. Os paginadores vivem nas stores.
+- Tipos: `types/alertaDto.ts`, `agenda.ts`, `painel.ts`, `conflito.ts`, `atendimento.ts`. Rótulos e status em `utils/rotulos.ts` e `utils/agenda.ts`.
+- O alerta é sinal de apoio; a conduta é do veterinário. Severidade e estado sempre com ícone, texto e cor.
+
+### `components/alertas/`
+
+`LinhaAlerta` (uma linha da central de alertas)
+- Props: `alerta: AlertDto`, `podeTratar` (padrão `true`; `false` esconde as ações, caso do Observador), `ocupado` (desativa as ações durante a requisição).
+- Eventos: `reconhecer`, `resolver(nota: string)` (nota opcional), `descartar` (a view abre o modal).
+- Ações só para `OPEN` (Reconhecer, Resolver, Descartar…) e `ACKNOWLEDGED` (Resolver, Descartar…). Alertas resolvidos ou descartados mostram a linha de desfecho.
+
+`ModalDescartarAlerta` (design 2B)
+- Props: `alerta: AlertDto`, `motivos: MotivoDescarte[]`, `salvando`, `erro: string | null`.
+- Eventos: `confirmar({ reasonCode, note })`, `fechar`.
+- A nota só é obrigatória quando o motivo tem `requiresNote`; "Descartar alerta" fica `aria-disabled` até o formulário ser válido. O erro do servidor aparece no modal (`role="alert"`).
+
+### Outros componentes novos
+
+- `filtros/FiltroSelect`: props `rotulo`, `opcoes: {valor, rotulo}[]`, `modelValue`; evento `update:modelValue`.
+- `agenda/StatusPrazo`: props `texto`, `severidade`; ícone + texto + cor.
+- `listas/TabelaLeitura`: tabela somente leitura (vira cartões abaixo de 900 px). Props `colunas`, `linhas`, `chaveLinha`, `rotuloTabela`, estados de carga/erro/vazio, `temMais`, `restantes`, `carregandoMais`, `erroMais`, `total`. Slots `celula-<chave>`, `acoes-linha`, `vazio-acao`. Eventos `repetir`, `carregar-mais`.
+
+### Lacunas de contrato
+
+Sem endpoint de "desfazer" para L4 a L6 (o toast não tem "Desfazer"); S3 sem campo de observação; conflitos sem horário por lado nem id de dispositivo; sem listagem de usuários (filtros de Veterinário e Autor omitidos); sem exportação CSV da agenda; `PendingExecutionItem` sem responsável; F7 não aceita `speciesId` (o filtro de espécie na aderência é feito no cliente).

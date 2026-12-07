@@ -1,0 +1,46 @@
+<template>
+  <div class="filtro">
+    <label :for="id" class="rotulo">{{ rotulo }}</label>
+    <div class="envoltorio">
+      <select :id="id" class="entrada" :value="modelValue" @change="aoMudar">
+        <option v-for="o in opcoes" :key="o.valor" :value="o.valor">{{ o.rotulo }}</option>
+      </select>
+      <Icone nome="chevron-down" :tamanho="18" class="seta" />
+    </div>
+  </div>
+</template>
+
+<script lang="ts">
+import { Component, Prop, Vue } from 'vue-facing-decorator'
+import Icone from '@/components/ui/Icone.vue'
+import type { OpcaoUi } from '@/types/ui'
+import { novoId } from '@/utils/ids'
+
+/**
+ * Filtro de toolbar (telas.md §1.2): rótulo de 12 px sobre um select de 44 px, branco, raio 22, largura mínima 180 px.
+ * Inclua a opção "todos" como primeira opção com `valor` vazio. v-model no `valor` da opção.
+ */
+@Component({ components: { Icone }, emits: ['update:modelValue'] })
+export default class FiltroSelect extends Vue {
+  @Prop({ required: true }) readonly rotulo!: string
+  @Prop({ required: true }) readonly opcoes!: OpcaoUi[]
+  @Prop({ default: '' }) readonly modelValue!: string
+  readonly id = novoId('filtro')
+
+  aoMudar(e: Event): void {
+    this.$emit('update:modelValue', (e.target as HTMLSelectElement).value)
+  }
+}
+</script>
+
+<style scoped>
+.filtro { display: flex; flex-direction: column; gap: 4px; min-width: 180px; flex: 0 1 auto; }
+.rotulo { padding-left: 14px; font-size: var(--fs-label); color: var(--color-ink-3); }
+.envoltorio { position: relative; }
+.entrada {
+  appearance: none; -webkit-appearance: none; width: 100%; height: 44px; padding: 0 44px 0 16px; border: 0; border-radius: 22px;
+  background: var(--color-surface); box-shadow: var(--shadow-card); font-size: 15px; color: var(--color-ink);
+}
+.seta { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--color-ink-2); }
+@media (max-width: 899px) { .filtro { flex: 1 1 160px; } .entrada { height: 48px; } }
+</style>

@@ -42,7 +42,15 @@ afterEach(() => {
 })
 
 async function abrir(perfil: UserMe['profile'], caminho: string, conflitos = 3) {
-  vi.stubGlobal('fetch', vi.fn(async () => json(tokens(perfil, conflitos))))
+  // Só /auth responde com tokens; as telas (painel etc.) recebem erro 500 e mostram o estado de erro.
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: unknown) =>
+      String(url).includes('/auth/')
+        ? json(tokens(perfil, conflitos))
+        : new Response(JSON.stringify({ status: 500, title: 'Erro' }), { status: 500, headers: { 'Content-Type': 'application/problem+json' } }),
+    ),
+  )
   const sessao = SessaoStore.recriar()
   await sessao.entrar('x@y.com', 'senha-longa-123')
   const router = criarRouter(createMemoryHistory())

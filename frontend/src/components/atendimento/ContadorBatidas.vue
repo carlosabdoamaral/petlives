@@ -1,0 +1,161 @@
+<template>
+  <section class="contador" aria-labelledby="cb-titulo">
+    <h2 id="cb-titulo" class="sr-only">Contador de frequência cardíaca e respiratória</h2>
+    <ControleSegmentado v-model="modoSelecionado" :opcoes="opcoesModo" rotulo="O que contar" />
+    <ControleSegmentado v-model="janelaTexto" :opcoes="opcoesJanela" rotulo="Janela de contagem" compacto />
+    <p class="cronometro display tabular" role="timer" :aria-label="`Tempo decorrido ${tempo}`">{{ tempo }}</p>
+    <button
+      type="button"
+      class="toque"
+      :class="{ encerrada: terminou }"
+      :aria-label="`${textoToque}. Contagem atual ${toques}`"
+      @click="tocar"
+      @keydown.space.prevent="tocar"
+      @keyup.space.prevent
+    >
+      <span class="numero display tabular" aria-live="off">{{ toques }}</span>
+      <span class="legenda">{{ terminou ? 'Janela encerrada' : textoToque }}</span>
+    </button>
+    <p class="projecao" aria-live="polite">
+      <template v-if="toques > 0"><span class="tabular">{{ projecao.texto }}</span></template>
+      <template v-else>Toque no botão (ou use a tecla Espaço) a cada {{ modo === 'FC' ? 'batida' : 'respiração' }}.</template>
+    </p>
+    <div class="acoes">
+      <BotaoPl variante="tonal" :tamanho="48" :desabilitado="toques === 0" @click="usar">Usar valor</BotaoPl>
+      <BotaoPl variante="neutra" :tamanho="48" @click="zerar">Zerar</BotaoPl>
+    </div>
+  </section>
+</template>
+
+<script lang="ts">
+import { Component, Vue, Watch } from 'vue-facing-decorator'
+import ControleSegmentado from '@/components/ui/ControleSegmentado.vue'
+import BotaoPl from '@/components/ui/BotaoPl.vue'
+import { formatarCronometro, projetarContagem, type JanelaContagem, type ProjecaoContagem } from '@/utils/contagem'
+import type { OpcaoUi } from '@/types/ui'
+
+export type ModoContagem = 'FC' | 'FR'
+export interface ResultadoContagem {
+  modo: ModoContagem
+  valor: number
+  janelaSeg: JanelaContagem
+  toques: number
+}
+
+/**
+ * Contador de FC/FR por toque (telas.md §3.9): cronômetro, botão grande (também tecla Espaço) e projeção por
+ * minuto ("6 × 4 = 24 rpm (parcial)"). A contagem começa no primeiro toque e para ao fim da janela (15 ou 30 s).
+ * Emite `contando` (modo ou null) para a linha correspondente mostrar "Contando…" e `usar` com o resultado.
+ */
+@Component({ components: { ControleSegmentado, BotaoPl }, emits: ['usar', 'contando'] })
+export default class ContadorBatidas extends Vue {
+  modoSelecionado: string = 'FC'
+  janelaTexto: string = '15'
+  toques = 0
+  inicio: number | null = null
+  decorridoMs = 0
+  private relogio: ReturnType<typeof setInterval> | null = null
+
+  readonly opcoesModo: OpcaoUi[] = [
+    { valor: 'FC', rotulo: 'FC · batimentos' },
+    { valor: 'FR', rotulo: 'FR · respirações' },
+  ]
+  readonly opcoesJanela: OpcaoUi[] = [
+    { valor: '15', rotulo: '15 s' },
+    { valor: '30', rotulo: '30 s' },
+  ]
+
+  get modo(): ModoContagem {
+    return this.modoSelecionado === 'FR' ? 'FR' : 'FC'
+  }
+  get janela(): JanelaContagem {
+    return this.janelaTexto === '30' ? 30 : 15
+  }
+  get tempo(): string {
+    return formatarCronometro(this.decorridoMs)
+  }
+  get terminou(): boolean {
+    return this.inicio !== null && this.decorridoMs >= this.janela * 1000
+  }
+  get textoToque(): string {
+    return this.modo === 'FC' ? 'Toque a cada batida' : 'Toque a cada respiração'
+  }
+  get projecao(): ProjecaoContagem {
+    return projetarContagem(this.toques, this.decorridoMs, this.janela, this.modo === 'FC' ? 'bpm' : 'rpm')
+  }
+
+  tocar(): void {
+    if (this.terminou) return
+    if (this.inicio === null) this.iniciar()
+    this.toques += 1
+  }
+
+  private iniciar(): void {
+    this.inicio = Date.now()
+    this.decorridoMs = 0
+    this.$emit('contando', this.modo)
+    this.relogio = setInterval(() => {
+      if (this.inicio === null) return
+      const d = Date.now() - this.inicio
+      if (d >= this.janela * 1000) {
+        this.decorridoMs = this.janela * 1000
+        this.parar()
+        this.$emit('contando', null)
+      } else {
+        this.decorridoMs = d
+      }
+    }, 100)
+  }
+
+  private parar(): void {
+    if (this.relogio !== null) clearInterval(this.relogio)
+    this.relogio = null
+  }
+
+  zerar(): void {
+    this.parar()
+    this.toques = 0
+    this.inicio = null
+    this.decorridoMs = 0
+    this.$emit('contando', null)
+  }
+
+  usar(): void {
+    if (this.toques === 0) return
+    // Janela incompleta: o valor é a projeção atual (marcada como parcial na tela).
+    this.$emit('usar', { modo: this.modo, valor: this.projecao.valor, janelaSeg: this.janela, toques: this.toques } satisfies ResultadoContagem)
+    this.zerar()
+  }
+
+  @Watch('modoSelecionado')
+  aoTrocarModo(): void {
+    this.zerar()
+  }
+
+  @Watch('janelaTexto')
+  aoTrocarJanela(): void {
+    this.zerar()
+  }
+
+  beforeUnmount(): void {
+    this.parar()
+  }
+}
+</script>
+
+<style scoped>
+.contador { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.contador > :first-child { align-self: stretch; }
+.cronometro { margin: 0; font-size: var(--fs-kpi); line-height: 1; }
+.toque {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 168px; height: 168px; padding: 12px;
+  border: 0; border-radius: 50%; background: var(--color-pine); color: #fff; text-align: center;
+}
+.toque:active { transform: scale(0.97); }
+.toque.encerrada { background: var(--color-ink-3); }
+.numero { font-size: 64px; line-height: 1; }
+.legenda { font-size: 14px; font-weight: 700; line-height: 1.2; max-width: 130px; }
+.projecao { min-height: 24px; text-align: center; font-size: var(--fs-body); color: var(--color-ink-2); }
+.acoes { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+@media (prefers-reduced-motion: reduce) { .toque:active { transform: none; } }
+</style>

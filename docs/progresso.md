@@ -17,3 +17,14 @@ Lacunas e desvios a decidir (ver também `backend/README.md`):
 - `speciesId` de raças, cores e vacinas não é editável por PATCH.
 - Filtro `tutorId` em N1 devolve 400 para OBSERVER.
 - Docker (resolvido): os composes fixam `name: petlives-dev` (backend) e `name: petlives` (raiz), sem colidir com o projeto `backend` da Intranet CIS.
+
+## Portal: frentes mescladas
+
+- Painel, alertas, agenda, conflitos e lista de atendimentos (14 lacunas de contrato no `frontend/README.md`).
+- Cadastros, catálogos, auditoria, LGPD, relatórios e área do tutor.
+- Ajustes do orquestrador: paginador tolerante a página malformada absorvido em `services/api.ts`; Tutores liberado ao Veterinário (contrato T1–T5).
+
+Pendências do portal:
+- Avaliação ambiental só é alcançável pelo formulário de empresa (ADMIN); falta um ponto de entrada para o Veterinário (lista de endereços do escopo).
+- Relatórios (G1) para TUTOR não estão no portal; a área do tutor cobre o que ele vê dos próprios animais.
+- Lacunas de contrato da frente de cadastros: histórico de versões de catálogo via K1 `includeRetired`; reativação por PATCH `active`; G2 sem `companyId`; formatos de V2, F2, F5 a confirmar no backend; vocabulário de `index.band` (M2/M3) a fixar.

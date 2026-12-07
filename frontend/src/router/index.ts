@@ -61,7 +61,7 @@ export const rotas: RouteRecordRaw[] = [
       rota('cadastros/usuarios', 'usuarios', () => import('@/views/cadastros/UsuariosView.vue'), ADMIN),
       rota('cadastros/usuarios/novo', 'usuarioNovo', () => import('@/views/cadastros/UsuarioFormView.vue'), ADMIN),
       rota('cadastros/usuarios/:id/editar', 'usuarioEditar', () => import('@/views/cadastros/UsuarioFormView.vue'), ADMIN),
-      rota('cadastros/tutores', 'tutores', () => import('@/views/cadastros/TutoresView.vue'), ADMIN),
+      rota('cadastros/tutores', 'tutores', () => import('@/views/cadastros/TutoresView.vue'), ADMIN_VET),
       // Formulários em página inteira das regras de alerta (declarados antes de `:tipo`)
       rota('cadastros/catalogos/regras-alerta/nova', 'regraAlertaNova', () => import('@/views/cadastros/RegraAlertaFormView.vue'), ADMIN),
       rota('cadastros/catalogos/regras-alerta/:id/editar', 'regraAlertaEditar', () => import('@/views/cadastros/RegraAlertaFormView.vue'), ADMIN),

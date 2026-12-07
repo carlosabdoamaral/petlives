@@ -1,6 +1,6 @@
 /** Avaliação ambiental (contratos §7.7 M1 a M3 e correção R6 em §7.2). Não importa stores nem views. */
 import { apiWeb, type PaginadorCursor } from './api'
-import { paginadorDe } from './paginacao'
+import { paginadorDe } from './api'
 import type { ParametrosLista } from '@/types/api'
 import type { EnvironmentAssessmentCorrectionRequest, EnvironmentAssessmentCreateRequest, EnvironmentAssessmentDto } from '@/types/ambiente'
 

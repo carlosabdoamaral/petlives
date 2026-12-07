@@ -3,7 +3,7 @@
  * ADMIN usa `/api/admin/v1`; VET lê o pacote W3 (`/api/web/v1/catalogs`, só linhas ativas) e sugere por W4.
  */
 import { apiAdmin, apiWeb, type PaginadorCursor } from './api'
-import { paginadorDe } from './paginacao'
+import { paginadorDe } from './api'
 import { carregarTodas } from './admin'
 import type { ParametrosLista } from '@/types/api'
 import type {

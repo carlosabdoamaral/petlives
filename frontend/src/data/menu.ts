@@ -34,7 +34,7 @@ export const ITENS_MENU: readonly ItemMenu[] = [
   // Grupo Cadastros (só Administrador)
   { chave: 'empresas', rotulo: 'Empresas e endereços', rota: '/cadastros/empresas', icone: 'building', perfis: ['ADMIN'], correspondencia: 'prefixo', secao: 'cadastros' },
   { chave: 'usuarios', rotulo: 'Usuários e vínculos', rota: '/cadastros/usuarios', icone: 'users', perfis: ['ADMIN'], correspondencia: 'prefixo', secao: 'cadastros' },
-  { chave: 'tutores', rotulo: 'Tutores', rota: '/cadastros/tutores', icone: 'contact', perfis: ['ADMIN'], correspondencia: 'prefixo', secao: 'cadastros' },
+  { chave: 'tutores', rotulo: 'Tutores', rota: '/cadastros/tutores', icone: 'contact', perfis: ['ADMIN', 'VET'], correspondencia: 'prefixo', secao: 'cadastros' },
   { chave: 'catalogos', rotulo: 'Catálogos', rota: `/cadastros/catalogos/${CATALOGO_INICIAL}`, prefixoAtivo: '/cadastros/catalogos', icone: 'library', perfis: ['ADMIN'], correspondencia: 'prefixo', secao: 'cadastros' },
   { chave: 'auditoria', rotulo: 'Auditoria', rota: '/auditoria', icone: 'scroll', perfis: ['ADMIN'], correspondencia: 'prefixo', secao: 'cadastros' },
   { chave: 'privacidade', rotulo: 'Privacidade/LGPD', rota: '/privacidade', icone: 'shield', perfis: ['ADMIN'], correspondencia: 'prefixo', secao: 'cadastros' },

@@ -4,7 +4,7 @@
  * (ADMIN e VET dentro do escopo). Não importa stores nem views.
  */
 import { apiAdmin, apiWeb, type PaginadorCursor } from './api'
-import { paginadorDe } from './paginacao'
+import { paginadorDe } from './api'
 import type { Page, ParametrosLista } from '@/types/api'
 import type {
   AddressCreateRequest,

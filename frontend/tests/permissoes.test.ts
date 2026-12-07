@@ -68,7 +68,7 @@ describe('menu lateral por perfil', () => {
   const rotulos = (p: Parameters<typeof montarMenu>[0]) => montarMenu(p).principal.map((i) => i.rotulo)
   it('veterinário', () => {
     expect(rotulos('VET')).toEqual(['Painel', 'Animais', 'Atendimentos', 'Agenda', 'Sincronização', 'Relatórios', 'Catálogos'])
-    expect(montarMenu('VET').cadastros).toEqual([])
+    expect(montarMenu('VET').cadastros.map((i) => i.rotulo)).toEqual(['Tutores'])
   })
   it('observador não vê Sincronização', () => {
     expect(rotulos('OBSERVER')).toEqual(['Painel', 'Animais', 'Atendimentos', 'Agenda', 'Relatórios'])

@@ -1,6 +1,6 @@
 /** LGPD e exportação para dados (contratos §5.6 P1, P2, X1 a X3 e §8.5 P3). Não importa stores nem views. */
 import { apiAdmin, apiWeb, type PaginadorCursor } from './api'
-import { paginadorDe } from './paginacao'
+import { paginadorDe } from './api'
 import type { ParametrosLista } from '@/types/api'
 import type { AnonymizeRequest, AnonymizeResponse, DataExportRunDto, PersonalDataExport, StatusExportacao } from '@/types/admin'
 

@@ -360,8 +360,13 @@ export class PaginadorCursor<T> {
 }
 
 /** Atalho: cria um paginador para `GET caminho` com filtros fixos. */
+/** Paginador por cursor. Página malformada (sem `items`) vira lista vazia em vez de quebrar a tela. */
 export function paginadorDe<T>(cliente: ClienteApi, caminho: string, filtros: () => ParametrosLista = () => ({})): PaginadorCursor<T> {
-  return new PaginadorCursor<T>((cursor) => cliente.listar<T>(caminho, { limit: LIMITE_PADRAO, ...filtros(), cursor }))
+  return new PaginadorCursor<T>(async (cursor) => {
+    const p = await cliente.listar<T>(caminho, { limit: LIMITE_PADRAO, ...filtros(), cursor })
+    const itens = Array.isArray(p?.items) ? p.items : []
+    return { items: itens, nextCursor: p?.nextCursor ?? null, totalCount: typeof p?.totalCount === 'number' ? p.totalCount : itens.length }
+  })
 }
 
 export type { Problem }

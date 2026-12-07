@@ -265,11 +265,9 @@ export default class LayoutPrincipal extends Vue {
 @media (min-width: 900px) and (max-height: 860px) {
   .lateral { gap: 20px; padding-top: 20px; }
   .menu { gap: 2px; }
-  .item { height: 36px; }
   .grupo { margin-top: 8px; }
   .rodape { gap: 6px; padding-bottom: 12px; }
   .usuario { padding: 6px 12px; }
-  .sair { height: 36px; }
 }
 
 /* Barra superior (só <900 px) */

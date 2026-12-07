@@ -158,6 +158,7 @@ export default class AuditoriaView extends Vue {
 .filtros { display: flex; flex-direction: column; gap: 16px; }
 .grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 14px; align-items: end; }
 .usuario { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 14px; align-items: end; }
-.acoes { display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-end; }
+.acoes { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+@media (max-width: 899px) { .acoes > :deep(.botao-pl) { flex: 1 1 auto; } }
 .total { margin: 0; color: var(--color-ink-2); font-weight: 700; }
 </style>

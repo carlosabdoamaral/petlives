@@ -70,5 +70,5 @@ export default class GrupoFiltros extends Vue {
 }
 .alternar .seta { margin-left: auto; }
 .contagem { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--color-pine); color: var(--color-on-ink); font-size: var(--fs-small); display: inline-flex; align-items: center; justify-content: center; }
-.colapsavel .conteudo { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
+.colapsavel .conteudo { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
 </style>

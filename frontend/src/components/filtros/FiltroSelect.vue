@@ -48,5 +48,6 @@ export default class FiltroSelect extends Vue {
   background: var(--color-surface); box-shadow: var(--shadow-card); font-size: var(--fs-button); color: var(--color-ink);
 }
 .seta { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--color-ink-2); }
-@media (max-width: 899px) { .filtro { flex: 1 1 140px; } }
+/* 16 px no mobile: abaixo disso o iOS dá zoom ao focar o campo. */
+@media (max-width: 899px) { .filtro { flex: 1 1 140px; } .entrada { font-size: 16px; } }
 </style>

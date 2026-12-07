@@ -1,6 +1,6 @@
 /* Estilo compartilhado de CampoTexto, CampoSelect e CampoArea (telas.md §1.2, "Campos"). */
 .campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.rotulo { font-size: var(--fs-support); font-weight: 700; }
+.rotulo { font-size: var(--fs-small); font-weight: 700; }
 .obrigatorio { font-weight: 400; color: var(--color-ink-2); }
 .entrada {
   width: 100%; min-width: 0; height: var(--field-h); padding: 0 14px; border: 0; border-bottom: 3px solid transparent;

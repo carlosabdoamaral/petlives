@@ -233,6 +233,7 @@ export default class RelatoriosView extends Vue {
 .animal { display: flex; flex-direction: column; gap: 14px; }
 .apoio { margin: 0; color: var(--color-ink-2); font-size: 15px; }
 .acoes { display: flex; justify-content: flex-end; }
+@media (max-width: 899px) { .acoes > :deep(.botao-pl) { flex: 1 1 auto; } }
 .exportacao { display: flex; flex-direction: column; gap: 12px; }
 .linha-export { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; }
 .linha-export > :first-child { flex: 1 1 280px; }

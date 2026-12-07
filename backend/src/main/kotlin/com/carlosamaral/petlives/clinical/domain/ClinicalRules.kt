@@ -32,6 +32,24 @@ object AgeGroups {
     }
 }
 
+/** Faixa de idade (em dias) de um grupo etário, para as bandas de referência das séries (H2). `null` = sem limite. */
+data class AgeBand(val group: AgeGroup, val fromDays: Int?, val toDays: Int?)
+
+object AgeBands {
+    /**
+     * Grupos etários como intervalos de idade, pelos mesmos limites de [AgeGroups.of]: neonato até `neonateMaxDays`, filhote até
+     * `youngMaxDays`, adulto depois. Sem limites na espécie (aves) só existe o grupo adulto, sem corte de idade.
+     */
+    fun of(neonateMaxDays: Int?, youngMaxDays: Int?): List<AgeBand> {
+        val bands = ArrayList<AgeBand>()
+        var next = 0
+        if (neonateMaxDays != null) { bands += AgeBand(AgeGroup.NEONATE, 0, neonateMaxDays); next = neonateMaxDays + 1 }
+        if (youngMaxDays != null) { bands += AgeBand(AgeGroup.YOUNG, next, youngMaxDays); next = youngMaxDays + 1 }
+        bands += AgeBand(AgeGroup.ADULT, if (neonateMaxDays == null && youngMaxDays == null) null else next, null)
+        return bands
+    }
+}
+
 /** Limites de porte da espécie (`species.size_class_rule`); mínimo inclusivo, máximo exclusivo. */
 data class SizeClassRule(val smallMaxKg: BigDecimal?, val mediumMinKg: BigDecimal?, val mediumMaxKg: BigDecimal?, val largeMinKg: BigDecimal?) {
     companion object {
@@ -345,13 +363,6 @@ object HydrationRules {
     /** Déficit (mL) = peso (kg) × % × 10 (informativo). */
     fun deficitMl(weightKg: BigDecimal?, percent: BigDecimal?): BigDecimal? =
         if (weightKg == null || percent == null) null else (weightKg * percent * BigDecimal(10)).setScale(0, RoundingMode.HALF_UP)
-}
-
-object EventTimes {
-    val FUTURE_TOLERANCE: Duration = Duration.ofMinutes(5)
-
-    /** Um evento só pode estar no futuro até a tolerância de 5 minutos (422 `event-in-future`). */
-    fun isInFuture(eventAt: Instant, now: Instant): Boolean = eventAt.isAfter(now.plus(FUTURE_TOLERANCE))
 }
 
 /** Validação de `answers` contra as `sections` do modelo de anamnese (contratos §7.1 E5). */

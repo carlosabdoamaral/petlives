@@ -1,6 +1,5 @@
 package com.carlosamaral.petlives.clinical
 
-import com.carlosamaral.petlives.alerts.deactivateForeignAlertRules
 import com.carlosamaral.petlives.support.AbstractIntegrationTest
 import com.carlosamaral.petlives.support.Resp
 import com.carlosamaral.petlives.support.TestUser
@@ -13,14 +12,11 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 /** Atendimentos, aferições, anamnese e correções (E1–E6, R1, R2) com o motor de alertas ligado. */
 class ClinicalIntegrationTest : AbstractIntegrationTest() {
 
-    @BeforeEach
-    fun isolateRules() = deactivateForeignAlertRules(jdbc)
 
     class Ctx(val company: UUID, val address: UUID, val animal: UUID, val tutor: UUID, val vet: TestUser)
 
@@ -418,7 +414,7 @@ class ClinicalIntegrationTest : AbstractIntegrationTest() {
         assertEquals(2, get("/api/web/v1/encounters/$enc", c.vet).expect(200)["measurements"].size())
 
         // versão preterida por conflito não aceita correção
-        jdbc.sql("UPDATE measurement SET rejected_by_conflict_id = :c WHERE id = :id").param("c", UUID.randomUUID()).param("id", UUID.fromString(a["id"].stringValue())).update()
+        chooseVersion(fx.admin(), "measurement", UUID.fromString(v1), UUID.fromString(b["id"].stringValue())).expect(200)
         post("/api/web/v1/measurements/${a["id"].stringValue()}/corrections", c.vet, temp(38.4) + ("correctionReason" to "Sobre preterida")).expectProblem(422, "version-rejected")
         assertEquals(1, get("/api/web/v1/encounters/$enc", c.vet).expect(200)["measurements"].size())
     }

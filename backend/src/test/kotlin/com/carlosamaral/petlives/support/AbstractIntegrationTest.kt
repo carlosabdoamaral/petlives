@@ -57,4 +57,13 @@ abstract class AbstractIntegrationTest {
     fun patch(path: String, user: TestUser? = null, body: Any? = emptyMap<String, Any>()) = call(HttpMethod.PATCH, path, user, body)
     fun put(path: String, user: TestUser? = null, body: Any? = emptyMap<String, Any>()) = call(HttpMethod.PUT, path, user, body)
     fun delete(path: String, user: TestUser? = null) = call(HttpMethod.DELETE, path, user)
+
+    /** Conflito `DIVERGENT_CORRECTION` aberto que o servidor gravou para a versão-base (duas correções da mesma versão). */
+    fun divergentConflictId(entity: String, baseVersionId: java.util.UUID): java.util.UUID =
+        jdbc.sql("SELECT id FROM sync_conflict WHERE kind = 'DIVERGENT_CORRECTION' AND entity = :e AND entity_id = :b AND state = 'OPEN'")
+            .param("e", entity).param("b", baseVersionId).query(java.util.UUID::class.java).single()
+
+    /** S3 `CHOOSE_VERSION`: mantém [chosen] e preterite as outras versões concorrentes (`rejected_by_conflict_id`). */
+    fun chooseVersion(admin: TestUser, entity: String, baseVersionId: java.util.UUID, chosen: java.util.UUID): Resp =
+        post("/api/web/v1/sync-conflicts/${divergentConflictId(entity, baseVersionId)}/resolve", admin, mapOf("resolution" to "CHOOSE_VERSION", "chosenVersionId" to chosen.toString()))
 }

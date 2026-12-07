@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import tools.jackson.databind.node.ObjectNode
@@ -180,12 +179,15 @@ class VaccinationIntegrationTest : ClinicalModulesTestBase() {
 
     @Test
     fun `corrigir versao preterida e 422`() {
-        assumeTrue(!jdbc.sql("SELECT to_regclass('sync_conflict') IS NOT NULL").query(Boolean::class.java).single(), "FK de sync_conflict presente")
         val w = world()
         val a = dog(w)
         val id = post(base, w.vet, booster(a, 3)).expect(201).text("id")
-        jdbc.sql("UPDATE vaccination SET rejected_by_conflict_id = :c WHERE id = :id").param("c", UUID.randomUUID()).param("id", UUID.fromString(id)).update()
-        post("$base/$id/corrections", w.vet, booster(a, 3, extra = mapOf("correctionReason" to "tentativa"))).expectProblem(422, "version-rejected")
+        val c1 = post("$base/$id/corrections", w.vet, booster(a, 3, "L-A", mapOf("correctionReason" to "primeira correção"))).expect(201).text("id")
+        val c2 = post("$base/$id/corrections", w.admin, booster(a, 3, "L-B", mapOf("correctionReason" to "segunda correção"))).expect(201).text("id")
+        chooseVersion(w.admin, "vaccination", UUID.fromString(id), UUID.fromString(c1)).expect(200)
+        assertTrue(jdbc.sql("SELECT rejected_by_conflict_id IS NOT NULL FROM vaccination WHERE id = :i").param("i", UUID.fromString(c2)).query(Boolean::class.java).single())
+        post("$base/$c2/corrections", w.vet, booster(a, 3, extra = mapOf("correctionReason" to "tentativa"))).expectProblem(422, "version-rejected")
+        assertEquals(listOf(c1), get("/api/web/v1/animals/$a/vaccinations", w.vet).expect(200).body!!.ids())
     }
 
     @Test

@@ -11,7 +11,6 @@ import java.util.UUID
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import tools.jackson.databind.node.ObjectNode
@@ -135,12 +134,15 @@ class EnvironmentIntegrationTest : ClinicalModulesTestBase() {
 
     @Test
     fun `corrigir versao preterida e 422 e correcao fora do escopo e 404`() {
-        assumeTrue(!jdbc.sql("SELECT to_regclass('sync_conflict') IS NOT NULL").query(Boolean::class.java).single(), "FK de sync_conflict presente: preterir exige conflito real")
         val w = world()
         val id = post(base, w.vet, body(w.address, eight)).expect(201).text("id")
-        jdbc.sql("UPDATE environment_assessment SET rejected_by_conflict_id = :c WHERE id = :id").param("c", UUID.randomUUID()).param("id", UUID.fromString(id)).update()
-        post("$base/$id/corrections", w.vet, body(w.address, eight, mapOf("correctionReason" to "tentativa"))).expectProblem(422, "version-rejected")
-        post("$base/$id/corrections", otherVet(), body(w.address, eight, mapOf("correctionReason" to "tentativa"))).expectProblem(404, "not-found")
+        val c1 = post("$base/$id/corrections", w.vet, body(w.address, eight, mapOf("correctionReason" to "primeira correção"))).expect(201).text("id")
+        val c2 = post("$base/$id/corrections", w.admin, body(w.address, eight, mapOf("correctionReason" to "segunda correção"))).expect(201).text("id")
+        chooseVersion(w.admin, "environment_assessment", UUID.fromString(id), UUID.fromString(c1)).expect(200)
+        assertEquals(null, jdbc.sql("SELECT rejected_by_conflict_id FROM environment_assessment WHERE id = :i").param("i", UUID.fromString(c1)).query(UUID::class.java).optional().orElse(null))
+        assertTrue(jdbc.sql("SELECT rejected_by_conflict_id IS NOT NULL FROM environment_assessment WHERE id = :i").param("i", UUID.fromString(c2)).query(Boolean::class.java).single())
+        post("$base/$c2/corrections", w.vet, body(w.address, eight, mapOf("correctionReason" to "tentativa"))).expectProblem(422, "version-rejected")
+        post("$base/$c1/corrections", otherVet(), body(w.address, eight, mapOf("correctionReason" to "tentativa"))).expectProblem(404, "not-found")
     }
 
     @Test

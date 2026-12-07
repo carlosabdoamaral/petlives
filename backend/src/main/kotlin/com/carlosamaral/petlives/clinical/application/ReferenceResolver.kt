@@ -2,6 +2,8 @@ package com.carlosamaral.petlives.clinical.application
 
 import com.carlosamaral.petlives.clinical.adapter.persistence.AnimalCtx
 import com.carlosamaral.petlives.clinical.adapter.persistence.ClinicalCatalogReader
+import com.carlosamaral.petlives.clinical.domain.AgeBand
+import com.carlosamaral.petlives.clinical.domain.AgeBands
 import com.carlosamaral.petlives.clinical.domain.AgeGroup
 import com.carlosamaral.petlives.clinical.domain.MeasurementRules
 import com.carlosamaral.petlives.clinical.domain.RangePicker
@@ -89,6 +91,12 @@ class ReferenceResolver(private val catalog: ClinicalCatalogReader) {
         }
         return out
     }
+
+    /** Faixa de temperatura retal (via comparável de referência) de cada grupo etário do animal: bandas da série H2. */
+    fun temperatureBands(animal: AnimalCtx, at: Instant): List<Pair<AgeBand, RangeRow>> =
+        AgeBands.of(animal.neonateMaxDays, animal.youngMaxDays).mapNotNull { band ->
+            pickRange(animal, "TEMPERATURE", band.group, "RECTAL", at)?.let { band to it }
+        }
 
     private fun toRef(quantity: String, r: RangeRow) =
         EncounterReferenceDto(quantity, r.min, r.max, r.unit, "REFERENCE_RANGE", r.code, r.validated, r.temperatureRoute)

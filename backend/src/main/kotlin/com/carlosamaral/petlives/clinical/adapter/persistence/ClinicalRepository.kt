@@ -7,6 +7,7 @@ import com.carlosamaral.petlives.shared.persistence.uuid
 import com.carlosamaral.petlives.shared.persistence.uuidOrNull
 import com.carlosamaral.petlives.shared.security.ScopeService
 import java.math.BigDecimal
+import com.carlosamaral.petlives.shared.clinicalcommon.ClinicalMeta
 import java.time.Instant
 import java.util.UUID
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -18,7 +19,10 @@ import tools.jackson.databind.ObjectMapper
 data class RowMeta(
     val eventAt: Instant, val recordedAt: Instant, val recordedOffline: Boolean, val createdAt: Instant, val createdBy: UUID?, val sourceDevice: String,
     val previousVersionId: UUID?, val correctionReason: String?, val divergent: Boolean, val rejectedByConflictId: UUID?, val version: Long,
-)
+) {
+    /** Os campos de autoria comuns a todo registro clínico (para o `AuthorshipFactory` compartilhado). */
+    fun common() = ClinicalMeta(createdBy, eventAt, recordedAt, createdAt, sourceDevice, recordedOffline)
+}
 
 data class EncounterRow(
     val id: UUID, val animalId: UUID, val addressId: UUID, val vetId: UUID, val reason: String?, val notes: String?, val status: String,
@@ -143,6 +147,12 @@ class ClinicalRepository(private val jdbc: JdbcClient, private val mapper: Objec
         jdbc.sql("SELECT $measurementSelect FROM measurement WHERE encounter_id = :e ORDER BY event_at, created_at, id").param("e", encounterId)
             .query { rs, _ -> mapMeasurement(rs) }.list()
 
+    /** Todas as versões das aferições de vários atendimentos (linha do tempo), da mais antiga para a mais nova. */
+    fun measurementsOfEncounters(encounterIds: Collection<UUID>): List<MeasurementRow> =
+        if (encounterIds.isEmpty()) emptyList()
+        else jdbc.sql("SELECT $measurementSelect FROM measurement WHERE encounter_id IN (:e) ORDER BY event_at, created_at, id").param("e", encounterIds.toSet())
+            .query { rs, _ -> mapMeasurement(rs) }.list()
+
     fun measurementsByIds(ids: Collection<UUID>): List<MeasurementRow> =
         if (ids.isEmpty()) emptyList()
         else jdbc.sql("SELECT $measurementSelect FROM measurement WHERE id IN (:ids)").param("ids", ids.toSet()).query { rs, _ -> mapMeasurement(rs) }.list()
@@ -187,6 +197,11 @@ class ClinicalRepository(private val jdbc: JdbcClient, private val mapper: Objec
 
     fun anamnesesOfEncounter(encounterId: UUID): List<AnamnesisRow> =
         jdbc.sql("SELECT $anamnesisSelect FROM anamnesis WHERE encounter_id = :e ORDER BY event_at, created_at, id").param("e", encounterId)
+            .query { rs, _ -> mapAnamnesis(rs) }.list()
+
+    fun anamnesesOfEncounters(encounterIds: Collection<UUID>): List<AnamnesisRow> =
+        if (encounterIds.isEmpty()) emptyList()
+        else jdbc.sql("SELECT $anamnesisSelect FROM anamnesis WHERE encounter_id IN (:e) ORDER BY event_at, created_at, id").param("e", encounterIds.toSet())
             .query { rs, _ -> mapAnamnesis(rs) }.list()
 
     fun anamnesesByIds(ids: Collection<UUID>): List<AnamnesisRow> =

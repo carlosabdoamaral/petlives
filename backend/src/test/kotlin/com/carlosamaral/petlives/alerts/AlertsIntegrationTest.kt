@@ -1,6 +1,5 @@
 package com.carlosamaral.petlives.alerts
 
-import com.carlosamaral.petlives.alerts.deactivateForeignAlertRules
 import com.carlosamaral.petlives.support.AbstractIntegrationTest
 import com.carlosamaral.petlives.support.TestUser
 import java.time.Instant
@@ -9,14 +8,11 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 /** Central de alertas (L2–L6): abas, ordem, filtros, escopo, transições e auditoria. */
 class AlertsIntegrationTest : AbstractIntegrationTest() {
 
-    @BeforeEach
-    fun isolateRules() = deactivateForeignAlertRules(jdbc)
 
     class World(val company: UUID, val address: UUID, val vet: TestUser)
 

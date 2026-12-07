@@ -8,11 +8,18 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 
 class CatalogIntegrationTest : AbstractIntegrationTest() {
     private val admin by lazy { fx.admin() }
     private val base = "/api/admin/v1/catalogs"
+
+    /** O banco é compartilhado: regra de alerta ativa criada aqui dispararia nos testes clínicos e de alertas. */
+    @AfterEach
+    fun deactivateTestRules() {
+        jdbc.sql("UPDATE alert_rule SET active = false WHERE active AND code LIKE 'RULE-TST%'").update()
+    }
 
     private fun code(prefix: String) = "$prefix-${fx.next()}"
     private fun version() = jdbc.sql("SELECT current_version FROM catalog_version WHERE id = 1").query(Long::class.java).single()

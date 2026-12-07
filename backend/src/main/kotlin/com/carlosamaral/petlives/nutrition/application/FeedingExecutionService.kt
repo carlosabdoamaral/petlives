@@ -143,6 +143,20 @@ class FeedingExecutionService(
         )
     }
 
+    /**
+     * Aderência agregada do escopo para o painel e os relatórios (mesma fórmula de F7, sem o teto de 90 dias e com filtros de espécie e empresa);
+     * `null` quando não há ocorrência prevista já vencida.
+     */
+    fun adherencePercent(animalId: UUID?, addressId: UUID?, speciesId: UUID?, companyId: UUID?, from: LocalDate, to: LocalDate): Int? {
+        val contexts = repo.itemContextsInScope(animalId, addressId, speciesId, from, to, companyId)
+        val now = guard.now()
+        val expected = occurrences(contexts, from, to).filter { it.at.isBefore(now) }
+        if (expected.isEmpty()) return null
+        val executions = repo.currentExecutions(contexts.map { it.itemId }, startOf(from), startOf(to.plusDays(1)))
+        val executed = expected.count { executions[it.item.itemId to it.at]?.status.let { s -> s == "DONE" || s == "PARTIAL" } }
+        return FeedingRules.adherencePercent(executed, 0, expected.size)
+    }
+
     // ------------------------------------------------------------------ F8
 
     /** F8: ocorrências do período (padrão hoje; máx. 7 dias) ainda sem execução, por `scheduledAt`. */

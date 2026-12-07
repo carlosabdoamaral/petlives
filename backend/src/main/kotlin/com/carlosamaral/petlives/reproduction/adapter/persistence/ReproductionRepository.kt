@@ -98,6 +98,11 @@ class ReproductionRepository(private val jdbc: JdbcClient, private val paginator
     fun findUnscoped(id: UUID): RepRow? =
         jdbc.sql("SELECT $select $joins WHERE e.id = :id").param("id", id).query { rs, _ -> map(rs) }.optional().orElse(null)
 
+    /** Linhas por id (qualquer versão), sem escopo: o chamador já validou o acesso (linha do tempo). */
+    fun findAllUnscoped(ids: Collection<UUID>): List<RepRow> =
+        if (ids.isEmpty()) emptyList()
+        else jdbc.sql("SELECT $select $joins WHERE e.id IN (:ids)").param("ids", ids.toSet()).query { rs, _ -> map(rs) }.list()
+
     /** Q2: versões vigentes do animal, mais recentes primeiro (o chamador já validou o escopo do animal). */
     fun eventsOf(animalId: UUID): List<RepRow> =
         jdbc.sql("SELECT $select $joins WHERE e.animal_id = :a AND ${ClinicalSql.current("e", "reproductive_event")} ORDER BY e.event_at DESC, e.id DESC")

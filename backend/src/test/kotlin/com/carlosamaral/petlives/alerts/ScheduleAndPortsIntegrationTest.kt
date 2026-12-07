@@ -6,7 +6,6 @@ import com.carlosamaral.petlives.shared.integration.AlertEvaluationPort
 import com.carlosamaral.petlives.shared.integration.ClinicalRecordSaved
 import com.carlosamaral.petlives.shared.integration.ScheduleCandidate
 import com.carlosamaral.petlives.shared.integration.ScheduleEvent
-import com.carlosamaral.petlives.alerts.deactivateForeignAlertRules
 import com.carlosamaral.petlives.support.AbstractIntegrationTest
 import java.math.BigDecimal
 import java.time.Instant
@@ -16,15 +15,12 @@ import java.util.UUID
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 
 /** Job de agenda (candidatos falsos), eventos de ambiente e `ScheduleSubjectChanged` pela porta de alertas. */
 class ScheduleAndPortsIntegrationTest : AbstractIntegrationTest() {
 
-    @BeforeEach
-    fun isolateRules() = deactivateForeignAlertRules(jdbc)
 
     @Autowired lateinit var schedule: AlertScheduleService
     @Autowired lateinit var port: AlertEvaluationPort
@@ -171,12 +167,22 @@ class ScheduleAndPortsIntegrationTest : AbstractIntegrationTest() {
         assertEquals("Prazo atendido", row["note"])
     }
 
+    /** Linha real de `environment_assessment` (o alerta tem FK para ela). */
+    private fun assessmentRow(address: UUID, previous: UUID? = null): UUID {
+        val id = Uuid7.generate()
+        jdbc.sql(
+            "INSERT INTO environment_assessment (id, source_device, event_at, recorded_at, address_id, previous_version_id, correction_reason) " +
+                "VALUES (:id, 'SYSTEM', now(), now(), :a, :p, :r)",
+        ).param("id", id).param("a", address).param("p", previous).param("r", if (previous == null) null else "correção de teste").update()
+        return id
+    }
+
     // ------------------------------------------------------------------ ambiente
 
     @Test
     fun `avaliacao ambiental com indice baixo e item critico inadequado gera alertas de endereco`() {
         val s = scene()
-        val assessment = Uuid7.generate()
+        val assessment = assessmentRow(s.address)
         val alerts = port.onRecordSaved(
             ClinicalRecordSaved.EnvironmentAssessment(
                 assessment, null, s.address, BigDecimal("42.5"),
@@ -197,9 +203,9 @@ class ScheduleAndPortsIntegrationTest : AbstractIntegrationTest() {
         assertEquals(2, page["items"].size())
         assertTrue(page["items"].all { it["animal"] == null || it["animal"].isNull })
         // índice bom e nenhum item inadequado: nada
-        assertEquals(0, port.onRecordSaved(ClinicalRecordSaved.EnvironmentAssessment(Uuid7.generate(), null, s.address, BigDecimal("80"), mapOf("WATER_QUALITY" to "ADEQUATE"))).size)
+        assertEquals(0, port.onRecordSaved(ClinicalRecordSaved.EnvironmentAssessment(assessmentRow(s.address), null, s.address, BigDecimal("80"), mapOf("WATER_QUALITY" to "ADEQUATE"))).size)
         // correção da avaliação (nova versão) resolve os alertas da versão anterior
-        port.onRecordSaved(ClinicalRecordSaved.EnvironmentAssessment(Uuid7.generate(), assessment, s.address, BigDecimal("80"), mapOf("WATER_QUALITY" to "ADEQUATE")))
+        port.onRecordSaved(ClinicalRecordSaved.EnvironmentAssessment(assessmentRow(s.address, assessment), assessment, s.address, BigDecimal("80"), mapOf("WATER_QUALITY" to "ADEQUATE")))
         assertEquals(0, get("/api/web/v1/alerts?addressId=${s.address}", vet).expect(200)["items"].size())
         assertEquals(2, get("/api/web/v1/alerts?addressId=${s.address}&tab=RESOLVED", vet).expect(200)["items"].size())
     }

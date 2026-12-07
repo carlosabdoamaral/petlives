@@ -89,6 +89,18 @@ class AlertService(
         return Page(repo.toDtos(page.items, scope.isObserver()), page.nextCursor, page.totalCount)
     }
 
+    /** Alertas ativos (`OPEN` + `ACKNOWLEDGED`) do escopo por gravidade (`INFO`, `WARNING`, `CRITICAL`, todas as chaves presentes), para o painel B1. */
+    fun activeCounts(addressId: UUID?, speciesId: UUID?): Map<String, Int> {
+        val (scopeSql, scopeParams) = scopeFilter()
+        val params = LinkedHashMap<String, Any?>(scopeParams)
+        val where = StringBuilder("WHERE $scopeSql AND al.state IN ('OPEN', 'ACKNOWLEDGED')")
+        addressId?.let { where.append(" AND ad.id = :addressId"); params["addressId"] = it }
+        speciesId?.let { where.append(" AND an.species_id = :speciesId"); params["speciesId"] = it }
+        val counts = jdbc.sql("SELECT al.severity, count(*) AS n ${AlertRepository.FROM} $where GROUP BY al.severity").params(params)
+            .query { rs, _ -> rs.getString("severity") to rs.getInt("n") }.list().toMap()
+        return listOf("INFO", "WARNING", "CRITICAL").associateWith { counts[it] ?: 0 }
+    }
+
     fun get(id: UUID): AlertDto {
         val (scopeSql, scopeParams) = scopeFilter()
         val rows = jdbc.sql("SELECT ${AlertRepository.SELECT} ${AlertRepository.FROM} WHERE al.id = :id AND $scopeSql")

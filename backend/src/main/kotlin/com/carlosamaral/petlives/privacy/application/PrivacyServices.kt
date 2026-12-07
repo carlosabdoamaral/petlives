@@ -1,7 +1,19 @@
 package com.carlosamaral.petlives.privacy.application
 
+import com.carlosamaral.petlives.clinical.adapter.persistence.ClinicalRepository
+import com.carlosamaral.petlives.clinical.application.ClinicalMapper
+import com.carlosamaral.petlives.clinical.application.MeasurementDto
+import com.carlosamaral.petlives.health.adapter.persistence.VaccinationRepository
+import com.carlosamaral.petlives.health.application.VaccinationDto
+import com.carlosamaral.petlives.health.application.VaccinationService
+import com.carlosamaral.petlives.nutrition.adapter.persistence.NutritionRepository
+import com.carlosamaral.petlives.nutrition.application.FeedingExecutionDto
+import com.carlosamaral.petlives.nutrition.application.FeedingExecutionService
 import com.carlosamaral.petlives.registry.application.AnimalDetailDto
 import com.carlosamaral.petlives.registry.application.AnimalService
+import com.carlosamaral.petlives.reproduction.adapter.persistence.ReproductionRepository
+import com.carlosamaral.petlives.reproduction.application.ReproductiveEventDto
+import com.carlosamaral.petlives.reproduction.application.ReproductiveEventService
 import com.carlosamaral.petlives.shared.audit.AuditAction
 import com.carlosamaral.petlives.shared.audit.AuditWriter
 import com.carlosamaral.petlives.shared.domain.FieldErrors
@@ -20,20 +32,18 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import tools.jackson.databind.JsonNode
-import tools.jackson.databind.ObjectMapper
 
 data class PersonalDataTutor(val id: UUID, val name: String, val phone: String?, val email: String?, val createdAt: Instant)
 
 /**
- * Animal do titular com os registros clínicos. Os registros saem como as linhas da tabela do módulo dono (chaves em
- * camelCase): o contrato prevê os DTOs de cada módulo clínico, que o privacy não importa (ADR-020).
+ * Animal do titular com os registros clínicos, todas as versões, como os DTOs de cada módulo dono (os mesmos de H1 e das listas).
  */
 data class PersonalDataAnimal(
     @get:JsonUnwrapped val animal: AnimalDetailDto,
-    val measurements: List<JsonNode>,
-    val vaccinations: List<JsonNode>,
-    val reproductiveEvents: List<JsonNode>,
-    val feedingExecutions: List<JsonNode>,
+    val measurements: List<MeasurementDto>,
+    val vaccinations: List<VaccinationDto>,
+    val reproductiveEvents: List<ReproductiveEventDto>,
+    val feedingExecutions: List<FeedingExecutionDto>,
 )
 
 data class PersonalDataExport(val generatedAt: Instant, val tutor: PersonalDataTutor, val animals: List<PersonalDataAnimal>)
@@ -47,12 +57,16 @@ class PersonalDataService(
     private val animals: AnimalService,
     private val scope: ScopeService,
     private val audit: AuditWriter,
-    private val mapper: ObjectMapper,
+    private val clinicalMapper: ClinicalMapper,
+    private val clinical: ClinicalRepository,
+    private val vaccinationService: VaccinationService,
+    private val vaccinationRepo: VaccinationRepository,
+    private val reproduction: ReproductiveEventService,
+    private val reproductionRepo: ReproductionRepository,
+    private val executions: FeedingExecutionService,
+    private val nutritionRepo: NutritionRepository,
     private val clock: Clock,
 ) {
-    private val clinicalTables = mapOf(
-        "measurement" to "measurements", "vaccination" to "vaccinations", "reproductive_event" to "reproductiveEvents", "feeding_execution" to "feedingExecutions",
-    )
 
     @Transactional
     fun exportFor(tutorId: UUID, via: String): PersonalDataExport {
@@ -64,29 +78,21 @@ class PersonalDataService(
             .query { rs, _ -> rs.uuid("id") }.list()
         val data = animalIds.mapNotNull { id ->
             val detail = runCatching { animals.get(id) }.getOrNull() ?: return@mapNotNull null
-            val byKey = clinicalTables.mapValues { (table, _) -> rows(table, id) }
-            PersonalDataAnimal(detail, byKey.getValue("measurement"), byKey.getValue("vaccination"), byKey.getValue("reproductive_event"), byKey.getValue("feeding_execution"))
+            PersonalDataAnimal(
+                detail,
+                clinicalMapper.measurements(clinical.measurementsByIds(ids("measurement", id))),
+                vaccinationService.dtos(vaccinationRepo.findAllUnscoped(ids("vaccination", id))),
+                reproduction.dtos(reproductionRepo.findAllUnscoped(ids("reproductive_event", id))),
+                executions.dtos(nutritionRepo.executionsByIds(ids("feeding_execution", id))),
+            )
         }
         audit.record(AuditAction.EXPORT, "tutor", tutorId, metadata = mapOf("via" to via, "animals" to data.size))
         return PersonalDataExport(Instant.now(clock), tutor, data)
     }
 
-    /** Linhas de uma tabela clínica (se o módulo dono já existe neste banco). */
-    private fun rows(table: String, animalId: UUID): List<JsonNode> {
-        val exists = jdbc.sql("SELECT to_regclass(:t) IS NOT NULL").param("t", table).query(Boolean::class.java).single()
-        if (!exists) return emptyList()
-        return jdbc.sql("SELECT CAST(to_jsonb(t) AS text) FROM $table t WHERE t.animal_id = :a ORDER BY t.created_at, t.id").param("a", animalId)
-            .query { rs, _ -> camel(mapper.readTree(rs.getString(1))) }.list()
-    }
-
-    private fun camel(node: JsonNode): JsonNode {
-        val out = mapper.createObjectNode()
-        node.properties().forEach { (name, value) ->
-            if (name == "server_seq" || name == "server_txid") return@forEach
-            out.set(name.replace(Regex("_([a-z0-9])")) { it.groupValues[1].uppercase() }, value)
-        }
-        return out
-    }
+    /** Ids de todas as versões dos registros do animal na tabela (ordem de criação). */
+    private fun ids(table: String, animalId: UUID): List<UUID> =
+        jdbc.sql("SELECT id FROM $table WHERE animal_id = :a ORDER BY created_at, id").param("a", animalId).query { rs, _ -> rs.uuid("id") }.list()
 }
 
 /** P2: anonimização do tutor. Irreversível; dados clínicos dos animais ficam. */

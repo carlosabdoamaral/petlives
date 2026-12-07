@@ -7,11 +7,13 @@
       <BotaoPl tipo="submit" :tamanho="48" cheio :carregando="entrando">{{ entrando ? 'Entrando…' : 'Entrar' }}</BotaoPl>
       <BotaoPl variante="texto" :tamanho="44" cheio para="/esqueci-senha">Esqueci a senha</BotaoPl>
     </form>
+    <component :is="demoNota" v-if="demoNota" @escolher="usarDemo" />
   </CartaoAcesso>
 </template>
 
 <script lang="ts">
 import { Component, Vue } from 'vue-facing-decorator'
+import { defineAsyncComponent, markRaw, type Component as VueComponent } from 'vue'
 import BotaoPl from '@/components/ui/BotaoPl.vue'
 import CampoTexto from '@/components/ui/CampoTexto.vue'
 import CartaoAcesso from '@/components/ui/CartaoAcesso.vue'
@@ -28,6 +30,8 @@ export default class LoginView extends Vue {
   entrando = false
   erroGeral = ''
   erros: { email: string; senha: string } = { email: '', senha: '' }
+  /** Nota "Demonstração" com os usuários de teste; em build normal `__DEMO__` é falso e o código some do pacote. */
+  readonly demoNota: VueComponent | null = __DEMO__ ? markRaw(defineAsyncComponent(() => import('@/components/demo/DemoNotaLogin.vue'))) : null
 
   get sessao(): SessaoStore {
     return SessaoStore.instancia
@@ -35,6 +39,13 @@ export default class LoginView extends Vue {
 
   mounted(): void {
     ;(this.$refs.campoEmail as { focar(): void } | undefined)?.focar()
+  }
+
+  usarDemo(u: { email: string; senha: string }): void {
+    this.email = u.email
+    this.senha = u.senha
+    this.erroGeral = ''
+    this.erros = { email: '', senha: '' }
   }
 
   validar(): boolean {

@@ -75,6 +75,7 @@
 
   /* Layout */
   --sidebar-width: 248px;
+  --sidebar-width-collapsed: 72px;  /* trilho de ícones do menu recolhido */
   --aside-width: 320px;            /* coluna lateral da ficha */
   --bp-narrow: 900px;
 
@@ -84,4 +85,6 @@
   --overlay-scrim: rgba(75, 90, 84, .6);   /* --color-scrim a 60% sobre a página (modal no portal) */
   --on-dark-hover: rgba(255, 255, 255, .08);
   --duration-fast: 150ms;
+  --duration-sidebar: 220ms;
+  --ease-sidebar: cubic-bezier(.4, 0, .2, 1);
 }

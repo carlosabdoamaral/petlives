@@ -14,15 +14,28 @@
 
     <div v-if="menuAberto" class="cortina" @click="fechar" />
 
-    <aside id="menu-lateral" ref="lateral" class="lateral sobre-escuro" :class="{ aberta: menuAberto }" aria-label="Menu principal" @keydown="aoTecla">
-      <RouterLink to="/" class="marca marca-lateral" aria-label="PetLives: início">
-        <span class="marca-icone"><Icone nome="paw" :tamanho="24" /></span>
-        <span class="marca-texto">PetLives</span>
-      </RouterLink>
+    <aside id="menu-lateral" ref="lateral" class="lateral sobre-escuro" :class="{ aberta: menuAberto, recolhida: recolhido }" aria-label="Menu principal" @keydown="aoTecla">
+      <div class="topo-lateral">
+        <RouterLink to="/" class="marca marca-lateral" aria-label="PetLives: início" :title="recolhido ? 'PetLives: início' : undefined">
+          <span class="marca-icone"><Icone nome="paw" :tamanho="24" /></span>
+          <span class="marca-texto">PetLives</span>
+        </RouterLink>
+        <button
+          type="button"
+          class="alternar-menu"
+          aria-controls="menu-lateral"
+          :aria-expanded="!recolhido"
+          :aria-label="recolhido ? 'Expandir menu' : 'Recolher menu'"
+          :title="recolhido ? 'Expandir menu' : 'Recolher menu'"
+          @click="layout.alternarRecolhido()"
+        >
+          <Icone :nome="recolhido ? 'chevron-right' : 'chevron-left'" :tamanho="20" />
+        </button>
+      </div>
 
       <nav class="menu" aria-label="Principal">
         <RouterLink v-for="i in menu.principal" :key="i.chave" :to="i.rota" custom v-slot="{ href, navigate }">
-          <a :href="href" class="item" :class="{ ativo: ativo(i) }" :aria-current="ativo(i) ? 'page' : undefined" :aria-label="rotuloAcessivel(i)" @click="aoNavegar(navigate, $event)">
+          <a :href="href" class="item" :class="{ ativo: ativo(i) }" :aria-current="ativo(i) ? 'page' : undefined" :aria-label="rotuloAcessivel(i)" :title="dica(i)" @click="aoNavegar(navigate, $event)">
             <Icone :nome="i.icone" :tamanho="20" />
             <span class="rotulo">{{ i.rotulo }}</span>
             <span v-if="contador(i) > 0" class="contador" aria-hidden="true">{{ contador(i) }}</span>
@@ -33,7 +46,7 @@
           <p class="grupo" id="grupo-cadastros">Cadastros</p>
           <div role="group" aria-labelledby="grupo-cadastros" class="grupo-itens">
             <RouterLink v-for="i in menu.cadastros" :key="i.chave" :to="i.rota" custom v-slot="{ href, navigate }">
-              <a :href="href" class="item" :class="{ ativo: ativo(i) }" :aria-current="ativo(i) ? 'page' : undefined" @click="aoNavegar(navigate, $event)">
+              <a :href="href" class="item" :class="{ ativo: ativo(i) }" :aria-current="ativo(i) ? 'page' : undefined" :title="dica(i)" @click="aoNavegar(navigate, $event)">
                 <Icone :nome="i.icone" :tamanho="20" />
                 <span class="rotulo">{{ i.rotulo }}</span>
               </a>
@@ -43,7 +56,7 @@
       </nav>
 
       <div class="rodape">
-        <div class="usuario">
+        <div class="usuario" :title="recolhido ? dicaUsuario : undefined">
           <Avatar :nome="sessao.nome" :tamanho="40" />
           <div class="usuario-textos">
             <div class="usuario-nome">{{ sessao.nome }}</div>
@@ -51,7 +64,7 @@
             <div v-if="sessao.ehSomenteLeitura" class="selo-leitura"><Icone nome="eye" :tamanho="14" /> Somente leitura</div>
           </div>
         </div>
-        <button type="button" class="sair" @click="sair"><Icone nome="logout" :tamanho="18" /><span>Sair</span></button>
+        <button type="button" class="sair" :title="recolhido ? 'Sair' : undefined" @click="sair"><Icone nome="logout" :tamanho="18" /><span class="sair-texto">Sair</span></button>
         <div class="idioma">Idioma: Português (Brasil)</div>
       </div>
     </aside>
@@ -91,6 +104,13 @@ export default class LayoutPrincipal extends Vue {
   get menuAberto(): boolean {
     return this.layout.estado.menuAberto
   }
+  /** Menu em trilho de ícones (só vale a partir de 900 px; na gaveta mobile o menu é sempre completo). */
+  get recolhido(): boolean {
+    return this.layout.estado.menuRecolhido
+  }
+  get dicaUsuario(): string {
+    return [this.sessao.nome, this.sessao.subtitulo, this.sessao.ehSomenteLeitura ? 'Somente leitura' : ''].filter(Boolean).join(' · ')
+  }
 
   ativo(i: ItemMenu): boolean {
     return itemAtivo(i, this.$route.path)
@@ -101,6 +121,10 @@ export default class LayoutPrincipal extends Vue {
   rotuloAcessivel(i: ItemMenu): string | undefined {
     const n = this.contador(i)
     return n > 0 ? `${i.rotulo}, ${n} ${n === 1 ? 'conflito' : 'conflitos'}` : undefined
+  }
+  /** Tooltip nativo: no trilho recolhido o rótulo some, então o título o devolve (com o contador, se houver). */
+  dica(i: ItemMenu): string | undefined {
+    return this.recolhido ? (this.rotuloAcessivel(i) ?? i.rotulo) : undefined
   }
 
   private estreita(): boolean {
@@ -150,16 +174,18 @@ export default class LayoutPrincipal extends Vue {
 
 /* Menu lateral */
 .lateral {
-  width: var(--sidebar-width); flex: none; position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  width: var(--sidebar-width); flex: none; position: sticky; top: 0; height: 100vh; overflow-x: hidden; overflow-y: auto;
+  transition: width var(--duration-sidebar) var(--ease-sidebar);
   display: flex; flex-direction: column; gap: 32px; padding: 28px 16px;
   background: var(--color-pine-dark); color: var(--color-on-pine-dark);
 }
+.topo-lateral { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .marca { display: flex; align-items: center; gap: 12px; padding: 0 6px; text-decoration: none; color: #fff; border-radius: var(--radius-icon); }
 .marca-icone { width: 40px; height: 40px; border-radius: var(--radius-icon); background: #fff; color: var(--color-pine-dark); display: flex; align-items: center; justify-content: center; flex: none; }
 .marca-texto { font-family: var(--font-display); letter-spacing: var(--display-tracking); font-size: var(--fs-brand); font-weight: var(--display-weight); color: #fff; }
 .menu { display: flex; flex-direction: column; gap: 4px; }
 .item {
-  display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 14px; border-radius: var(--radius-nav);
+  position: relative; display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 14px; border-radius: var(--radius-nav);
   text-decoration: none; font-size: 16px; font-weight: 400; background: transparent; color: var(--color-on-pine-dark);
 }
 .item:hover:not(.ativo) { background: var(--on-dark-hover); }
@@ -169,6 +195,11 @@ export default class LayoutPrincipal extends Vue {
   margin-left: auto; min-width: 24px; height: 22px; padding: 0 7px; border-radius: 11px; background: var(--color-terracotta); color: #fff;
   font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center;
 }
+.alternar-menu {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0;
+  border: 0; border-radius: var(--radius-icon); background: var(--on-dark-hover); color: var(--color-on-pine-dark);
+}
+.alternar-menu:hover { background: rgba(255, 255, 255, .16); color: #fff; }
 .grupo { margin: 20px 14px 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--color-on-pine-dark-2); }
 .grupo-itens { display: flex; flex-direction: column; gap: 4px; }
 
@@ -181,6 +212,26 @@ export default class LayoutPrincipal extends Vue {
 .sair { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border: 0; border-radius: var(--radius-nav); background: transparent; color: var(--color-on-pine-dark); font-size: 15px; text-align: left; }
 .sair:hover { background: var(--on-dark-hover); }
 .idioma { font-size: 13px; color: var(--color-on-pine-dark-2); padding: 0 6px; }
+
+/* Trilho recolhido (>= 900 px): só ícones; rótulos continuam no DOM (nome acessível) mas fora da tela. */
+@media (min-width: 900px) {
+  .lateral.recolhida { width: var(--sidebar-width-collapsed); }
+  .recolhida .topo-lateral { flex-direction: column; gap: 12px; }
+  .recolhida .marca { padding: 0; }
+  .recolhida .marca-texto, .recolhida .rotulo, .recolhida .sair-texto, .recolhida .usuario-textos {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+  .recolhida .item { justify-content: center; padding: 0; }
+  .recolhida .contador {
+    position: absolute; top: 3px; right: 2px; margin: 0; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; font-size: 11px;
+    box-shadow: 0 0 0 2px var(--color-pine-dark);
+  }
+  .recolhida .item.ativo .contador { box-shadow: 0 0 0 2px #fff; }
+  .recolhida .grupo { height: 1px; margin: 12px 8px; padding: 0; overflow: hidden; font-size: 0; background: rgba(255, 255, 255, .18); }
+  .recolhida .usuario { justify-content: center; padding: 0; background: transparent; }
+  .recolhida .sair { justify-content: center; padding: 0; }
+  .recolhida .idioma { display: none; }
+}
 
 /* Conteúdo */
 .principal { flex: 1; min-width: 0; padding: var(--page-padding); outline: 0; }
@@ -202,9 +253,10 @@ export default class LayoutPrincipal extends Vue {
     transform: translateX(-100%); visibility: hidden; transition: transform var(--duration-fast), visibility 0s linear var(--duration-fast);
   }
   .lateral.aberta { transform: none; visibility: visible; transition: transform var(--duration-fast); }
-  .marca-lateral { display: none; }
+  .topo-lateral { display: none; }
   .item { height: 48px; }
   .principal { padding: 20px 16px; }
 }
 @media (min-width: 900px) { .botao-menu { display: none; } }
+@media (prefers-reduced-motion: reduce) { .lateral { transition: none; } }
 </style>

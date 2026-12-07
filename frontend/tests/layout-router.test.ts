@@ -32,7 +32,7 @@ const json = (c: unknown): Response => new Response(JSON.stringify(c), { status:
 let app: VueWrapper | null = null
 beforeEach(() => {
   localStorage.clear()
-  LayoutStore.instancia.limpar()
+  LayoutStore.recriar()
 })
 afterEach(() => {
   app?.unmount()

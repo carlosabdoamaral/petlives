@@ -61,6 +61,7 @@ class AnimalService(
     private val clock: Clock,
     private val props: PetlivesProperties,
     private val openConflicts: ObjectProvider<OpenConflictQuery>,
+    private val reproductiveStatusPort: ObjectProvider<com.carlosamaral.petlives.shared.integration.ReproductiveStatusPort>,
 ) {
     private fun today(): LocalDate = LocalDate.now(clock.withZone(ZoneId.of(props.timezone)))
 
@@ -93,7 +94,7 @@ class AnimalService(
             mother = r.motherId?.let { refs[it] }, father = r.fatherId?.let { refs[it] },
             motherExternal = r.motherExternalName?.let { ExternalParentDto(it, r.motherExternalRegistry) },
             fatherExternal = r.fatherExternalName?.let { ExternalParentDto(it, r.fatherExternalRegistry) },
-            reproductiveStatus = null,
+            reproductiveStatus = if (r.sex == "FEMALE") reproductiveStatusPort.ifAvailable?.statusOf(r.id, r.sex) else null,
             completeness = completeness(r, identifiers),
             validatedBy = authors.one(r.validatedBy, observer), validatedAt = r.validatedAt,
             openConflicts = openConflicts.getIfAvailable()?.openFieldConflicts(scope.current(), "animal", r.id)

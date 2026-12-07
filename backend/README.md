@@ -48,8 +48,8 @@ Auditoria mascara campos pessoais como `{"changed": true}`.
 
 ## Lacunas conhecidas (fase 1)
 
-- `activeAlerts` sempre 0, `hasActiveAlerts=true` devolve vazio e `reproductiveStatus` nulo: dependem dos módulos de
-  alertas e reprodução. `openConflicts` (ficha do animal) e `counters.openSyncConflicts` (`/me`) já vêm do sync.
+- `activeAlerts` sempre 0 e `hasActiveAlerts=true` vazio enquanto o módulo de alertas não está presente. `reproductiveStatus`
+  vem do módulo reproduction (nulo nos machos). `openConflicts` (ficha do animal) e `counters.openSyncConflicts` (`/me`) vêm do sync.
 - Documento de empresa valida só a quantidade de dígitos (CNPJ 14, CPF 11), sem dígito verificador.
 - `speciesId` de raças, cores e vacinas não é editável por PATCH (integridade).
 - Animais criados por ADMIN ou VET contam como validados; N6 devolve 422 `already-validated` para eles.
@@ -110,3 +110,47 @@ Desvios e lacunas (contrato silencioso, menor comportamento coerente):
   `LOGIN_FAILED`, `LOGOUT`, `PASSWORD_RESET`, `CONFLICT_RESOLVE`, `EXPORT`, `ANONYMIZE`, `VALIDATE`).
 - Ganchos em outros módulos (mínimos): `UserMeFactory` (identity) e `AnimalService` (registry) leem a nova porta
   `shared/integration/OpenConflictQuery`, implementada pelo sync, para `counters.openSyncConflicts` e `openConflicts`.
+
+## health, reproduction, nutrition, environment
+
+Rotas: V1–V4 e R3 (vacinação), Q1–Q3 e R4 (reprodução), F1–F8 e R5 (plano alimentar), M1–M3 e R6 (avaliação ambiental),
+todas em `/api/web/v1`. Changelogs `060-health.sql`, `070-reproduction.sql`, `080-nutrition.sql`, `090-environment.sql`.
+Regras comuns em `shared/clinicalcommon` (nenhum módulo importa classes de outro): VET cria, ADMIN recebe 403
+`admin-cannot-record-clinical`, VET e ADMIN corrigem (ADR-016), `event-in-future` (tolerância de 5 min), correção só por nova
+versão com motivo, correção concorrente da mesma versão vira `divergent_correction` e chama `SyncConflictRecorder`
+(via `ObjectProvider`; sem o módulo sync nada é registrado), `version-rejected` para versão preterida. O mesmo caminho de
+escrita atende a web e o push do sync (`WriteCtx`): `id` repetido com conteúdo diferente dá 409 `id-already-used` na web
+e 422 `immutable-record` no sync.
+
+Portas implementadas: `ScheduleCandidateSource` (VACCINE_NEXT_DOSE_DUE, EXPECTED_PARTURITION, FEEDING_OCCURRENCE),
+`SyncEntityHandler` (vaccination, reproductive_event, feeding_plan, feeding_execution, environment_assessment),
+`SyncPullSource` (essas mais feeding_plan_version, feeding_plan_item), `DivergentCorrectionResolver` (vaccination,
+reproductive_event, feeding_execution, environment_assessment). `AlertEvaluationPort` e `SyncConflictRecorder` são
+consumidas por `ObjectProvider`: ausentes, `EnvironmentAssessmentDto.alerts` vem vazio e nenhum conflito é gravado.
+`ReproductiveStatusPort` (novo, em `shared/integration`) deixa a ficha do animal (registry) mostrar o estado reprodutivo.
+
+Decisões e lacunas (o contrato não fecha estes pontos; adotado o menor comportamento coerente):
+- Esta base não tem as migrações `050` (clinical) nem `110` (sync). A função `guard_append_only_record()` é criada em
+  `060-health.sql`; `encounter_id` e `rejected_by_conflict_id` ficam sem FK. A FK de `encounter_id` é criada
+  condicionalmente (`to_regclass('encounter')`); a de `sync_conflict` deve ser acrescentada quando o módulo existir.
+  O teste de `version-rejected` é pulado enquanto `sync_conflict` existir (preterir exige conflito real).
+- Próxima dose (`modelo-dados` §3.6): a data por idade da próxima dose da série nunca fica antes da aplicação.
+  `withdrawalEndsAt` usa a data local da aplicação. A antecedência da agenda vem de `species.vaccine_alert_lead_days`
+  (sem valor, `defaultDaysBefore` da regra VAC-AGENDA-01 no banco). `nextDoseDueDate` informado e diferente do cálculo marca `nextDoseAdjusted`.
+  Em correção feita por ADMIN o veterinário responsável da versão original é mantido.
+- Reprodução: `HEAT` também exige fêmea (`invalid-sex-for-event`); `WEANING` vale para qualquer sexo. Reprodutor
+  (`sireAnimalId`) precisa ser macho da mesma espécie e estar no escopo de quem grava; senão 422 `invalid-links`.
+  Campos de diagnóstico só no tipo `PREGNANCY_DIAGNOSIS`; dados de parto e `offspring` só em `BIRTH`; `offspring` não é aceito em correção (R4).
+  As crias herdam espécie, endereço, mãe, pai (ou externo) e o tutor da mãe, com `birth_date` = data local do parto, raça
+  `UNDEFINED` e `birth_event_id`; repetir o mesmo `id` do parto não duplica as crias. `gestation_reference`: raça, senão espécie.
+  Parto sem `postpartum_days` na referência: `POSTPARTUM` só no dia do parto, depois `LACTATING` (sem `WEANING`).
+  Diagnóstico positivo sem idade gestacional herda a data prevista da cobertura/IA anterior.
+- Plano alimentar: F1 encerra (status `ENDED`) o plano ativo cuja versão vigente já terminou; o status `ENDED` do DTO é
+  calculado (versão vigente com `effectiveValidTo` no passado). F2 (lista de planos) e F5 (ocorrências) devolvem arrays,
+  pois o contrato não os define como `Page`; F5 aceita no máximo 31 dias, F7 90 dias e F8 7 dias. F7 sem `animalId` traz
+  `byAnimal`. Em F8 o cursor é em memória (`scheduledAt`, `planItemId`). ADMIN marca e corrige execuções (ADR-016); TUTOR só
+  as dos próprios animais e só corrige as que ele mesmo marcou.
+- Sync de `feeding_plan`: o payload é o `FeedingPlanCreateRequest` ou `{ "newVersion": FeedingPlanVersionInput }`.
+  Marcação do mesmo horário por dois aparelhos com conteúdo diferente entra como correção divergente da original
+  (nenhuma é perdida; ambas ficam `divergent_correction`); com o mesmo conteúdo é duplicata.
+- Avaliação ambiental: pontos e faixas do índice vêm de `clinical_setting`; alertas AMB-* vêm do `AlertEvaluationPort`.

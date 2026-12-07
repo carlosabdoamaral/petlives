@@ -2,13 +2,15 @@
   <div class="pagina">
     <CabecalhoPagina :titulo="titulo" subtitulo="Atendimentos registrados no app e no portal, dos mais recentes aos mais antigos.">
       <template #acoes>
-        <FiltroSelect rotulo="Período" :opcoes="periodos" :model-value="estado.periodo" @update:model-value="(v: string) => mudar('periodo', v)" />
-        <FiltroSelect rotulo="Local" :opcoes="opcoesLocal" :model-value="estado.local" @update:model-value="(v: string) => mudar('local', v)" />
-        <FiltroSelect rotulo="Espécie" :opcoes="opcoesEspecie" :model-value="estado.especie" @update:model-value="(v: string) => mudar('especie', v)" />
-        <label class="com-alertas">
-          <input type="checkbox" :checked="estado.comAlertas" @change="(e: Event) => mudar('comAlertas', (e.target as HTMLInputElement).checked)" />
-          <span>Com alertas</span>
-        </label>
+        <GrupoFiltros :ativos="[estado.local, estado.especie, estado.comAlertas].filter(Boolean).length">
+          <FiltroSelect rotulo="Período" :opcoes="periodos" :model-value="estado.periodo" @update:model-value="(v: string) => mudar('periodo', v)" />
+          <FiltroSelect rotulo="Local" :opcoes="opcoesLocal" :model-value="estado.local" @update:model-value="(v: string) => mudar('local', v)" />
+          <FiltroSelect rotulo="Espécie" :opcoes="opcoesEspecie" :model-value="estado.especie" @update:model-value="(v: string) => mudar('especie', v)" />
+          <label class="com-alertas">
+            <input type="checkbox" :checked="estado.comAlertas" @change="(e: Event) => mudar('comAlertas', (e.target as HTMLInputElement).checked)" />
+            <span>Com alertas</span>
+          </label>
+        </GrupoFiltros>
       </template>
     </CabecalhoPagina>
 
@@ -45,6 +47,7 @@
 import { Component, Vue, Watch } from 'vue-facing-decorator'
 import { RouterLink } from 'vue-router'
 import FiltroSelect from '@/components/filtros/FiltroSelect.vue'
+import GrupoFiltros from '@/components/filtros/GrupoFiltros.vue'
 import TabelaLeitura from '@/components/listas/TabelaLeitura.vue'
 import BotaoPl from '@/components/ui/BotaoPl.vue'
 import CabecalhoPagina from '@/components/ui/CabecalhoPagina.vue'
@@ -76,7 +79,7 @@ function resumirAlertas(e: EncounterDto): { severidade: Severity; texto: string 
  * Atendimentos (telas.md §3.11): lista por cursor com filtros Período, Local, Espécie e "Com alertas"
  * (`GET /encounters`, contratos §7.1), com "Carregar mais". O nome do animal abre a ficha. Filtros na URL.
  */
-@Component({ components: { RouterLink, FiltroSelect, TabelaLeitura, BotaoPl, CabecalhoPagina, Cartao, Icone, SeloCorrigida, SeloSeveridade } })
+@Component({ components: { RouterLink, FiltroSelect, GrupoFiltros, TabelaLeitura, BotaoPl, CabecalhoPagina, Cartao, Icone, SeloCorrigida, SeloSeveridade } })
 export default class AtendimentosView extends Vue {
   readonly titulo: string = PAGINAS.atendimentos.titulo
   readonly periodos = PERIODOS_ATENDIMENTO
@@ -152,7 +155,7 @@ export default class AtendimentosView extends Vue {
 
 <style scoped>
 .link { font-weight: 700; color: var(--color-ink); text-underline-offset: 3px; }
-.com-alertas { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; }
+.com-alertas { display: inline-flex; align-items: center; gap: 8px; min-height: var(--touch-min); font-size: var(--fs-button); }
 .com-alertas input { width: 22px; height: 22px; accent-color: var(--color-pine); }
 .origem { display: inline-block; padding: 2px 10px; border-radius: var(--radius-badge-state); background: var(--color-sand); font-size: 13px; font-weight: 700; color: var(--color-ink-2); }
 .selos { display: inline-flex; gap: 6px; flex-wrap: wrap; }

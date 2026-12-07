@@ -110,18 +110,18 @@ export default class TabelaLeitura extends Vue {
 .leitura { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .rolagem { overflow-x: auto; padding: 6px; margin: -6px; }
 .tabela { width: 100%; border-collapse: collapse; }
-th { text-align: left; padding: 10px 12px; font-size: var(--fs-small); font-weight: 700; color: var(--color-ink-3); border-bottom: 1px solid var(--color-line); white-space: nowrap; }
-td { padding: 12px; border-bottom: 1px solid var(--color-line); font-size: 15px; vertical-align: middle; }
+th { text-align: left; padding: 8px 12px; font-size: var(--fs-small); font-weight: 700; color: var(--color-ink-3); border-bottom: 1px solid var(--color-line); white-space: nowrap; }
+td { padding: 10px 12px; border-bottom: 1px solid var(--color-line); font-size: var(--fs-button); vertical-align: middle; }
 tbody tr:last-child td { border-bottom: 0; }
 .col-acoes { width: 1%; white-space: nowrap; text-align: right; }
 
 .cartoes { list-style: none; margin: 0; padding: 0; flex-direction: column; gap: 12px; }
-.cartao-linha { padding: 16px; border-radius: 20px; background: var(--color-ground); display: flex; flex-direction: column; gap: 10px; }
+.cartao-linha { padding: 14px; border-radius: 16px; background: var(--color-ground); display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
 .titulo-cartao { font-size: var(--fs-lead); font-weight: 700; }
-dl { margin: 0; display: grid; gap: 6px; }
-dl > div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
-dt { color: var(--color-ink-3); }
-dd { margin: 0; text-align: right; }
+dl { margin: 0; display: grid; gap: 4px; }
+dl > div { display: flex; justify-content: space-between; gap: 12px; font-size: var(--fs-support); }
+dt { color: var(--color-ink-3); flex: none; }
+dd { margin: 0; text-align: right; min-width: 0; }
 .acoes-cartao { display: flex; flex-wrap: wrap; gap: 8px; }
 .total { text-align: right; }
 

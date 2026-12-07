@@ -2,9 +2,11 @@
   <div class="pagina">
     <CabecalhoPagina :titulo="titulo" subtitulo="Vacinas, partos previstos e execuções do plano alimentar.">
       <template #acoes>
-        <FiltroSelect rotulo="Local" :opcoes="opcoesLocal" :model-value="estado.local" @update:model-value="(v: string) => mudar('local', v)" />
-        <FiltroSelect rotulo="Espécie" :opcoes="opcoesEspecie" :model-value="estado.especie" @update:model-value="(v: string) => mudar('especie', v)" />
-        <FiltroSelect rotulo="Período" :opcoes="opcoesPeriodo" :model-value="estado.periodo" @update:model-value="(v: string) => mudar('periodo', v)" />
+        <GrupoFiltros :ativos="[estado.local, estado.especie].filter(Boolean).length">
+          <FiltroSelect rotulo="Local" :opcoes="opcoesLocal" :model-value="estado.local" @update:model-value="(v: string) => mudar('local', v)" />
+          <FiltroSelect rotulo="Espécie" :opcoes="opcoesEspecie" :model-value="estado.especie" @update:model-value="(v: string) => mudar('especie', v)" />
+          <FiltroSelect rotulo="Período" :opcoes="opcoesPeriodo" :model-value="estado.periodo" @update:model-value="(v: string) => mudar('periodo', v)" />
+        </GrupoFiltros>
       </template>
     </CabecalhoPagina>
 
@@ -97,6 +99,7 @@ import { Component, Vue, Watch } from 'vue-facing-decorator'
 import { RouterLink } from 'vue-router'
 import StatusPrazo from '@/components/agenda/StatusPrazo.vue'
 import FiltroSelect from '@/components/filtros/FiltroSelect.vue'
+import GrupoFiltros from '@/components/filtros/GrupoFiltros.vue'
 import TabelaLeitura from '@/components/listas/TabelaLeitura.vue'
 import Abas from '@/components/ui/Abas.vue'
 import BotaoPl from '@/components/ui/BotaoPl.vue'
@@ -126,7 +129,7 @@ const textoQuery = (v: unknown): string => (typeof v === 'string' ? v : Array.is
  * (execuções pendentes e aderência). Aba e filtros ficam na URL (`?aba=&local=&especie=&periodo=`).
  * Dados: V4, Q3, F8 e F7 (contratos §7.4 a §7.6), via `AgendaStore`.
  */
-@Component({ components: { RouterLink, StatusPrazo, FiltroSelect, TabelaLeitura, Abas, BotaoPl, CabecalhoPagina, Carregando, Cartao, EstadoErro } })
+@Component({ components: { RouterLink, StatusPrazo, FiltroSelect, GrupoFiltros, TabelaLeitura, Abas, BotaoPl, CabecalhoPagina, Carregando, Cartao, EstadoErro } })
 export default class AgendaView extends Vue {
   readonly titulo: string = PAGINAS.agenda.titulo
   readonly abas = ABAS

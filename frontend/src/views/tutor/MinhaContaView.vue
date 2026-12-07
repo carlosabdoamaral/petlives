@@ -66,7 +66,7 @@ export default class MinhaContaView extends Vue {
 
 <style scoped>
 .apoio { margin: 0 0 12px; color: var(--color-ink-2); }
-.dados { margin: 0 0 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px 24px; }
+.dados { margin: 0 0 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 14px 24px; }
 .dados dt { font-size: 13px; font-weight: 700; color: var(--color-ink-2); }
 .dados dd { margin: 2px 0 0; font-size: 17px; overflow-wrap: anywhere; }
 .acoes { display: flex; gap: 12px; }

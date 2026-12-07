@@ -229,7 +229,7 @@ export default class RelatoriosView extends Vue {
 
 <style scoped>
 .filtros { display: flex; flex-direction: column; gap: 16px; }
-.linha { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; align-items: end; }
+.linha { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 14px; align-items: end; }
 .animal { display: flex; flex-direction: column; gap: 14px; }
 .apoio { margin: 0; color: var(--color-ink-2); font-size: 15px; }
 .acoes { display: flex; justify-content: flex-end; }

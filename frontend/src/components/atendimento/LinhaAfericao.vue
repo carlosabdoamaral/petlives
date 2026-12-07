@@ -101,7 +101,7 @@ export default class LinhaAfericao extends Vue {
 </script>
 
 <style scoped>
-.linha { display: flex; flex-direction: column; gap: 10px; min-height: 80px; padding: 12px 20px; border-radius: 20px; box-shadow: inset 0 -1px 0 var(--color-line); }
+.linha { display: flex; flex-direction: column; gap: 8px; min-height: 68px; padding: 10px 16px; border-radius: 16px; box-shadow: inset 0 -1px 0 var(--color-line); }
 .principal { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .esquerda { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 200px; }
 .nome { font-size: var(--fs-lead); font-weight: 700; }
@@ -112,14 +112,14 @@ export default class LinhaAfericao extends Vue {
 .apoio-linha.salvo { color: var(--color-pine-dark); }
 .direita { display: flex; align-items: baseline; gap: 8px; }
 .valor {
-  width: 5.2ch; min-width: 96px; max-width: 180px; padding: 2px 12px; border: 0; border-bottom: 3px solid transparent; border-radius: var(--radius-field);
+  width: 5.2ch; min-width: 96px; max-width: 180px; min-height: var(--field-h); padding: 2px 12px; border: 0; border-bottom: 3px solid transparent; border-radius: var(--radius-field);
   background: var(--color-sand); box-shadow: inset 0 -2px 0 var(--color-line-strong); text-align: right; font-size: var(--fs-value-lg); line-height: 1.1; color: var(--color-ink);
 }
 /* Campo visível em repouso (areia + linha inferior) para parecer editável; hover tonal. */
 .valor:hover { background: var(--color-pine-light); }
 .valor:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .valor::placeholder { color: var(--color-ink-3); }
-.unidade { min-width: 3ch; font-size: 16px; color: var(--color-ink-2); }
+.unidade { min-width: 3ch; font-size: var(--fs-body); color: var(--color-ink-2); }
 .e-fora { background: var(--color-warning-bg); }
 .e-fora .valor { color: var(--color-warning); background: var(--color-surface); }
 .e-contando { background: var(--color-pine-light); }

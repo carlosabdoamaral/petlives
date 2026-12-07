@@ -101,13 +101,13 @@ export default class ResumoAvaliacao extends Vue {
 </script>
 
 <style scoped>
-.avaliacao { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; border-radius: 24px; background: var(--color-surface); box-shadow: var(--shadow-card); }
+.avaliacao { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: var(--radius-kpi); background: var(--color-surface); box-shadow: var(--shadow-card); }
 .topo { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 .titulo { margin: 0; font-family: var(--font-display); font-weight: var(--display-weight); font-size: 22px; }
 .autor { margin: 2px 0 0; color: var(--color-ink-2); font-size: 14px; }
 .indice { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
-.pontos { font-family: var(--font-display); font-size: 44px; font-weight: 600; line-height: 1; }
-.pontos small { font-size: 18px; color: var(--color-ink-2); }
+.pontos { font-family: var(--font-display); font-size: var(--fs-kpi); font-weight: 600; line-height: 1; }
+.pontos small { font-size: var(--fs-lead); color: var(--color-ink-2); }
 .faixa { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
 .variacao { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; color: var(--color-ink-2); }
 .contagem { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; font-size: 15px; }

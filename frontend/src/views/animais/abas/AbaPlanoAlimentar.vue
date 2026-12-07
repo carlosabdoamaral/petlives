@@ -382,7 +382,7 @@ export default class AbaPlanoAlimentar extends Vue {
 .anteriores summary { cursor: pointer; font-weight: 700; color: var(--color-pine-dark); min-height: 32px; }
 .nota { font-size: var(--fs-small); color: var(--color-ink-2); margin: 12px 0 0; }
 .aderencia { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
-.percentual { font-size: 56px; line-height: 1; }
+.percentual { font-size: var(--fs-value-xl); line-height: 1; }
 .aderencia-texto { font-size: var(--fs-lead); margin: 0 0 4px; }
 .checklist { list-style: none; margin: 0; padding: 0; }
 .ocorrencia { padding: 14px 0; border-bottom: 1px solid var(--color-line); }

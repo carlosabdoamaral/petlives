@@ -9,9 +9,11 @@
     <Cartao tag="section">
       <form class="filtros" role="search" aria-label="Buscar animais" @submit.prevent="buscarAgora">
         <CampoTexto v-model="busca" class="busca" rotulo="Buscar" tipo="search" :placeholder="placeholderBusca" autocomplete="off" />
-        <FiltroSelect v-model="local" rotulo="Local" :opcoes="opcoesLocal" />
-        <FiltroSelect v-model="especie" rotulo="Espécie" :opcoes="opcoesEspecie" />
-        <FiltroSelect :model-value="situacao" rotulo="Situação" :opcoes="opcoesSituacao" @update:model-value="(v: string) => (situacao = v as SituacaoAnimal)" />
+        <GrupoFiltros :ativos="[local, especie, situacao !== 'ACTIVE'].filter(Boolean).length">
+          <FiltroSelect v-model="local" rotulo="Local" :opcoes="opcoesLocal" />
+          <FiltroSelect v-model="especie" rotulo="Espécie" :opcoes="opcoesEspecie" />
+          <FiltroSelect :model-value="situacao" rotulo="Situação" :opcoes="opcoesSituacao" @update:model-value="(v: string) => (situacao = v as SituacaoAnimal)" />
+        </GrupoFiltros>
       </form>
       <p v-if="paginador.carregado && !paginador.vazio" class="total" aria-live="polite">{{ textoTotal }}</p>
 
@@ -67,6 +69,7 @@ import BotaoPl from '@/components/ui/BotaoPl.vue'
 import CabecalhoPagina from '@/components/ui/CabecalhoPagina.vue'
 import Cartao from '@/components/ui/Cartao.vue'
 import FiltroSelect from '@/components/filtros/FiltroSelect.vue'
+import GrupoFiltros from '@/components/filtros/GrupoFiltros.vue'
 import CampoTexto from '@/components/ui/CampoTexto.vue'
 import Carregando from '@/components/ui/Carregando.vue'
 import EstadoErro from '@/components/ui/EstadoErro.vue'
@@ -89,7 +92,7 @@ import { formatarIdadeCurta } from '@/utils/formatacao'
  * Observador), filtros Local, Espécie e Situação, "Carregar mais" por cursor e linha que abre a ficha.
  * Tabela vira lista de cartões abaixo de 900 px (cada célula com seu rótulo via `data-rotulo`).
  */
-@Component({ components: { RouterLink, Avatar, BotaoPl, CabecalhoPagina, Cartao, FiltroSelect, CampoTexto, Carregando, EstadoErro, EstadoVazio, ListaCarregarMais, SeloSeveridade } })
+@Component({ components: { RouterLink, Avatar, BotaoPl, CabecalhoPagina, Cartao, FiltroSelect, GrupoFiltros, CampoTexto, Carregando, EstadoErro, EstadoVazio, ListaCarregarMais, SeloSeveridade } })
 export default class AnimaisView extends Vue {
   readonly titulo: string = PAGINAS.animais.titulo
   readonly sessao = SessaoStore.instancia
@@ -210,12 +213,12 @@ export default class AnimaisView extends Vue {
 </script>
 
 <style scoped>
-.filtros { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; align-items: end; margin-bottom: 12px; }
-.filtros .busca { grid-column: span 2; }
+.filtros { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin-bottom: 12px; }
+.filtros .busca { flex: 1 1 260px; max-width: 420px; }
 .total { margin: 0 0 12px; font-size: var(--fs-support); color: var(--color-ink-3); }
 .rolagem { overflow-x: auto; padding: 6px; margin: -6px; }
 .tabela { width: 100%; border-collapse: collapse; }
-.tabela th, .tabela td { text-align: left; padding: 14px 10px; border-bottom: 1px solid var(--color-line); font-size: var(--fs-body); vertical-align: middle; }
+.tabela th, .tabela td { text-align: left; padding: 10px 10px; border-bottom: 1px solid var(--color-line); font-size: var(--fs-body); vertical-align: middle; }
 .tabela thead th { font-size: var(--fs-small); font-weight: 700; color: var(--color-ink-3); }
 .celula-nome { font-weight: 700; }
 .nome { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -224,12 +227,18 @@ export default class AnimaisView extends Vue {
 .situacao { font-size: var(--fs-small); font-weight: 400; color: var(--color-ink-2); }
 .sem-alerta { font-size: var(--fs-support); color: var(--color-ink-3); }
 @media (max-width: 899px) {
-  .filtros .busca { grid-column: 1 / -1; }
+  .filtros { flex-direction: column; align-items: stretch; }
+  .filtros .busca { max-width: none; flex-basis: auto; }
   .tabela thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .tabela, .tabela tbody, .tabela tr, .tabela td, .tabela th { display: block; }
-  .tabela tr { padding: 14px 0; border-bottom: 1px solid var(--color-line); }
-  .tabela th, .tabela td { border: 0; padding: 3px 0; font-size: var(--fs-support); }
+  .tabela, .tabela tbody, .tabela td, .tabela th { display: block; }
+  /* Cada animal vira um cartão compacto: nome, espécie e local em linha cheia; sexo e idade lado a lado. */
+  .tabela tr { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; padding: 10px 0; border-bottom: 1px solid var(--color-line); }
+  .tabela tr > :nth-child(1), .tabela tr > :nth-child(2), .tabela tr > :nth-child(5), .tabela tr > :nth-child(6) { grid-column: 1 / -1; }
+  .tabela th, .tabela td { border: 0; padding: 2px 0; font-size: var(--fs-support); min-width: 0; overflow-wrap: anywhere; }
+  .nome a { display: inline-flex; align-items: center; min-height: var(--touch-min); }
   .tabela td::before { content: attr(data-rotulo) ': '; color: var(--color-ink-3); font-size: var(--fs-small); }
-  .celula-nome { font-size: var(--fs-lead); padding-bottom: 6px; }
+  .tabela td[data-rotulo='Espécie e raça']::before { content: ''; }
+  .celula-nome { font-size: var(--fs-lead); padding-bottom: 0; }
+  .nome { gap: 10px; }
 }
 </style>

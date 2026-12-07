@@ -39,7 +39,7 @@ import { novoId } from '@/utils/ids'
 type InputMode = 'search' | 'numeric' | 'email' | 'text' | 'none' | 'tel' | 'url' | 'decimal' | undefined
 
 /**
- * Campo de texto com rótulo e erro (altura 52, fundo areia). v-model em string
+ * Campo de texto com rótulo e erro (altura `--field-h`, fundo areia). v-model em string
  * (use `inputmode="decimal"` para números; `lerDecimal` de utils/formatacao aceita vírgula).
  * `revelavel` + `tipo="password"` mostra o botão "Mostrar senha". Erro: borda inferior 3 px,
  * ícone e mensagem ligados por `aria-describedby`. `focar()` põe o foco no campo.
@@ -95,10 +95,10 @@ export default class CampoTexto extends Vue {
 <style scoped src="./campo.css"></style>
 <style scoped>
 .envoltorio { position: relative; }
-.entrada.com-botao { padding-right: 132px; }
+.entrada.com-botao { padding-right: 120px; }
 .alternar {
-  position: absolute; right: 8px; top: 50%; transform: translateY(-50%); height: 36px; padding: 0 12px; border: 0; border-radius: 18px;
-  background: transparent; color: var(--color-pine-dark); font-size: 14px; font-weight: 700;
+  position: absolute; right: 0; top: 0; height: var(--field-h); padding: 0 16px; border: 0; border-radius: var(--radius-field);
+  background: transparent; color: var(--color-pine-dark); font-size: var(--fs-support); font-weight: 700;
 }
 .alternar:hover { background: var(--color-pine-light); }
 </style>

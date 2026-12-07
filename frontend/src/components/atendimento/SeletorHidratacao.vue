@@ -257,9 +257,9 @@ export default class SeletorHidratacao extends Vue {
 .titulo { font-size: var(--fs-lead); font-weight: 700; margin: 0; }
 .sinais-ref { font-size: var(--fs-support); color: var(--color-ink-2); }
 .sugestao { margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--color-info-bg); color: var(--color-ink); font-size: var(--fs-support); }
-.aplicar { margin-left: 6px; min-height: 40px; padding: 0 8px; border: 0; background: none; color: var(--color-pine-dark); font-weight: 700; text-decoration: underline; cursor: pointer; }
+.aplicar { margin-left: 6px; min-height: var(--touch-min); padding: 0 8px; border: 0; background: none; color: var(--color-pine-dark); font-weight: 700; text-decoration: underline; cursor: pointer; }
 .aviso-choque { padding: 10px 14px; border-radius: 14px; background: var(--color-warning-bg); color: var(--color-warning); font-size: var(--fs-support); font-weight: 700; }
-.sinais { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; border: 0; padding: 0; margin: 0; }
+.sinais { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 12px; border: 0; padding: 0; margin: 0; }
 .sinais legend { font-size: var(--fs-support); font-weight: 700; padding: 0; margin-bottom: 8px; }
 .confirmar { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .apoio { margin: 0; font-size: var(--fs-support); color: var(--color-ink-2); }

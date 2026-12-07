@@ -22,7 +22,7 @@ import type { TamanhoBotao, VarianteBotao } from '@/types/ui'
  * Botão em pílula do design system (telas.md §1.2).
  * - Variantes: primaria, tonal, neutra, texto, desabilitada, escura. Uma única primária por tela;
  *   ação destrutiva/irreversível usa `escura` com verbo explícito, nunca vermelho.
- * - Tamanhos: 40 (ações em linha), 44 (toolbar), 48 (padrão), 52 (rodapé de modal).
+ * - Tamanhos (prop mantida, alturas por token): 40 → 36 px, 44 → 40 px, 48 e 52 → 44 px; no toque ou <900 px nunca abaixo de 44 px.
  * - `para`: renderiza como link (RouterLink) em vez de button.
  * - Desabilitado (`desabilitado` ou variante `desabilitada`): usa `aria-disabled`, continua focável e engole o clique.
  * - `carregando`: spinner (parado com prefers-reduced-motion) e clique ignorado.
@@ -72,14 +72,15 @@ export default class BotaoPl extends Vue {
 .botao-pl {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
   border: 0; border-radius: var(--radius-pill); font-weight: 700; line-height: 1.1;
-  white-space: nowrap; text-decoration: none; cursor: pointer;
+  max-width: 100%; white-space: nowrap; text-decoration: none; cursor: pointer;
   transition: background var(--duration-fast), box-shadow var(--duration-fast);
 }
 .botao-pl.cheio { width: 100%; }
-.t-40 { height: 40px; padding: 0 18px; font-size: 14px; }
-.t-44 { height: 44px; padding: 0 19px; font-size: 15px; }
-.t-48 { height: 48px; padding: 0 21px; font-size: 15px; }
-.t-52 { height: 52px; padding: 0 23px; font-size: 16px; }
+/* Alturas vêm dos tokens de densidade (--btn-h-*): em toque ou <900 px todas sobem para 44 px. */
+.t-40 { height: var(--btn-h-sm); padding: 0 16px; font-size: 14px; }
+.t-44 { height: var(--btn-h-md); padding: 0 18px; font-size: 14px; }
+.t-48 { height: var(--btn-h-lg); padding: 0 20px; font-size: var(--fs-button); }
+.t-52 { height: var(--btn-h-lg); padding: 0 22px; font-size: var(--fs-button); }
 
 .v-primaria { background: var(--color-pine); color: var(--color-on-ink); }
 .v-escura { background: var(--color-ink); color: var(--color-on-ink); }

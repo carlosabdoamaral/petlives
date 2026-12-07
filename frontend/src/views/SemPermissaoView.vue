@@ -27,6 +27,6 @@ export default class SemPermissaoView extends Vue {
 <style scoped>
 .bloco { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 24px 0; max-width: 520px; }
 .icone { color: var(--color-ink-3); }
-h1 { font-size: 26px; line-height: 1.15; }
+h1 { font-size: var(--fs-h1); line-height: 1.15; }
 p { color: var(--color-ink-2); font-size: var(--fs-lead); }
 </style>

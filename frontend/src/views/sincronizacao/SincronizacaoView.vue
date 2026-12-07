@@ -6,11 +6,11 @@
 
     <div class="barra">
       <ControleSegmentado :opcoes="abas" :model-value="estado.aba" rotulo="Situação dos conflitos" modo="abas" controla="painel-conflitos" :compacto="true" @update:model-value="(v: string) => mudarAba(v as EstadoConflito)" />
-      <div class="filtros">
+      <GrupoFiltros class="filtros" :ativos="[estado.entidade, estado.local, estado.dispositivo].filter(Boolean).length">
         <FiltroSelect rotulo="Entidade" :opcoes="opcoesEntidade" :model-value="estado.entidade" @update:model-value="(v: string) => store.definirFiltros({ entidade: v })" />
         <FiltroSelect rotulo="Local" :opcoes="opcoesLocal" :model-value="estado.local" @update:model-value="(v: string) => store.definirFiltros({ local: v })" />
         <FiltroSelect rotulo="Dispositivo" :opcoes="opcoesDispositivo" :model-value="estado.dispositivo" @update:model-value="(v: string) => store.definirFiltros({ dispositivo: v })" />
-      </div>
+      </GrupoFiltros>
     </div>
 
     <div id="painel-conflitos" class="painel-aba" role="tabpanel" :aria-label="estado.aba === 'OPEN' ? 'Conflitos em aberto' : 'Conflitos resolvidos'">
@@ -120,6 +120,7 @@
 <script lang="ts">
 import { Component, Vue } from 'vue-facing-decorator'
 import FiltroSelect from '@/components/filtros/FiltroSelect.vue'
+import GrupoFiltros from '@/components/filtros/GrupoFiltros.vue'
 import BotaoPl from '@/components/ui/BotaoPl.vue'
 import CabecalhoPagina from '@/components/ui/CabecalhoPagina.vue'
 import Carregando from '@/components/ui/Carregando.vue'
@@ -155,7 +156,7 @@ const TIPOS: Record<TipoConflito, string> = {
  */
 @Component({
   components: {
-    FiltroSelect, BotaoPl, CabecalhoPagina, Carregando, Cartao, ControleSegmentado, EstadoErro, EstadoVazio, Icone,
+    FiltroSelect, GrupoFiltros, BotaoPl, CabecalhoPagina, Carregando, Cartao, ControleSegmentado, EstadoErro, EstadoVazio, Icone,
     IndicadorSincronizacao, ListaCarregarMais, SeloEstadoAlerta, SeloSeveridade,
   },
 })
@@ -302,11 +303,12 @@ export default class SincronizacaoView extends Vue {
 <style scoped>
 .painel-aba { display: flex; flex-direction: column; gap: var(--page-gap); min-width: 0; }
 .barra { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 24px; }
-.filtros { display: flex; flex-wrap: wrap; gap: 12px; }
-.layout { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: var(--grid-gap); align-items: start; }
+.filtros { min-width: 0; }
+@media (max-width: 899px) { .filtros { flex: 1 1 100%; } }
+.layout { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: var(--grid-gap); align-items: start; }
 .lista { background: var(--color-surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 12px; min-width: 0; }
 .lista ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.item { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px; border: 0; border-radius: 18px; background: transparent; text-align: left; min-height: 52px; }
+.item { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px 14px; border: 0; border-radius: 14px; background: transparent; text-align: left; min-height: 48px; }
 .item:hover { background: var(--color-ground); }
 .item.ativo { background: var(--color-sand); }
 .item-titulo { font-size: var(--fs-lead); font-weight: 700; }
@@ -315,12 +317,12 @@ export default class SincronizacaoView extends Vue {
 .detalhe { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .voltar { display: none; align-self: flex-start; }
 .detalhe-topo h2 { font-size: var(--fs-h2); }
-.campo { background: var(--color-surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 20px 24px; display: flex; flex-direction: column; gap: 14px; }
+.campo { background: var(--color-surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: var(--card-padding); display: flex; flex-direction: column; gap: 12px; }
 .campo-topo { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-.campo-topo h3 { font-size: 20px; }
+.campo-topo h3 { font-size: var(--fs-lead); }
 .tipo { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--radius-badge-severity); background: var(--color-warning-bg); color: var(--color-warning); font-size: 13px; font-weight: 700; }
 .comparacao { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.comparacao th, .comparacao td { text-align: left; padding: 10px 12px; font-size: 15px; border-bottom: 1px solid var(--color-line); overflow-wrap: anywhere; vertical-align: top; }
+.comparacao th, .comparacao td { text-align: left; padding: 8px 10px; font-size: var(--fs-button); border-bottom: 1px solid var(--color-line); overflow-wrap: anywhere; vertical-align: top; }
 .comparacao thead th { font-size: var(--fs-small); font-weight: 700; color: var(--color-ink-3); }
 .comparacao tbody th { width: 28%; font-weight: 400; color: var(--color-ink-3); font-size: var(--fs-support); }
 .comparacao tbody tr:last-child th, .comparacao tbody tr:last-child td { border-bottom: 0; }
@@ -360,6 +362,6 @@ fieldset:disabled .opcao { cursor: not-allowed; }
   .comparacao tbody td { padding: 2px 0; border: 0; }
   .comparacao tbody td:nth-of-type(1)::before { content: 'Servidor: '; color: var(--color-ink-3); font-weight: 400; }
   .comparacao tbody td:nth-of-type(2)::before { content: 'Dispositivo: '; color: var(--color-ink-3); font-weight: 400; }
-  .acoes :deep(.botao-pl) { height: 52px; flex: 1 1 auto; }
+  .acoes :deep(.botao-pl) { flex: 1 1 auto; }
 }
 </style>

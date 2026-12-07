@@ -25,6 +25,9 @@ export default class Migalhas extends Vue {
 <style scoped>
 .migalhas ol { display: flex; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; font-size: var(--fs-support); color: var(--color-ink-3); }
 .migalhas .sep { margin: 0 6px; }
-.migalhas a { color: var(--color-ink-3); }
+.migalhas li { display: inline-flex; align-items: center; }
+/* Alvo de toque de 44 px por área invisível (pseudo-elemento), sem engordar a linha da trilha. */
+.migalhas a { position: relative; color: var(--color-ink-3); }
+.migalhas a::after { content: ''; position: absolute; inset: -14px -6px; }
 .migalhas [aria-current] { color: var(--color-ink); font-weight: 700; }
 </style>

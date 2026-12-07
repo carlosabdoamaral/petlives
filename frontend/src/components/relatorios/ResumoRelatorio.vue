@@ -104,7 +104,7 @@ export default class ResumoRelatorio extends Vue {
 <style scoped>
 .resumo { display: flex; flex-direction: column; gap: 22px; }
 .periodo { margin: 0; color: var(--color-ink-2); font-weight: 700; }
-.cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+.cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 16px; }
 .bloco { display: flex; flex-direction: column; gap: 8px; overflow-x: auto; }
 .titulo { margin: 0; font-family: var(--font-display); font-weight: var(--display-weight); font-size: 22px; }
 .tabela { width: 100%; border-collapse: collapse; font-size: 15px; }

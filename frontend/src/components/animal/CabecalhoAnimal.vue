@@ -77,28 +77,29 @@ export default class CabecalhoAnimal extends Vue {
 </script>
 
 <style scoped>
-.cabecalho-animal { display: flex; flex-direction: column; gap: 28px; }
-.topo { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
-.avatar { width: 120px; height: 120px; border-radius: 50%; background: var(--color-pine-light); color: var(--color-pine-dark); display: grid; place-items: center; flex: none; }
+.cabecalho-animal { display: flex; flex-direction: column; gap: 20px; }
+.topo { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.avatar { width: 88px; height: 88px; border-radius: 50%; background: var(--color-pine-light); color: var(--color-pine-dark); display: grid; place-items: center; flex: none; }
 .identidade { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.identidade h1 { margin: 0; font-size: var(--fs-h1); line-height: 1.05; overflow-wrap: anywhere; }
+.identidade h1 { margin: 0; font-size: var(--fs-h1); line-height: 1.1; overflow-wrap: anywhere; }
 .linha { margin: 0; font-size: var(--fs-lead); color: var(--color-ink-2); }
 .selos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .situacao { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-support); color: var(--color-ink-2); }
 .acoes { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-.dados { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px 24px; margin: 0; }
+.dados { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px 20px; margin: 0; }
 .dado { min-width: 0; }
 .dado dt { font-size: var(--fs-label); color: var(--color-ink-3); margin-bottom: 4px; }
-.dado dd { margin: 0; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.dado dd { margin: 0; font-size: var(--fs-button); line-height: 1.45; overflow-wrap: anywhere; }
 .bloco { display: block; }
 @media (max-width: 1199px) { .dados { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 899px) {
-  .cabecalho-animal { gap: 20px; }
-  .topo { gap: 16px; align-items: flex-start; }
-  .avatar { width: 72px; height: 72px; }
-  .avatar :deep(svg) { width: 36px; height: 36px; }
-  .identidade h1 { font-size: 40px; }
+  .cabecalho-animal { gap: 16px; }
+  .topo { gap: 12px; align-items: flex-start; }
+  .identidade { flex-basis: 160px; }
+  .avatar { width: 56px; height: 56px; }
+  .avatar :deep(svg) { width: 28px; height: 28px; }
   .acoes { flex-direction: row; flex-wrap: wrap; align-items: center; width: 100%; }
+  .acoes > :deep(.botao-pl) { flex: 1 1 auto; }
   .dados { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 </style>

@@ -89,9 +89,9 @@ const QUERY_ESTREITA = '(max-width: 899px)'
 
 /**
  * Layout do portal: menu lateral pinho (telas.md §1.2 e §2) e `main` com `<RouterView>`.
- * Abaixo de 900 px o menu vira barra superior de 64 px com botão "Menu" e gaveta de 280 px (foco preso, Esc fecha).
+ * Abaixo de 900 px o menu vira barra superior de 56 px com botão "Menu" e gaveta de 272 px (foco preso, Esc fecha).
  * Itens do menu vêm de `data/menu.ts` conforme o perfil; contador de Sincronização vem de `GET /me`.
- * As views herdam o padding do `main`; use `<div class="pagina">` como raiz (gap de 28 px).
+ * As views herdam o padding do `main`; use `<div class="pagina">` como raiz (gap de --page-gap).
  */
 @Component({ components: { Avatar, Icone, RouterLink, RouterView } })
 export default class LayoutPrincipal extends Vue {
@@ -201,17 +201,17 @@ export default class LayoutPrincipal extends Vue {
 .lateral {
   width: var(--sidebar-width); flex: none; position: sticky; top: 0; height: 100vh; overflow-x: hidden; overflow-y: auto;
   transition: width var(--duration-sidebar) var(--ease-sidebar);
-  display: flex; flex-direction: column; gap: 32px; padding: 28px 16px 0;
+  display: flex; flex-direction: column; gap: 24px; padding: 20px 16px 0;
   background: var(--color-pine-dark); color: var(--color-on-pine-dark);
 }
 .topo-lateral { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .marca { display: flex; align-items: center; gap: 12px; padding: 0 6px; text-decoration: none; color: var(--color-on-ink); border-radius: var(--radius-icon); }
-.marca-icone { width: 40px; height: 40px; border-radius: var(--radius-icon); background: var(--color-surface); color: var(--color-pine-dark); display: flex; align-items: center; justify-content: center; flex: none; }
+.marca-icone { width: 36px; height: 36px; border-radius: var(--radius-icon); background: var(--color-surface); color: var(--color-pine-dark); display: flex; align-items: center; justify-content: center; flex: none; }
 .marca-texto { font-family: var(--font-display); letter-spacing: var(--display-tracking); font-size: var(--fs-brand); font-weight: var(--display-weight); color: var(--color-on-ink); }
 .menu { display: flex; flex-direction: column; gap: 4px; }
 .item {
-  position: relative; display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 14px; border-radius: var(--radius-nav);
-  text-decoration: none; font-size: 16px; font-weight: 400; background: transparent; color: var(--color-on-pine-dark);
+  position: relative; display: flex; align-items: center; gap: 12px; height: var(--nav-item-h); padding: 0 14px; border-radius: var(--radius-nav);
+  text-decoration: none; font-size: 15px; font-weight: 400; background: transparent; color: var(--color-on-pine-dark);
 }
 .item:hover:not(.ativo) { background: var(--on-dark-hover); }
 .item.ativo { background: var(--color-surface); color: var(--color-pine-dark); font-weight: 700; }
@@ -221,21 +221,21 @@ export default class LayoutPrincipal extends Vue {
   font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center;
 }
 .alternar-menu {
-  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0;
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0;
   border: 0; border-radius: var(--radius-icon); background: var(--on-dark-hover); color: var(--color-on-pine-dark);
 }
 .alternar-menu:hover { background: var(--on-dark-hover-strong); color: var(--color-on-ink); }
-.grupo { margin: 20px 14px 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--color-on-pine-dark-2); }
+.grupo { margin: 14px 14px 4px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--color-on-pine-dark-2); }
 .grupo-itens { display: flex; flex-direction: column; gap: 4px; }
 
 /* Rodapé do menu sempre visível: cola na base mesmo quando a lista de itens rola. */
-.rodape { margin-top: auto; position: sticky; bottom: 0; display: flex; flex-direction: column; gap: 12px; padding: 12px 0 28px; background: var(--color-pine-dark); }
-.usuario { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: var(--on-dark-hover); }
+.rodape { margin-top: auto; position: sticky; bottom: 0; display: flex; flex-direction: column; gap: 8px; padding: 12px 0 20px; background: var(--color-pine-dark); }
+.usuario { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--on-dark-hover); }
 .usuario-textos { min-width: 0; }
 .usuario-nome { font-size: 14px; font-weight: 700; color: var(--color-on-ink); overflow-wrap: anywhere; }
 .usuario-perfil { font-size: 13px; color: var(--color-on-pine-dark-2); }
 .selo-leitura { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: var(--color-surface); color: var(--color-pine-dark); font-size: 12px; font-weight: 700; }
-.sair { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border: 0; border-radius: var(--radius-nav); background: transparent; color: var(--color-on-pine-dark); font-size: 15px; text-align: left; }
+.sair { display: flex; align-items: center; gap: 10px; height: var(--nav-item-h); padding: 0 14px; border: 0; border-radius: var(--radius-nav); background: transparent; color: var(--color-on-pine-dark); font-size: 15px; text-align: left; }
 .sair:hover { background: var(--on-dark-hover); }
 .idioma { font-size: 13px; color: var(--color-on-pine-dark-2); padding: 0 6px; }
 
@@ -260,17 +260,16 @@ export default class LayoutPrincipal extends Vue {
 }
 
 /* Conteúdo: limitado a --content-max e centralizado em telas muito largas; 900 a 1199 px usa padding menor. */
-.principal { flex: 1; width: 100%; min-width: 0; max-width: calc(var(--content-max) + 96px); margin-inline: auto; padding: var(--page-padding); outline: 0; }
-@media (min-width: 900px) and (max-width: 1199px) { .principal { padding: var(--page-padding-medium); } }
+.principal { flex: 1; width: 100%; min-width: 0; max-width: calc(var(--content-max) + 2 * var(--page-pad-x)); margin-inline: auto; padding: var(--page-padding); outline: 0; }
 /* Telas baixas: itens e espaços do menu mais compactos para o rodapé não empurrar a lista. */
 @media (min-width: 900px) and (max-height: 860px) {
   .lateral { gap: 20px; padding-top: 20px; }
   .menu { gap: 2px; }
-  .item { height: 40px; }
-  .grupo { margin-top: 12px; }
-  .rodape { gap: 8px; padding-bottom: 16px; }
-  .usuario { padding: 8px 12px; }
-  .sair { height: 40px; }
+  .item { height: 36px; }
+  .grupo { margin-top: 8px; }
+  .rodape { gap: 6px; padding-bottom: 12px; }
+  .usuario { padding: 6px 12px; }
+  .sair { height: 36px; }
 }
 
 /* Barra superior (só <900 px) */
@@ -280,19 +279,21 @@ export default class LayoutPrincipal extends Vue {
 @media (max-width: 899px) {
   .app { flex-direction: column; }
   .barra-topo {
-    display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 40; height: 64px; padding: 0 16px;
+    display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 40; height: var(--topbar-h); padding: 0 16px;
     background: var(--color-pine-dark); color: var(--color-on-ink);
   }
-  .botao-menu { display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 16px; border: 0; border-radius: 24px; background: var(--on-dark-hover); color: var(--color-on-ink); font-size: 15px; font-weight: 700; }
+  .botao-menu { display: inline-flex; align-items: center; gap: 8px; height: var(--touch-min); padding: 0 16px; border: 0; border-radius: 22px; background: var(--on-dark-hover); color: var(--color-on-ink); font-size: 15px; font-weight: 700; }
   .cortina { display: block; position: fixed; inset: 0; z-index: 44; background: var(--overlay-scrim); }
   .lateral {
-    position: fixed; z-index: 45; top: 0; left: 0; width: 280px; max-width: 86vw; height: 100dvh;
+    position: fixed; z-index: 45; top: 0; left: 0; width: 272px; max-width: 86vw; height: 100dvh;
     transform: translateX(-100%); visibility: hidden; transition: transform var(--duration-fast), visibility 0s linear var(--duration-fast);
   }
   .lateral.aberta { transform: none; visibility: visible; transition: transform var(--duration-fast); }
   .topo-lateral { display: none; }
-  .item { height: 48px; }
-  .principal { padding: 20px 16px; }
+  .lateral { padding-top: 16px; }
+  .item { height: var(--nav-item-h); }
+  .sair { height: var(--nav-item-h); }
+  .principal { padding: var(--page-padding); }
 }
 @media (min-width: 900px) { .botao-menu { display: none; } }
 @media (prefers-reduced-motion: reduce) { .lateral { transition: none; } }

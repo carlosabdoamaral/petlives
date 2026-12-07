@@ -10,7 +10,7 @@
         <input type="checkbox" :checked="mostrarInativos" @change="aoAlternarInativos" />
         <span>Mostrar inativos</span>
       </label>
-      <div v-if="$slots.filtros" class="filtros"><slot name="filtros" /></div>
+      <GrupoFiltros v-if="$slots.filtros" class="filtros"><slot name="filtros" /></GrupoFiltros>
     </div>
 
     <EstadoErro v-if="erro" :mensagem="erro" :correlation-id="correlationId" @repetir="$emit('repetir')" />
@@ -87,6 +87,7 @@
 
 <script lang="ts">
 import { Component, Prop, Vue } from 'vue-facing-decorator'
+import GrupoFiltros from '@/components/filtros/GrupoFiltros.vue'
 import BotaoPl from './BotaoPl.vue'
 import Carregando from './Carregando.vue'
 import EstadoErro from './EstadoErro.vue'
@@ -112,7 +113,7 @@ type Linha = Record<string, unknown>
  * (chaves "historico", "inativar", "reativar" e as de `acoesExtras`), `carregar-mais`, `repetir`.
  * Slots: `filtros`, `celula-<chave>` ({linha, valor}), `acoes-linha`, `vazio-acao`.
  */
-@Component({ components: { BotaoPl, Carregando, EstadoErro, EstadoVazio, Icone, ListaCarregarMais }, emits: ['buscar', 'update:mostrarInativos', 'editar', 'acao', 'carregar-mais', 'repetir'] })
+@Component({ components: { BotaoPl, GrupoFiltros, Carregando, EstadoErro, EstadoVazio, Icone, ListaCarregarMais }, emits: ['buscar', 'update:mostrarInativos', 'editar', 'acao', 'carregar-mais', 'repetir'] })
 export default class TabelaCrud extends Vue {
   @Prop({ required: true }) readonly colunas!: ColunaCrud[]
   @Prop({ default: () => [] }) readonly linhas!: Linha[]
@@ -286,37 +287,38 @@ export default class TabelaCrud extends Vue {
 </script>
 
 <style scoped>
-.crud { display: flex; flex-direction: column; gap: 16px; background: var(--color-surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 20px 28px 16px; min-width: 0; }
-.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.crud { display: flex; flex-direction: column; gap: 16px; background: var(--color-surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 16px 24px; min-width: 0; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .busca { position: relative; flex: 1 1 280px; max-width: 420px; }
-.lupa { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--color-ink-3); pointer-events: none; }
-.campo-busca { width: 100%; height: 44px; padding: 0 16px 0 44px; border: 0; border-radius: 22px; background: var(--color-sand); font-size: 15px; }
-.inativos { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; }
+.lupa { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--color-ink-3); pointer-events: none; }
+.campo-busca { width: 100%; height: var(--pill-h); padding: 0 16px 0 42px; border: 0; border-radius: calc(var(--pill-h) / 2); background: var(--color-sand); font-size: var(--fs-body); }
+.inativos { display: inline-flex; align-items: center; gap: 8px; min-height: var(--touch-min); font-size: var(--fs-button); }
 .inativos input { width: 22px; height: 22px; accent-color: var(--color-pine); }
-.filtros { display: flex; flex-wrap: wrap; gap: 12px; }
+.filtros { min-width: 0; }
+@media (max-width: 899px) { .filtros { flex-basis: 100%; } }
 
 .tabela { width: 100%; border-collapse: collapse; }
-th { text-align: left; padding: 10px 12px; font-size: var(--fs-small); font-weight: 700; color: var(--color-ink-3); border-bottom: 1px solid var(--color-line); white-space: nowrap; }
-td { padding: 12px; border-bottom: 1px solid var(--color-line); font-size: 15px; vertical-align: middle; }
+th { text-align: left; padding: 8px 12px; font-size: var(--fs-small); font-weight: 700; color: var(--color-ink-3); border-bottom: 1px solid var(--color-line); white-space: nowrap; }
+td { padding: 10px 12px; border-bottom: 1px solid var(--color-line); font-size: var(--fs-button); vertical-align: middle; }
 tbody tr:last-child td { border-bottom: 0; }
 tr.inativa td { color: var(--color-ink-3); }
 .col-acoes { width: 1%; white-space: nowrap; text-align: right; }
 .acoes { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
 .menu-wrap { position: relative; }
-.mais { width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--color-ink-2); display: inline-flex; align-items: center; justify-content: center; }
-.mais:hover, .mais[aria-expanded='true'] { background: var(--color-sand); }
+.menu-wrap > .mais { width: var(--btn-h-md); height: var(--btn-h-md); border: 0; border-radius: 50%; background: transparent; color: var(--color-ink-2); display: inline-flex; align-items: center; justify-content: center; }
+.menu-wrap > .mais:hover, .menu-wrap > .mais[aria-expanded='true'] { background: var(--color-sand); }
 .rolagem { overflow-x: auto; padding: 6px; margin: -6px; }
-.menu { position: fixed; z-index: 30; min-width: 180px; margin: 0; padding: 6px; list-style: none; background: var(--color-surface); border-radius: 16px; box-shadow: var(--shadow-card), var(--shadow-hairline); text-align: left; }
-.menu button { width: 100%; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: transparent; text-align: left; font-size: 15px; }
+.menu { position: fixed; z-index: 30; min-width: 180px; margin: 0; padding: 6px; list-style: none; background: var(--color-surface); border-radius: 14px; box-shadow: var(--shadow-card), var(--shadow-hairline); text-align: left; }
+.menu button { width: 100%; min-height: var(--touch-min); padding: 0 14px; border: 0; border-radius: 12px; background: transparent; text-align: left; font-size: var(--fs-button); }
 .menu button:hover { background: var(--color-sand); }
 
 .cartoes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-.cartao-linha { padding: 16px; border-radius: 20px; background: var(--color-ground); display: flex; flex-direction: column; gap: 10px; }
+.cartao-linha { padding: 14px; border-radius: 16px; background: var(--color-ground); display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
 .titulo-cartao { font-size: var(--fs-lead); font-weight: 700; }
-dl { margin: 0; display: grid; gap: 6px; }
-dl > div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
-dt { color: var(--color-ink-3); }
-dd { margin: 0; text-align: right; }
+dl { margin: 0; display: grid; gap: 4px; }
+dl > div { display: flex; justify-content: space-between; gap: 12px; font-size: var(--fs-support); }
+dt { color: var(--color-ink-3); flex: none; }
+dd { margin: 0; text-align: right; min-width: 0; }
 .acoes-cartao { display: flex; flex-wrap: wrap; gap: 8px; }
 .total { text-align: right; }
 
@@ -324,8 +326,8 @@ dd { margin: 0; text-align: right; }
 @media (max-width: 899px) {
   .so-largo { display: none; }
   .so-estreito { display: flex; }
-  .crud { padding: 16px; }
+  .crud { padding: 12px; gap: 12px; }
   .busca { max-width: none; flex-basis: 100%; }
-  .campo-busca { height: 48px; }
+  .acoes-cartao > :deep(.botao-pl) { flex: 1 1 auto; }
 }
 </style>

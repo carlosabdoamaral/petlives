@@ -72,16 +72,16 @@ export default class CamadaDialogo extends Vue {
 .caixa { background: var(--color-surface); box-shadow: var(--shadow-modal); display: flex; flex-direction: column; outline: 0; }
 
 .modal { align-items: center; justify-content: center; padding: 16px; }
-.modal .caixa { width: 560px; max-width: 100%; max-height: calc(100dvh - 32px); border-radius: var(--radius-modal); padding: 32px; gap: 20px; overflow: auto; }
+.modal .caixa { width: 520px; max-width: 100%; max-height: calc(100dvh - 32px); border-radius: var(--radius-modal); padding: 24px; gap: 16px; overflow: auto; overscroll-behavior: contain; }
 
 .painel { justify-content: flex-end; }
-.painel .caixa { width: 560px; max-width: 100%; height: 100dvh; border-radius: var(--radius-modal) 0 0 var(--radius-modal); padding: 28px 32px; gap: 20px; overflow: hidden; }
+.painel .caixa { width: 520px; max-width: 100%; height: 100dvh; border-radius: var(--radius-modal) 0 0 var(--radius-modal); padding: 24px; gap: 16px; overflow: hidden; }
 
 /* <900 px: modal vira sheet inferior (alça 40×5) e o painel vira página inteira. */
 @media (max-width: 899px) {
   .modal { align-items: flex-end; padding: 0; }
-  .modal .caixa { width: 100%; max-height: 92dvh; border-radius: var(--radius-modal) var(--radius-modal) 0 0; padding: 20px 24px 28px; }
-  .modal .caixa::before { content: ''; align-self: center; flex: none; width: 40px; height: 5px; border-radius: 3px; background: var(--color-line-strong); margin-top: -8px; }
-  .painel .caixa { width: 100%; border-radius: 0; padding: 20px 16px; }
+  .modal .caixa { width: 100%; max-height: 92dvh; border-radius: var(--radius-modal) var(--radius-modal) 0 0; padding: 16px 24px 28px; }
+  .modal .caixa::before { content: ''; align-self: center; flex: none; width: 40px; height: 5px; border-radius: 3px; background: var(--color-line-strong); margin-top: -4px; }
+  .painel .caixa { width: 100%; border-radius: 0; padding: 16px; }
 }
 </style>

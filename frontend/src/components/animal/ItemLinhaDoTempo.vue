@@ -146,7 +146,7 @@ export default class ItemLinhaDoTempo extends Vue {
 .ponto { position: relative; margin-top: 8px; width: 12px; height: 12px; border-radius: 50%; background: var(--color-pine); }
 .corpo { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .titulo-linha { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.titulo { font-size: 18px; font-weight: 700; margin: 0; }
+.titulo { font-size: var(--fs-lead); font-weight: 700; margin: 0; }
 .detalhe { font-size: var(--fs-lead); color: var(--color-ink); }
 .selo { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .selo-offline, .selo-ref { background: var(--color-offline-bg); color: var(--color-offline); }

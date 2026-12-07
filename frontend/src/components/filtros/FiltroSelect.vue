@@ -40,13 +40,13 @@ export default class FiltroSelect extends Vue {
 </script>
 
 <style scoped>
-.filtro { display: flex; flex-direction: column; gap: 4px; min-width: min(180px, 100%); flex: 0 1 auto; }
-.rotulo { padding-left: 14px; font-size: var(--fs-label); color: var(--color-ink-3); }
+.filtro { display: flex; flex-direction: column; gap: 4px; min-width: min(160px, 100%); flex: 0 1 auto; }
+.rotulo { padding-left: 12px; font-size: var(--fs-label); color: var(--color-ink-3); }
 .envoltorio { position: relative; }
 .entrada {
-  appearance: none; -webkit-appearance: none; width: 100%; height: 44px; padding: 0 44px 0 16px; border: 0; border-radius: 22px;
-  background: var(--color-surface); box-shadow: var(--shadow-card); font-size: 15px; color: var(--color-ink);
+  appearance: none; -webkit-appearance: none; width: 100%; height: var(--pill-h); padding: 0 40px 0 16px; border: 0; border-radius: calc(var(--pill-h) / 2); text-overflow: ellipsis;
+  background: var(--color-surface); box-shadow: var(--shadow-card); font-size: var(--fs-button); color: var(--color-ink);
 }
 .seta { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--color-ink-2); }
-@media (max-width: 899px) { .filtro { flex: 1 1 160px; } .entrada { height: 48px; } }
+@media (max-width: 899px) { .filtro { flex: 1 1 140px; } }
 </style>

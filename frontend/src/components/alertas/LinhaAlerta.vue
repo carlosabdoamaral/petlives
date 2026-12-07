@@ -143,7 +143,7 @@ export default class LinhaAlerta extends Vue {
   .col-estado { grid-column: 2; grid-row: 1; justify-self: start; }
   .col-texto { grid-column: 1 / -1; grid-row: 2; }
   .col-acoes { grid-column: 1 / -1; grid-row: 3; justify-content: flex-start; }
-  .col-acoes :deep(.botao-pl) { height: 48px; }
+  .col-acoes :deep(.botao-pl) { height: var(--btn-h-lg); }
   .resolver { grid-column: 1 / -1; grid-row: 4; max-width: none; }
 }
 /* Coluna estreita (aside da ficha): o mesmo empilhamento do mobile em qualquer largura. */
@@ -152,6 +152,6 @@ export default class LinhaAlerta extends Vue {
 .compacta .col-estado { grid-column: 2; grid-row: 1; justify-self: start; }
 .compacta .col-texto { grid-column: 1 / -1; grid-row: 2; }
 .compacta .col-acoes { grid-column: 1 / -1; grid-row: 3; justify-content: flex-start; }
-.compacta .col-acoes :deep(.botao-pl) { height: 48px; }
+.compacta .col-acoes :deep(.botao-pl) { height: var(--btn-h-lg); }
 .compacta .resolver { grid-column: 1 / -1; grid-row: 4; max-width: none; }
 </style>

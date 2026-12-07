@@ -4,6 +4,8 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* Nenhuma página rola na horizontal: o que for largo (tabelas, gráficos) rola dentro da própria região. */
+html, body { max-width: 100%; overflow-x: clip; }
 
 body {
   margin: 0;
@@ -21,8 +23,8 @@ h1, h2, h3, h4 {
   font-weight: var(--display-weight);
   letter-spacing: var(--display-tracking);
 }
-h1 { font-size: var(--fs-h1); line-height: 1.05; }
-h2 { font-size: var(--fs-h2); line-height: 1.2; }
+h1 { font-size: var(--fs-h1); line-height: 1.1; overflow-wrap: anywhere; }
+h2 { font-size: var(--fs-h2); line-height: 1.2; overflow-wrap: anywhere; }
 p { margin: 0; }
 a { color: var(--color-pine-dark); }
 img, svg { max-width: 100%; }
@@ -55,13 +57,13 @@ button { cursor: pointer; }
 .apoio { font-size: var(--fs-support); color: var(--color-ink-3); }
 .cartao-superficie { background: var(--color-surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
 .pular-conteudo {
-  position: absolute; left: 16px; top: -64px; z-index: 100; height: 44px; padding: 0 18px;
+  position: absolute; left: 16px; top: -64px; z-index: 100; height: var(--touch-min); padding: 0 18px;
   display: inline-flex; align-items: center; border-radius: 22px; background: var(--color-ink); color: #fff;
   font-weight: 700; text-decoration: none;
 }
 .pular-conteudo:focus { top: 12px; }
 
-/* Raiz de toda view do portal: blocos empilhados com o espaçamento padrão do main (28 px). */
+/* Raiz de toda view do portal: blocos empilhados com o espaçamento padrão do main (--page-gap). */
 .pagina { display: flex; flex-direction: column; gap: var(--page-gap); min-width: 0; }
 .grade-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--grid-gap); }
 /* 900 a 1199 px: 2 colunas; o último cartão, se sobrar sozinho, ocupa a linha inteira. */

@@ -14,10 +14,10 @@ import { novoId } from '@/utils/ids'
 
 /**
  * Cartão de superfície branca, sem borda, separado por sombra.
- * - `secao` (padrão): raio 28, padding `--card-padding` (28/32); lista dentro usa linhas com `border-bottom: 1px solid var(--color-line)`.
- * - `cabecalho`: raio 28, padding 32 (cabeçalho da ficha).
- * - `resumo`: raio 24, padding 22/24 (cartões de KPI; prefira `CartaoResumo`).
- * `titulo` renderiza o H2 de 24 px; slot `acoes` fica à direita do título.
+ * - `secao` (padrão): raio `--radius-card`, padding `--card-padding` (20/24; 16 no mobile); lista dentro usa linhas com `border-bottom: 1px solid var(--color-line)`.
+ * - `cabecalho`: raio `--radius-card`, padding 24 (cabeçalho da ficha).
+ * - `resumo`: raio `--radius-kpi`, padding 16/20 (cartões de KPI; prefira `CartaoResumo`).
+ * `titulo` renderiza o H2 (`--fs-h2`); slot `acoes` fica à direita do título.
  */
 @Component
 export default class Cartao extends Vue {
@@ -31,12 +31,12 @@ export default class Cartao extends Vue {
 <style scoped>
 .cartao { background: var(--color-surface); box-shadow: var(--shadow-card); min-width: 0; }
 .secao { border-radius: var(--radius-card); padding: var(--card-padding); }
-.cabecalho { border-radius: var(--radius-card); padding: 32px; }
-.resumo { border-radius: var(--radius-kpi); padding: 22px 24px; display: flex; flex-direction: column; gap: 6px; }
-.topo { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }
+.cabecalho { border-radius: var(--radius-card); padding: 24px; }
+.resumo { border-radius: var(--radius-kpi); padding: 16px 20px; display: flex; flex-direction: column; gap: 4px; }
+.topo { display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; margin-bottom: 8px; flex-wrap: wrap; }
 .topo h2 { margin: 0; }
 @media (max-width: 899px) {
-  .secao { padding: 20px 20px 12px; }
-  .cabecalho { padding: 20px; }
+  .cabecalho { padding: 16px; }
+  .resumo { padding: 14px 16px; }
 }
 </style>

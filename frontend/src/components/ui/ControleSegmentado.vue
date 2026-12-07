@@ -70,14 +70,20 @@ export default class ControleSegmentado extends Vue {
 </script>
 
 <style scoped>
-.trilho { display: flex; gap: 2px; padding: 4px; background: var(--color-sand); border-radius: 24px; }
-.trilho.compacto { border-radius: 22px; width: fit-content; max-width: 100%; }
+.trilho { display: flex; gap: 2px; padding: 4px; background: var(--color-sand); border-radius: calc(var(--pill-h) / 2 + 4px); }
+.trilho.compacto { border-radius: calc(var(--pill-h) / 2 + 4px); width: fit-content; max-width: 100%; }
 .opcao {
-  flex: 1; min-width: 0; height: 40px; padding: 0 14px; border: 0; border-radius: 20px; background: transparent;
-  color: var(--color-ink-2); font-size: 15px; font-weight: 400; transition: background var(--duration-fast);
+  flex: 1; min-width: 0; height: var(--pill-h); padding: 0 12px; border: 0; border-radius: calc(var(--pill-h) / 2); background: transparent;
+  color: var(--color-ink-2); font-size: var(--fs-button); font-weight: 400; transition: background var(--duration-fast);
 }
-.compacto .opcao { height: 40px; border-radius: 20px; font-size: 14px; flex: 1 1 auto; }
+.compacto .opcao { font-size: 14px; flex: 1 1 auto; }
 .opcao.ativa { background: var(--color-surface); color: var(--color-ink); font-weight: 700; box-shadow: var(--shadow-card); }
 .opcao[aria-disabled='true'] { color: var(--color-ink-3); cursor: not-allowed; }
-@media (max-width: 899px) { .opcao { height: 48px; } .compacto .opcao { height: 44px; } }
+/* Mobile: as opções nunca encolhem nem quebram; se não couberem, o trilho rola na horizontal (a opção cortada na borda indica que há mais). */
+@media (max-width: 899px) {
+  .trilho { overflow-x: auto; scrollbar-width: none; }
+  .trilho::-webkit-scrollbar { display: none; }
+  .opcao { flex: 1 0 auto; min-width: var(--touch-min); white-space: nowrap; }
+  .opcao:focus-visible { outline-offset: -3px; }
+}
 </style>

@@ -46,16 +46,15 @@ export default class BarraAcoes extends Vue {
 <style scoped>
 .barra-acoes {
   position: sticky; bottom: 0; z-index: 5; display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
-  margin-top: auto; padding: 12px 0 16px;
+  margin-top: auto; padding: 10px 0 max(12px, env(safe-area-inset-bottom));
 }
-.barra-acoes::before { content: ''; position: absolute; top: 0; bottom: 0; left: -48px; right: -48px; z-index: -1; background: var(--color-ground); box-shadow: 0 -1px 0 var(--color-line); }
-.botoes { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.barra-acoes::before { content: ''; position: absolute; top: 0; bottom: 0; left: calc(var(--page-pad-x) * -1); right: calc(var(--page-pad-x) * -1); z-index: -1; background: var(--color-ground); box-shadow: 0 -1px 0 var(--color-line); }
+.botoes { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .apoio { max-width: 100%; }
 @media (max-width: 899px) {
   .barra-acoes { align-items: stretch; }
-  .barra-acoes::before { left: -16px; right: -16px; }
-  .botoes { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
-  .botoes > :last-child { grid-column: auto; }
+  /* Botões em largura total: lado a lado (2) ou empilhados quando são 3 ou mais. */
+  .botoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); width: 100%; }
+  .botoes > :deep(.botao-pl) { width: 100%; min-width: 0; white-space: normal; text-align: center; }
 }
-@media (min-width: 900px) and (max-width: 1199px) { .barra-acoes::before { left: -32px; right: -32px; } }
 </style>

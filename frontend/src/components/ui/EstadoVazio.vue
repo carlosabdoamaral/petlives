@@ -25,7 +25,7 @@ export default class EstadoVazio extends Vue {
 </script>
 
 <style scoped>
-.vazio { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 40px 16px; }
+.vazio { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 28px 16px; }
 .icone { color: var(--color-ink-3); }
 .titulo { font-size: var(--fs-lead); font-weight: 700; }
 .apoio { font-size: var(--fs-support); color: var(--color-ink-2); max-width: 46ch; }

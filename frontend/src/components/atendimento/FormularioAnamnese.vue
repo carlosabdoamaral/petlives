@@ -127,13 +127,13 @@ export default class FormularioAnamnese extends Vue {
 
 <style scoped>
 .anamnese { display: flex; flex-direction: column; gap: 12px; }
-.secao { border-radius: 20px; background: var(--color-ground); padding: 4px 16px; }
-.secao summary { min-height: 48px; display: flex; align-items: center; font-size: var(--fs-lead); font-weight: 700; cursor: pointer; }
+.secao { border-radius: 16px; background: var(--color-ground); padding: 2px 14px; }
+.secao summary { min-height: var(--touch-min); display: flex; align-items: center; font-size: var(--fs-lead); font-weight: 700; cursor: pointer; }
 .contagem { font-weight: 400; color: var(--color-ink-3); font-size: var(--fs-support); }
-.campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; padding: 4px 0 16px; }
+.campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px 16px; padding: 4px 0 12px; }
 .multi { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; grid-column: 1 / -1; }
 .multi legend { font-size: 14px; font-weight: 700; margin-bottom: 6px; padding: 0; }
-.opcao-multi { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; }
+.opcao-multi { display: inline-flex; align-items: center; gap: 10px; min-height: var(--touch-min); }
 .multi { flex-direction: row; flex-wrap: wrap; gap: 4px 20px; }
 .multi legend { width: 100%; }
 .opcao-multi input { width: 22px; height: 22px; accent-color: var(--color-pine); }

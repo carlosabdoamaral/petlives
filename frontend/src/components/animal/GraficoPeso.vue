@@ -17,7 +17,7 @@
     <EstadoErro v-else-if="erro" :mensagem="erro" @repetir="$emit('repetir')" />
     <EstadoVazio v-else-if="calculo.vazio" :titulo="`Ainda não há ${nomeMetrica} registrado.`" apoio="Os valores aparecem aqui depois do primeiro atendimento." icone="history" />
     <template v-else>
-      <svg class="grafico" :viewBox="`0 0 ${LARGURA} ${ALTURA}`" role="img" :aria-labelledby="`${idBase}-t ${idBase}-d`" preserveAspectRatio="xMidYMid meet">
+      <svg class="grafico" :viewBox="`0 0 ${largura} ${altura}`" role="img" :aria-labelledby="`${idBase}-t ${idBase}-d`" preserveAspectRatio="xMidYMid meet">
         <title :id="`${idBase}-t`">{{ titulo }}</title>
         <desc :id="`${idBase}-d`">{{ descricao }}</desc>
         <g class="grade" aria-hidden="true">
@@ -25,7 +25,7 @@
             <line :x1="calculo.area.x0" :x2="calculo.area.x1" :y1="t.pos" :y2="t.pos" />
             <text :x="calculo.area.x0 - 8" :y="t.pos + 4" text-anchor="end">{{ t.rotulo }}</text>
           </g>
-          <text v-for="(t, i) in calculo.ticksX" :key="`x${i}`" :x="t.pos" :y="ALTURA - 8" text-anchor="middle">{{ t.rotulo }}</text>
+          <text v-for="(t, i) in calculo.ticksX" :key="`x${i}`" :x="t.pos" :y="altura - 8" text-anchor="middle">{{ t.rotulo }}</text>
         </g>
         <g aria-hidden="true">
           <rect v-for="(f, i) in calculo.faixas" :key="`f${i}`" class="faixa" :class="{ 'nao-validada': !f.validada }" :x="f.x" :y="f.y" :width="f.largura" :height="f.altura" rx="4" />
@@ -57,6 +57,7 @@
 </template>
 
 <script lang="ts">
+import { markRaw } from 'vue'
 import { Component, Prop, Vue } from 'vue-facing-decorator'
 import Cartao from '@/components/ui/Cartao.vue'
 import BotaoPl from '@/components/ui/BotaoPl.vue'
@@ -70,6 +71,11 @@ import { calcularGrafico, type GraficoCalculado, type PeriodoGrafico } from '@/u
 import { formatarData } from '@/utils/formatacao'
 import { novoId } from '@/utils/ids'
 
+const LARGURA_MAX = 760
+const LARGURA_MIN = 260
+const ALTURA_MAX = 300
+const ALTURA_COMPACTA = 220
+
 const NOME_METRICA: Record<TipoSerie, string> = { WEIGHT: 'peso', TEMPERATURE: 'temperatura', BCS: 'ECC' }
 const TITULO: Record<TipoSerie, string> = { WEIGHT: 'Evolução do peso', TEMPERATURE: 'Evolução da temperatura', BCS: 'Evolução da condição corporal' }
 const LEGENDA_FAIXA: Record<TipoSerie, string> = {
@@ -80,7 +86,7 @@ const LEGENDA_FAIXA: Record<TipoSerie, string> = {
 const STATUS: Record<string, string> = { WITHIN: 'dentro da faixa', ABOVE: 'acima da faixa', BELOW: 'abaixo da faixa', NO_REFERENCE: 'sem referência', NOT_COMPARABLE: 'sem referência comparável' }
 
 /**
- * Cartão "Evolução do peso" (H2): linha + pontos sobre a faixa de referência, SVG feito à mão com `viewBox` fixo.
+ * Cartão "Evolução do peso" (H2): linha + pontos sobre a faixa de referência, SVG feito à mão; o `viewBox` acompanha a largura do cartão (ResizeObserver, 260 a 760 px).
  * Toda a matemática está em `utils/graficoSerie.ts`. Acessível: `<title>`/`<desc>` e tabela equivalente (visualmente
  * oculta até "Ver como tabela"). A faixa só existe a partir da idade adulta (nos pontos filhotes não há banda).
  */
@@ -92,8 +98,10 @@ export default class GraficoPeso extends Vue {
   @Prop({ type: Boolean, default: false }) readonly carregando!: boolean
   @Prop({ default: '' }) readonly erro!: string
 
-  readonly LARGURA = 760
-  readonly ALTURA = 300
+  /** Dimensões do `viewBox`: acompanham a largura real do cartão (ResizeObserver), então o texto do SVG nunca encolhe no mobile. */
+  largura = LARGURA_MAX
+  altura = ALTURA_MAX
+  private observador: ResizeObserver | null = null
   readonly idBase = novoId('grafico')
   readonly idTabela = novoId('grafico-tabela')
   mostrarTabela = false
@@ -108,6 +116,28 @@ export default class GraficoPeso extends Vue {
     { valor: '1a', rotulo: '1 a' },
     { valor: 'tudo', rotulo: 'Tudo' },
   ]
+
+  mounted(): void {
+    this.medir()
+    if (typeof ResizeObserver !== 'undefined' && this.$el instanceof HTMLElement) {
+      this.observador = markRaw(new ResizeObserver(() => this.medir()))
+      this.observador.observe(this.$el)
+    }
+  }
+  beforeUnmount(): void {
+    this.observador?.disconnect()
+    this.observador = null
+  }
+  /** Largura útil do cartão (sem o padding): fora do navegador (largura 0) mantém o tamanho padrão. */
+  private medir(): void {
+    const el = this.$el
+    if (!(el instanceof HTMLElement) || el.clientWidth === 0) return
+    const cs = getComputedStyle(el)
+    const util = el.clientWidth - parseFloat(cs.paddingLeft || '0') - parseFloat(cs.paddingRight || '0')
+    const largura = Math.round(Math.min(LARGURA_MAX, Math.max(LARGURA_MIN, util)))
+    this.largura = largura
+    this.altura = largura < 480 ? ALTURA_COMPACTA : ALTURA_MAX
+  }
 
   get serieCarregada(): boolean {
     return this.serie !== null
@@ -131,7 +161,7 @@ export default class GraficoPeso extends Vue {
     return this.serie?.current ?? null
   }
   get calculo(): GraficoCalculado {
-    return calcularGrafico({ pontos: this.pontos, faixas: this.faixas, tipo: this.tipo, periodo: this.periodo, largura: this.LARGURA, altura: this.ALTURA })
+    return calcularGrafico({ pontos: this.pontos, faixas: this.faixas, tipo: this.tipo, periodo: this.periodo, largura: this.largura, altura: this.altura })
   }
   private formatar(v: number): string {
     const n = new Intl.NumberFormat('pt-BR', this.tipo === 'BCS' ? { maximumFractionDigits: 0 } : { maximumFractionDigits: 1 }).format(v)
@@ -162,7 +192,7 @@ export default class GraficoPeso extends Vue {
 
 <style scoped>
 .atual { display: flex; flex-direction: column; align-items: flex-end; }
-.atual-valor { font-size: 30px; line-height: 1.1; }
+.atual-valor { font-size: var(--fs-value-lg); line-height: 1.1; }
 .atual-apoio { font-size: var(--fs-small); color: var(--color-ink-3); }
 .controles { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
 .legenda { font-size: var(--fs-small); color: var(--color-ink-2); margin: 0 0 8px; }
@@ -179,7 +209,5 @@ export default class GraficoPeso extends Vue {
 .tabela { width: 100%; border-collapse: collapse; font-size: var(--fs-support); margin-top: 8px; }
 .tabela caption { text-align: left; font-weight: 700; padding-bottom: 6px; }
 .tabela th, .tabela td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--color-line); }
-@media (max-width: 899px) {
-  .grafico { min-height: 220px; }
-}
+@media (max-width: 899px) { .controles { gap: 8px; } }
 </style>

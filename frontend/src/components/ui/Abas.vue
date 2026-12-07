@@ -68,9 +68,14 @@ export default class Abas extends Vue {
 <style scoped>
 /* Padding/margem de 6px: o anel de foco (3px + offset 2px) não é cortado pela rolagem horizontal. */
 .lista { display: flex; gap: 6px; overflow-x: auto; padding: 6px; margin: -6px; scrollbar-width: thin; }
-.aba { flex: none; height: var(--tab-height); padding: 0 18px; border: 0; border-radius: 22px; background: transparent; color: var(--color-ink-2); font-size: 15px; font-weight: 400; white-space: nowrap; }
+.aba { flex: none; height: var(--tab-height); padding: 0 16px; border: 0; border-radius: calc(var(--tab-height) / 2); background: transparent; color: var(--color-ink-2); font-size: var(--fs-button); font-weight: 400; white-space: nowrap; }
 .aba:hover:not(.ativa) { background: var(--color-sand); }
 .aba.ativa { background: var(--color-ink); color: var(--color-on-ink); font-weight: 700; }
 .painel { margin-top: var(--space-6); outline-offset: 4px; }
-@media (max-width: 899px) { .aba { height: 48px; } }
+/* Mobile: alvo de toque de 44 px e a faixa rola na horizontal; a máscara na borda direita indica que há mais abas. */
+@media (max-width: 899px) {
+  .aba { height: var(--touch-min); }
+  .lista { scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 28px; }
+  .aba { scroll-snap-align: start; }
+}
 </style>

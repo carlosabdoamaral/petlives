@@ -322,7 +322,7 @@ export default class AbaReproducao extends Vue {
 .eventos { list-style: none; margin: 0; padding: 0; }
 .evento { padding: 16px 0; border-bottom: 1px solid var(--color-line); display: flex; flex-direction: column; gap: 6px; }
 .evento-topo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.evento-topo h3 { margin: 0; font-size: 18px; }
+.evento-topo h3 { margin: 0; font-size: var(--fs-lead); }
 .data { margin-left: auto; font-size: var(--fs-small); color: var(--color-ink-2); }
 .detalhe { margin: 0; font-size: var(--fs-body); }
 .filhos { display: flex; flex-wrap: wrap; gap: 8px 16px; list-style: none; margin: 0; padding: 0; }

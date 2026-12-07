@@ -29,10 +29,11 @@ export default class CabecalhoPagina extends Vue {
 </script>
 
 <style scoped>
-.cabecalho { display: flex; flex-direction: column; gap: 10px; }
-.linha { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
+.cabecalho { display: flex; flex-direction: column; gap: 8px; }
+.linha { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .titulos { min-width: 0; }
-.subtitulo { margin-top: 6px; font-size: var(--fs-lead); color: var(--color-ink-2); }
-.acoes { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
-@media (max-width: 899px) { h1 { font-size: 40px; } .acoes { width: 100%; overflow-x: auto; } .linha { align-items: stretch; flex-direction: column; gap: 14px; } }
+.subtitulo { margin-top: 4px; font-size: var(--fs-lead); color: var(--color-ink-2); }
+.acoes { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+/* Mobile: título menor vem do token --fs-h1; ações ocupam a linha toda e quebram em vez de rolar. */
+@media (max-width: 899px) { .acoes { width: 100%; } .acoes > :deep(*) { flex: 1 1 auto; } .linha { align-items: stretch; flex-direction: column; gap: 12px; } }
 </style>

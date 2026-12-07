@@ -65,7 +65,7 @@ export default class TabelaPesoTutor extends Vue {
 
 <style scoped>
 .peso { display: flex; flex-direction: column; gap: 14px; }
-.atual { margin: 0; font-size: 18px; }
+.atual { margin: 0; font-size: var(--fs-lead); }
 .grafico { width: 100%; height: 140px; background: var(--color-ground); border-radius: 18px; }
 .tabela { width: 100%; border-collapse: collapse; font-size: 15px; }
 .tabela th, .tabela td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--color-sand); }

@@ -2,8 +2,10 @@
   <div class="pagina">
     <CabecalhoPagina :titulo="titulo" :subtitulo="subtitulo">
       <template #acoes>
-        <FiltroSelect rotulo="Local" :opcoes="opcoesLocal" :model-value="estado.local" @update:model-value="(v: string) => mudarFiltro('local', v)" />
-        <FiltroSelect rotulo="Espécie" :opcoes="opcoesEspecie" :model-value="estado.especie" @update:model-value="(v: string) => mudarFiltro('especie', v)" />
+        <GrupoFiltros :ativos="[estado.local, estado.especie].filter(Boolean).length">
+          <FiltroSelect rotulo="Local" :opcoes="opcoesLocal" :model-value="estado.local" @update:model-value="(v: string) => mudarFiltro('local', v)" />
+          <FiltroSelect rotulo="Espécie" :opcoes="opcoesEspecie" :model-value="estado.especie" @update:model-value="(v: string) => mudarFiltro('especie', v)" />
+        </GrupoFiltros>
       </template>
     </CabecalhoPagina>
 
@@ -111,6 +113,7 @@ import StatusPrazo from '@/components/agenda/StatusPrazo.vue'
 import LinhaAlerta from '@/components/alertas/LinhaAlerta.vue'
 import ModalDescartarAlerta from '@/components/alertas/ModalDescartarAlerta.vue'
 import FiltroSelect from '@/components/filtros/FiltroSelect.vue'
+import GrupoFiltros from '@/components/filtros/GrupoFiltros.vue'
 import BotaoPl from '@/components/ui/BotaoPl.vue'
 import CabecalhoPagina from '@/components/ui/CabecalhoPagina.vue'
 import Carregando from '@/components/ui/Carregando.vue'
@@ -151,7 +154,7 @@ const textoQuery = (v: unknown): string => (typeof v === 'string' ? v : Array.is
  */
 @Component({
   components: {
-    RouterLink, StatusPrazo, LinhaAlerta, ModalDescartarAlerta, FiltroSelect, BotaoPl, CabecalhoPagina, Carregando, Cartao, CartaoResumo,
+    RouterLink, StatusPrazo, LinhaAlerta, ModalDescartarAlerta, FiltroSelect, GrupoFiltros, BotaoPl, CabecalhoPagina, Carregando, Cartao, CartaoResumo,
     ControleSegmentado, EstadoErro, EstadoVazio, FaixaAviso, ListaCarregarMais,
   },
 })
@@ -313,7 +316,7 @@ export default class PainelView extends Vue {
 .item-apoio { font-size: var(--fs-small); color: var(--color-ink-3); }
 .item-data { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .aderencia { display: flex; align-items: center; gap: 16px; margin: 4px 0 12px; }
-.aderencia-valor { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); font-size: 56px; line-height: 1; font-variant-numeric: tabular-nums; }
+.aderencia-valor { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); font-size: var(--fs-value-xl); line-height: 1; font-variant-numeric: tabular-nums; }
 .aderencia-texto { font-size: 15px; color: var(--color-ink-2); }
 .pendentes { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
 </style>

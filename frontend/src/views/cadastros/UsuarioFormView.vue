@@ -324,6 +324,6 @@ export default class UsuarioFormView extends Vue {
 .valor { font-size: var(--fs-body); font-weight: 700; }
 .secao-vinculos { display: flex; flex-direction: column; gap: 16px; }
 .titulo-secao { font-size: var(--fs-h2); }
-.subtitulo { font-size: 18px; font-weight: 700; }
+.subtitulo { font-size: var(--fs-lead); font-weight: 700; }
 .tutor { display: flex; flex-direction: column; gap: 12px; padding-top: 8px; }
 </style>

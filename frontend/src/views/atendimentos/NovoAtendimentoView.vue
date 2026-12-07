@@ -838,7 +838,7 @@ export default class NovoAtendimentoView extends Vue {
 </script>
 
 <style scoped>
-.dados-gerais { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; padding-bottom: 8px; }
+.dados-gerais { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 16px; padding-bottom: 8px; }
 .grade { display: grid; grid-template-columns: 1fr; gap: var(--grid-gap); align-items: start; }
 @media (min-width: 1200px) { .grade { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
 .coluna { display: flex; flex-direction: column; gap: var(--grid-gap); min-width: 0; }

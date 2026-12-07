@@ -58,10 +58,10 @@ export default class Contador extends Vue {
 .texto { display: flex; flex-direction: column; min-width: 0; }
 .rotulo { font-size: var(--fs-lead); font-weight: 700; }
 .apoio { font-size: var(--fs-small); color: var(--color-ink-3); }
-.comandos { display: flex; align-items: center; gap: 14px; }
+.comandos { display: flex; align-items: center; gap: 10px; flex: none; }
 .redondo { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: var(--color-sand); color: var(--color-ink); }
-.t-48 { width: 48px; height: 48px; }
-.t-56 { width: 56px; height: 56px; }
+.t-48 { width: 44px; height: 44px; }
+.t-56 { width: 48px; height: 48px; }
 .redondo[aria-disabled='true'] { color: var(--color-ink-3); cursor: not-allowed; }
 .valor { min-width: 36px; text-align: center; font-family: var(--font-display); font-weight: var(--display-weight); font-size: var(--fs-value-lg); line-height: 1; font-variant-numeric: tabular-nums; }
 </style>

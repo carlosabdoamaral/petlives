@@ -30,10 +30,10 @@ export default class CartaoAcesso extends Vue {
 </script>
 
 <style scoped>
-.acesso { min-height: 100vh; display: flex; justify-content: center; padding: 32px 16px; background: var(--color-ground); }
+.acesso { min-height: 100vh; display: flex; justify-content: center; padding: 24px 16px; background: var(--color-ground); }
 .coluna { width: 100%; max-width: 440px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
 .logo { height: auto; max-width: 190px; }
-.cartao { width: 100%; background: var(--color-surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 32px; display: flex; flex-direction: column; gap: 20px; }
-.cartao h1 { font-size: 30px; line-height: 1.15; }
+.cartao { width: 100%; background: var(--color-surface); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.cartao h1 { font-size: var(--fs-modal-title); line-height: 1.15; }
 .apoio-titulo { margin-top: -10px; color: var(--color-ink-2); font-size: 15px; }
 </style>

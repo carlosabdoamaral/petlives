@@ -68,9 +68,9 @@ export default class ArvoreGenealogia extends Vue {
 
 <style scoped>
 .arvore-wrap { overflow-x: auto; padding: 6px; margin: -6px; }
-.arvore { display: grid; gap: 12px 28px; min-width: 760px; }
+.arvore { display: grid; gap: 10px 20px; min-width: 640px; }
 .celula { display: flex; align-items: center; min-width: 0; }
-.no { position: relative; display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: 64px; padding: 10px 14px; border-radius: 16px; background: var(--color-sand); color: var(--color-ink); text-decoration: none; box-shadow: var(--shadow-hairline); }
+.no { position: relative; display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: 56px; padding: 8px 12px; border-radius: 14px; background: var(--color-sand); color: var(--color-ink); text-decoration: none; box-shadow: var(--shadow-hairline); }
 a.no:hover { background: var(--color-pine-light); }
 a.no:focus-visible { outline: 3px solid var(--color-pine); outline-offset: 2px; }
 .no.raiz { background: var(--color-pine-light); }

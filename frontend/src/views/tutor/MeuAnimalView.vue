@@ -290,7 +290,7 @@ export default class MeuAnimalView extends Vue {
 .titulo { margin: 0 0 10px; font-family: var(--font-display); font-weight: var(--display-weight); font-size: 22px; }
 .apoio { margin: 0 0 10px; color: var(--color-ink-2); }
 .itens-plano { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
-.dados { margin: 0 0 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px 24px; }
+.dados { margin: 0 0 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 14px 24px; }
 .dados dt { font-size: 13px; font-weight: 700; color: var(--color-ink-2); }
 .dados dd { margin: 2px 0 0; font-size: 17px; }
 </style>

@@ -171,12 +171,12 @@ export default class ContadorBatidas extends Vue {
 .contador > :first-child { align-self: stretch; }
 .cronometro { margin: 0; font-size: var(--fs-kpi); line-height: 1; }
 .toque {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 168px; height: 168px; padding: 12px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 148px; height: 148px; padding: 12px;
   border: 0; border-radius: 50%; background: var(--color-pine); color: var(--color-on-ink); text-align: center;
 }
 .toque:active { transform: scale(0.97); }
 .toque.encerrada { background: var(--color-ink-3); }
-.numero { font-size: 64px; line-height: 1; }
+.numero { font-size: var(--fs-value-xl); line-height: 1; }
 .legenda { font-size: 14px; font-weight: 700; line-height: 1.2; max-width: 130px; }
 .projecao { min-height: 24px; text-align: center; font-size: var(--fs-body); color: var(--color-ink-2); }
 .aguarde { margin: 0; font-size: var(--fs-support); color: var(--color-ink-2); text-align: center; }

@@ -55,7 +55,7 @@ export default class IndicadorSincronizacao extends Vue {
 </script>
 
 <style scoped>
-.indicador { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 12px 16px; border-radius: var(--radius-sync); }
+.indicador { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 16px; border-radius: var(--radius-sync); }
 .offline { background: var(--color-offline-bg); color: var(--color-offline); }
 .sincronizando, .sincronizado { background: var(--color-pine-light); color: var(--color-pine-dark); }
 .conflito { background: var(--color-warning-bg); color: var(--color-warning); }

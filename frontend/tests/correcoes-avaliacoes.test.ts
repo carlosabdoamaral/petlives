@@ -296,3 +296,75 @@ describe('AvaliacaoAmbientalView: perfis', () => {
     expect(w!.findAll('a').some((a) => a.attributes('href') === '/avaliacoes-ambientais')).toBe(false)
   })
 })
+
+describe('AvaliacaoAmbientalView: correção R6 ponta a ponta', () => {
+  const item = { id: 'i1', code: 'C1', groupLabel: 'Abrigo', label: 'Cobertura', critical: false, displayOrder: 1 }
+  const vigente = avaliacao('as1', '2026-09-20T10:00:00Z', { items: [{ checklistItem: item, rating: 'ADEQUATE', note: null }] })
+
+  it('"Salvar correção" só habilita com motivo válido e o POST leva os itens do checklist e o correctionReason', async () => {
+    const { chamadas } = simularApi((c) => {
+      if (c.metodo === 'POST') return { ...vigente, id: 'as2', previousVersionId: 'as1', corrected: true }
+      if (c.caminho.endsWith('/catalogs')) return { environmentChecklistItems: [item] }
+      if (c.caminho.endsWith('/addresses')) return pagina([{ id: 'e1', companyId: 'c1', name: 'Fazenda Sol', status: 'ACTIVE', type: 'FARM', city: 'Tubarão', state: 'SC', country: 'BR' }])
+      if (c.caminho.endsWith('/environment-assessments')) return pagina([vigente])
+      return undefined
+    })
+    entrarComo('VET')
+    const router = criarRouter(createMemoryHistory())
+    await router.push('/cadastros/empresas/c1/enderecos/e1/avaliacao')
+    await router.isReady()
+    w = mount(AvaliacaoAmbientalView, { global: { plugins: [router] }, attachTo: document.body })
+    await flushPromises()
+
+    await w.findAll('button').find((b) => b.text() === 'Corrigir')!.trigger('click')
+    await flushPromises()
+    expect(desabilitado()).toBe(true)
+    await escreverMotivo('abcd')
+    expect(desabilitado()).toBe(true)
+    await escreverMotivo('nota lançada no item errado')
+    expect(desabilitado()).toBe(false)
+    salvar().click()
+    await flushPromises()
+
+    const post = chamadas.find((c) => c.metodo === 'POST')!
+    expect(post.caminho).toBe('/web/v1/environment-assessments/as1/corrections')
+    expect(post.corpo).toMatchObject({ addressId: 'e1', eventAt: '2026-09-20T10:00:00Z', items: [{ checklistItemId: 'i1', rating: 'ADEQUATE' }], correctionReason: 'nota lançada no item errado' })
+  })
+})
+
+describe('MeuAnimalView: R5 do Tutor só nas próprias marcações', () => {
+  const ocorrenciaDe = (planItemId: string, sourceDevice: 'TUTOR_PORTAL' | 'WEB_PORTAL'): FeedingOccurrence => ({
+    ...ocorrencia,
+    planItemId,
+    food: { id: planItemId, name: sourceDevice === 'TUTOR_PORTAL' ? 'Ração do tutor' : 'Ração da clínica' },
+    execution: { ...ocorrencia.execution!, id: `x-${planItemId}`, planItemId, authorship: { ...autoria, sourceDevice } },
+  })
+
+  it('mostra "Corrigir" só na marcação do portal do tutor e posta em /feeding-executions/{id}/corrections', async () => {
+    const { chamadas } = simularApi((c) => {
+      if (c.metodo === 'POST') return { ...ocorrencia.execution, id: 'x-novo' }
+      if (c.caminho.endsWith('/animals/a1')) return { id: 'a1', name: 'Thor', species: { id: 's1', code: 'DOG', name: 'Cão' }, breed: null, breedKind: 'UNDEFINED', sex: 'MALE', birthDate: null, birthDateEstimated: false, ageMonths: 30, address: { id: 'e1', name: 'Casa', companyId: 'c1' }, status: 'ACTIVE', validated: true, version: 1, coat: { color: null, pattern: null, hairType: null, markingsDescription: null }, identifiers: [] }
+      if (c.caminho.endsWith('/feeding-plans')) return pagina([{ id: 'pl1', animal: animalRef(), status: 'ACTIVE', currentVersion: { id: 'pv1', versionNumber: 1, validFrom: '2026-09-01', validTo: null, effectiveValidTo: null, goal: 'Manutenção', instructions: null, items: [] } }])
+      if (c.caminho.endsWith('/feeding-plans/pl1/occurrences')) return pagina([ocorrenciaDe('p1', 'TUTOR_PORTAL'), ocorrenciaDe('p2', 'WEB_PORTAL')])
+      return undefined
+    })
+    entrarComo('TUTOR')
+    const router = criarRouter(createMemoryHistory())
+    await router.push('/meus-animais/a1?aba=alimentacao')
+    await router.isReady()
+    const { default: MeuAnimalView } = await import('@/views/tutor/MeuAnimalView.vue')
+    w = mount(MeuAnimalView, { global: { plugins: [router] }, attachTo: document.body })
+    await flushPromises()
+
+    expect(w.findAll('button').filter((b) => b.text() === 'Corrigir')).toHaveLength(1)
+    expect(w.text()).toContain('Registrada pela clínica.')
+    await w.findAll('button').find((b) => b.text() === 'Corrigir')!.trigger('click')
+    await flushPromises()
+    await escreverMotivo('marquei a refeição errada')
+    salvar().click()
+    await flushPromises()
+    const post = chamadas.find((c) => c.metodo === 'POST')!
+    expect(post.caminho).toBe('/web/v1/feeding-executions/x-p1/corrections')
+    expect(post.corpo).toMatchObject({ planItemId: 'p1', correctionReason: 'marquei a refeição errada' })
+  })
+})

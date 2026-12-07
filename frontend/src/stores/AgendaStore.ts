@@ -1,6 +1,7 @@
 import { reactive } from 'vue'
 import { aoSair, ProblemaApi } from '@/services/api'
-import { obterAderencia, paginadorExecucoesPendentes, paginadorPartos, paginadorVacinas } from '@/services/agenda'
+import { paginadorExecucoesPendentes, paginadorPartos, paginadorVacinas } from '@/services/agenda'
+import { obterAderencia } from '@/services/planoAlimentar'
 import { listarEspecies, listarLocais } from '@/services/filtros'
 import type { AdherenceResponse } from '@/types/agenda'
 import type { AddressRef } from '@/types/api'

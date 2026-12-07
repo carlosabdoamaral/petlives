@@ -20,33 +20,32 @@
           :pode-tratar="sessao.pode('alerta.tratar')"
           :carregando="carregandoAlertas"
           :erro="erroAlertas"
-          :ocupado-id="ocupadoId"
+          :ocupados="ocupados"
           :colapsavel="estreita"
           @reconhecer="reconhecer"
-          @resolver="abrirAcao($event, 'resolver')"
-          @descartar="abrirAcao($event, 'descartar')"
+          @resolver="resolver"
+          @descartar="abrirDescarte"
           @repetir="carregarAlertas"
         />
 
         <Abas class="abas" :abas="abas" :model-value="aba" rotulo="Seções da ficha do animal" @update:model-value="trocarAba">
           <AbaHistorico v-if="aba === 'historico'" :key="`h-${animal.id}`" :animal="animal" :pode-corrigir="sessao.pode('registro.corrigir')" @alertas-mudaram="alertasMudaram" />
-          <AbaVacinas v-else-if="aba === 'vacinas'" :key="`v-${animal.id}`" :animal="animal" :pode-registrar="sessao.pode('vacina.registrar')" />
-          <AbaReproducao v-else-if="aba === 'reproducao'" :key="`r-${animal.id}`" :animal="animal" :pode-registrar="sessao.pode('reproducao.registrar')" />
-          <AbaPlanoAlimentar v-else-if="aba === 'plano-alimentar'" :key="`p-${animal.id}`" :animal="animal" :pode-prescrever="sessao.pode('plano.prescrever')" :pode-marcar="sessao.pode('plano.marcarExecucao')" />
+          <AbaVacinas v-else-if="aba === 'vacinas'" :key="`v-${animal.id}`" :animal="animal" :pode-registrar="sessao.pode('vacina.registrar')" :pode-corrigir="sessao.pode('registro.corrigir')" />
+          <AbaReproducao v-else-if="aba === 'reproducao'" :key="`r-${animal.id}`" :animal="animal" :pode-registrar="sessao.pode('reproducao.registrar')" :pode-corrigir="sessao.pode('registro.corrigir')" />
+          <AbaPlanoAlimentar v-else-if="aba === 'plano-alimentar'" :key="`p-${animal.id}`" :animal="animal" :pode-prescrever="sessao.pode('plano.prescrever')" :pode-marcar="sessao.pode('plano.marcarExecucao')" :pode-corrigir="sessao.pode('registro.corrigir')" />
           <AbaGenealogia v-else-if="aba === 'genealogia'" :key="`g-${animal.id}`" :animal="animal" />
         </Abas>
       </div>
     </template>
 
-    <ModalAlerta
-      v-if="acao"
-      :alerta="acao.alerta"
-      :modo="acao.modo"
+    <ModalDescartarAlerta
+      v-if="descartando"
+      :alerta="descartando"
       :motivos="motivos"
-      :salvando="salvandoAcao"
-      :erro="erroAcao"
-      @fechar="fecharAcao"
-      @confirmar="confirmarAcao"
+      :salvando="salvandoDescarte"
+      :erro="erroDescarte"
+      @fechar="fecharDescarte"
+      @confirmar="confirmarDescarte"
     />
   </div>
 </template>
@@ -56,7 +55,7 @@ import { Component, Vue, Watch } from 'vue-facing-decorator'
 import { RouterLink } from 'vue-router'
 import AlertasAnimal from '@/components/animal/AlertasAnimal.vue'
 import CabecalhoAnimal from '@/components/animal/CabecalhoAnimal.vue'
-import ModalAlerta from '@/components/animal/ModalAlerta.vue'
+import ModalDescartarAlerta from '@/components/alertas/ModalDescartarAlerta.vue'
 import Abas from '@/components/ui/Abas.vue'
 import Carregando from '@/components/ui/Carregando.vue'
 import EstadoErro from '@/components/ui/EstadoErro.vue'
@@ -67,28 +66,25 @@ import AbaPlanoAlimentar from './abas/AbaPlanoAlimentar.vue'
 import AbaGenealogia from './abas/AbaGenealogia.vue'
 import { ProblemaApi, mensagemDeErro } from '@/services/api'
 import { obterAnimal } from '@/services/animais'
-import { descartarAlerta, listarAlertasAtivosDoAnimal, reconhecerAlerta, resolverAlerta } from '@/services/registroClinico'
+import { descartarAlerta, listarAlertasAtivosDoAnimal, reconhecerAlerta, resolverAlerta } from '@/services/alertas'
 import { CatalogoStore } from '@/stores/CatalogoStore'
 import { LayoutStore } from '@/stores/LayoutStore'
 import { SessaoStore } from '@/stores/SessaoStore'
 import type { AnimalDetail } from '@/types/animal'
-import type { AlertDto } from '@/types/clinico'
+import type { AlertDto, DadosDescarte } from '@/types/alertaDto'
 import type { MotivoDescarte } from '@/types/catalogo'
 import { PESO_SEVERIDADE } from '@/types/alerta'
 import { ABAS_FICHA, abaDaQuery, type ChaveAbaFicha } from '@/utils/fichaAbas'
-
-interface AcaoAlerta {
-  alerta: AlertDto
-  modo: 'resolver' | 'descartar'
-}
 
 /**
  * Ficha do animal (telas 3A/3B, `/animais/:id`): cabeçalho, abas sincronizadas com `?aba=` (router.replace),
  * aside "Alertas ativos" (Admin, Vet e Observador) e as abas Histórico, Vacinas, Reprodução, Plano alimentar e Genealogia.
  * O Observador nunca recebe o tutor (o backend omite; `tutorRedacted`): o cabeçalho esconde o campo.
  * Abaixo de 900 px o aside sobe para antes das abas e fica recolhível.
+ * Ações de alerta (L4 a L6) com interface otimista, como no Painel: Reconhecer marca a linha na hora; Resolver e Descartar
+ * a retiram; se o servidor recusar, a linha volta e um aviso explica. 409 recarrega a lista; erro do descarte fica no modal.
  */
-@Component({ components: { RouterLink, AlertasAnimal, CabecalhoAnimal, ModalAlerta, Abas, Carregando, EstadoErro, AbaHistorico, AbaVacinas, AbaReproducao, AbaPlanoAlimentar, AbaGenealogia } })
+@Component({ components: { RouterLink, AlertasAnimal, CabecalhoAnimal, ModalDescartarAlerta, Abas, Carregando, EstadoErro, AbaHistorico, AbaVacinas, AbaReproducao, AbaPlanoAlimentar, AbaGenealogia } })
 export default class FichaAnimalView extends Vue {
   readonly sessao = SessaoStore.instancia
   readonly catalogo = CatalogoStore.instancia
@@ -103,10 +99,11 @@ export default class FichaAnimalView extends Vue {
   alertas: AlertDto[] = []
   carregandoAlertas = false
   erroAlertas = ''
-  ocupadoId: string | null = null
-  acao: AcaoAlerta | null = null
-  salvandoAcao = false
-  erroAcao = ''
+  /** Ids de alertas com ação em andamento (linhas desativadas). */
+  ocupados: string[] = []
+  descartando: AlertDto | null = null
+  salvandoDescarte = false
+  erroDescarte = ''
 
   estreita = false
   private consulta: MediaQueryList | null = null
@@ -121,7 +118,7 @@ export default class FichaAnimalView extends Vue {
     return this.sessao.pode('alerta.ver')
   }
   get motivos(): MotivoDescarte[] {
-    return this.catalogo.dados?.dismissReasons ?? []
+    return [...(this.catalogo.dados?.dismissReasons ?? [])].sort((a, b) => a.displayOrder - b.displayOrder)
   }
 
   async mounted(): Promise<void> {
@@ -201,49 +198,70 @@ export default class FichaAnimalView extends Vue {
     await Promise.all([this.carregarAlertas(), this.atualizarAnimalSilencioso()])
   }
 
-  async reconhecer(a: AlertDto): Promise<void> {
-    this.ocupadoId = a.id
-    try {
-      await reconhecerAlerta(a.id, a.version)
-      this.layout.mostrarAviso('Alerta reconhecido.')
-      await this.alertasMudaram()
-    } catch (e) {
-      this.erroAlertas = mensagemDeErro(e)
-    } finally {
-      this.ocupadoId = null
+  /** Aplica o efeito otimista, chama o serviço e, se falhar, desfaz. Devolve a mensagem de erro (ou '' se deu certo). */
+  private async executar(a: AlertDto, modo: 'atualizar' | 'remover', novoEstado: AlertDto['state'], chamar: () => Promise<AlertDto>, aviso: string, erroNoModal: boolean): Promise<string> {
+    if (this.ocupados.includes(a.id)) return 'Já existe uma ação em andamento para este alerta.'
+    const indice = this.alertas.findIndex((x) => x.id === a.id)
+    const anterior: AlertDto | null = indice >= 0 ? { ...this.alertas[indice] } : null
+    if (indice >= 0) {
+      if (modo === 'remover') this.alertas.splice(indice, 1)
+      else this.alertas[indice] = { ...this.alertas[indice], state: novoEstado }
     }
-  }
-
-  async abrirAcao(a: AlertDto, modo: 'resolver' | 'descartar'): Promise<void> {
-    this.erroAcao = ''
-    if (modo === 'descartar') await this.catalogo.carregar()
-    this.acao = { alerta: a, modo }
-  }
-
-  fecharAcao(): void {
-    if (!this.salvandoAcao) this.acao = null
-  }
-
-  async confirmarAcao(dados: { reasonCode: string; note: string }): Promise<void> {
-    const a = this.acao
-    if (!a || this.salvandoAcao) return
-    this.salvandoAcao = true
-    this.erroAcao = ''
+    this.ocupados.push(a.id)
     try {
-      if (a.modo === 'resolver') {
-        await resolverAlerta(a.alerta.id, dados.note || undefined)
-        this.layout.mostrarAviso('Alerta resolvido.')
-      } else {
-        await descartarAlerta(a.alerta.id, { reasonCode: dados.reasonCode, note: dados.note || undefined })
-        this.layout.mostrarAviso('Alerta descartado. O descarte ficou na auditoria.')
+      const atualizado = await chamar()
+      if (modo === 'atualizar') {
+        const i = this.alertas.findIndex((x) => x.id === a.id)
+        if (i >= 0) this.alertas[i] = atualizado
       }
-      this.acao = null
-      await this.alertasMudaram()
+      this.layout.mostrarAviso(aviso)
+      void this.atualizarAnimalSilencioso()
+      return ''
     } catch (e) {
-      this.erroAcao = mensagemDeErro(e)
+      const mensagem = mensagemDeErro(e)
+      if (e instanceof ProblemaApi && e.status === 409) {
+        // Outra pessoa já agiu: a lista volta a refletir o servidor.
+        void this.carregarAlertas()
+        void this.atualizarAnimalSilencioso()
+      } else if (anterior) {
+        const i = modo === 'remover' ? -1 : this.alertas.findIndex((x) => x.id === a.id)
+        if (modo === 'remover') this.alertas.splice(Math.min(indice, this.alertas.length), 0, anterior)
+        else if (i >= 0) this.alertas[i] = anterior
+      }
+      if (!erroNoModal || (e instanceof ProblemaApi && e.status === 409)) this.layout.mostrarAviso(mensagem)
+      return mensagem
     } finally {
-      this.salvandoAcao = false
+      this.ocupados = this.ocupados.filter((id) => id !== a.id)
     }
+  }
+
+  async reconhecer(a: AlertDto): Promise<void> {
+    await this.executar(a, 'atualizar', 'ACKNOWLEDGED', () => reconhecerAlerta(a.id, a.version), 'Alerta reconhecido.', false)
+  }
+
+  async resolver(a: AlertDto, nota: string): Promise<void> {
+    await this.executar(a, 'remover', 'RESOLVED', () => resolverAlerta(a.id, nota || undefined, a.version), 'Alerta resolvido.', false)
+  }
+
+  async abrirDescarte(a: AlertDto): Promise<void> {
+    this.erroDescarte = ''
+    await this.catalogo.carregar()
+    this.descartando = a
+  }
+
+  fecharDescarte(): void {
+    if (!this.salvandoDescarte) this.descartando = null
+  }
+
+  async confirmarDescarte(dados: DadosDescarte): Promise<void> {
+    const a = this.descartando
+    if (!a || this.salvandoDescarte) return
+    this.salvandoDescarte = true
+    this.erroDescarte = ''
+    const erro = await this.executar(a, 'remover', 'DISMISSED', () => descartarAlerta(a.id, dados.reasonCode, dados.note || undefined, a.version), 'Alerta descartado. O descarte ficou na auditoria.', true)
+    this.salvandoDescarte = false
+    if (erro) this.erroDescarte = erro
+    else this.descartando = null
   }
 }
 </script>

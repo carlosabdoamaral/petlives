@@ -1,9 +1,14 @@
 /** Plano alimentar (contratos §7.6). */
 import type { AnimalRef, AuthorRef, Authorship } from './api'
+import type { AdherenceResponse } from './agenda'
+
+/** F7: uma só definição, em `agenda.ts` (com `byAnimal` opcional). */
+export type { AdherenceResponse }
 
 export type FeedingGoal = 'MAINTENANCE' | 'WEIGHT_GAIN' | 'WEIGHT_LOSS' | 'RECOVERY' | 'GROWTH' | 'GESTATION_LACTATION' | 'OTHER'
 export type UnidadeAlimento = 'g' | 'kg' | 'mL'
 export type EstadoOcorrencia = 'PENDING' | 'LATE' | 'DONE' | 'PARTIAL' | 'NOT_DONE'
+export type StatusExecucao = 'DONE' | 'PARTIAL' | 'NOT_DONE'
 
 export interface FeedingPlanVersionInput {
   id?: string
@@ -49,7 +54,7 @@ export interface FeedingExecutionDto {
   id: string
   planItemId: string
   scheduledAt: string
-  status: string
+  status: StatusExecucao
   actualQuantity: number | null
   notDoneReason: string | null
   authorship: Authorship
@@ -75,20 +80,12 @@ export interface FeedingExecutionCreateRequest {
   id?: string
   planItemId: string
   scheduledAt: string
-  status: 'DONE' | 'PARTIAL' | 'NOT_DONE'
+  status: StatusExecucao
   actualQuantity?: number
   notDoneReason?: string
   eventAt: string
   recordedAt?: string
 }
 
-export interface AdherenceResponse {
-  from: string
-  to: string
-  expected: number
-  done: number
-  partial: number
-  notDone: number
-  missing: number
-  adherencePercent: number
-}
+/** R5: corpo da criação + `correctionReason` (5 a 500 caracteres). */
+export type FeedingExecutionCorrectionRequest = FeedingExecutionCreateRequest & { correctionReason: string }

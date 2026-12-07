@@ -49,8 +49,10 @@
               <span class="marca" :class="`s-${o.state.toLowerCase()}`" aria-hidden="true"><Icone :nome="iconeEstado(o)" :tamanho="18" /></span>
               <div class="textos">
                 <span class="rotulo">{{ rotuloOcorrencia(o) }}</span>
-                <span class="estado" :class="`e-${o.state.toLowerCase()}`">{{ textoOcorrencia(o) }}</span>
+                <span class="estado" :class="`e-${o.state.toLowerCase()}`">{{ textoOcorrencia(o) }}<SeloCorrigida v-if="o.execution && o.execution.corrected" class="selo-corrigida" /></span>
+                <span v-if="o.execution && o.execution.corrected && o.execution.correctionReason" class="estado motivo">Motivo da correção: {{ o.execution.correctionReason }}</span>
               </div>
+              <BotaoPl v-if="podeCorrigir && o.execution" variante="texto" :tamanho="40" :aria-label="`Corrigir marcação de ${rotuloOcorrencia(o)}`" @click="abrirCorrecao(o)">Corrigir</BotaoPl>
               <div v-if="podeMarcar && ocorrenciaAberta(o)" class="marcar">
                 <BotaoPl variante="tonal" :tamanho="40" :desabilitado="gravando" @click="marcar(o, 'DONE')">Feito</BotaoPl>
                 <BotaoPl variante="neutra" :tamanho="40" :desabilitado="gravando" @click="abrirCampo(o, 'PARTIAL')">Parcial</BotaoPl>
@@ -69,6 +71,8 @@
         </ul>
       </Cartao>
     </template>
+
+    <ModalCorrigirExecucao v-if="corrigindo" :ocorrencia="corrigindo" :nome-animal="animal.name" :salvando="salvandoCorrecao" :erro="erroCorrecao" @fechar="fecharCorrecao" @confirmar="salvarCorrecao" />
 
     <PainelLateral v-if="aberto" :titulo="plano ? 'Nova versão do plano' : 'Criar plano alimentar'" :contexto="animal.name" :permite-fechar="!salvando" @fechar="fechar">
       <form class="form" novalidate @submit.prevent="salvar">
@@ -103,7 +107,9 @@
 
 <script lang="ts">
 import { Component, Prop, Vue } from 'vue-facing-decorator'
+import ModalCorrigirExecucao from '@/components/animal/ModalCorrigirExecucao.vue'
 import Cartao from '@/components/ui/Cartao.vue'
+import SeloCorrigida from '@/components/ui/SeloCorrigida.vue'
 import BotaoPl from '@/components/ui/BotaoPl.vue'
 import Carregando from '@/components/ui/Carregando.vue'
 import EstadoErro from '@/components/ui/EstadoErro.vue'
@@ -115,11 +121,11 @@ import CampoSelect from '@/components/ui/CampoSelect.vue'
 import CampoTexto from '@/components/ui/CampoTexto.vue'
 import CampoArea from '@/components/ui/CampoArea.vue'
 import { mensagemDeErro } from '@/services/api'
-import { criarPlano, criarVersaoDoPlano, listarOcorrencias, listarPlanosDoAnimal, marcarExecucao, obterAderencia } from '@/services/planoAlimentar'
+import { corrigirExecucao, criarPlano, criarVersaoDoPlano, listarOcorrencias, listarPlanosDoAnimal, marcarExecucao, obterAderencia } from '@/services/planoAlimentar'
 import { CatalogoStore } from '@/stores/CatalogoStore'
 import { LayoutStore } from '@/stores/LayoutStore'
 import type { AnimalDetail } from '@/types/animal'
-import type { AdherenceResponse, FeedingOccurrence, FeedingPlanDto, FeedingPlanVersionDto } from '@/types/planoAlimentar'
+import type { AdherenceResponse, FeedingExecutionCorrectionRequest, FeedingOccurrence, FeedingPlanDto, FeedingPlanVersionDto } from '@/types/planoAlimentar'
 import type { OpcaoUi } from '@/types/ui'
 import type { NomeIcone } from '@/data/icones'
 import { nomeDoAutor } from '@/utils/afericao'
@@ -138,11 +144,13 @@ interface CampoAberto {
  * Aba "Plano alimentar": versão vigente (F2), aderência (F7), execuções de hoje (F5) com marcação feito/parcial/não feito
  * (F6) e nova versão (F4, só Veterinário; F1 se ainda não há plano). Versão nova nunca edita a vigente.
  */
-@Component({ components: { Cartao, BotaoPl, Carregando, EstadoErro, EstadoVazio, FaixaAviso, Icone, PainelLateral, CampoSelect, CampoTexto, CampoArea } })
+@Component({ components: { ModalCorrigirExecucao, SeloCorrigida, Cartao, BotaoPl, Carregando, EstadoErro, EstadoVazio, FaixaAviso, Icone, PainelLateral, CampoSelect, CampoTexto, CampoArea } })
 export default class AbaPlanoAlimentar extends Vue {
   @Prop({ required: true }) readonly animal!: AnimalDetail
   @Prop({ type: Boolean, default: false }) readonly podePrescrever!: boolean
   @Prop({ type: Boolean, default: false }) readonly podeMarcar!: boolean
+  /** Mostra "Corrigir" nas execuções já marcadas (R5): Veterinário e Admin. */
+  @Prop({ type: Boolean, default: false }) readonly podeCorrigir!: boolean
 
   readonly catalogo = CatalogoStore.instancia
   readonly layout = LayoutStore.instancia
@@ -168,6 +176,10 @@ export default class AbaPlanoAlimentar extends Vue {
   erros: Record<string, string> = {}
   form: FormVersao = formVersaoVazio()
   private idPendente: string | null = null
+
+  corrigindo: FeedingOccurrence | null = null
+  salvandoCorrecao = false
+  erroCorrecao = ''
 
   readonly opcoesObjetivo: OpcaoUi[] = Object.entries(ROTULO_OBJETIVO).map(([valor, rotulo]) => ({ valor, rotulo }))
   readonly opcoesUnidade: OpcaoUi[] = [
@@ -237,7 +249,7 @@ export default class AbaPlanoAlimentar extends Vue {
   private async carregarDoDia(): Promise<void> {
     const plano = this.plano
     if (!plano) return
-    const [oc, ad] = await Promise.allSettled([listarOcorrencias(plano.id), obterAderencia(this.animal.id)])
+    const [oc, ad] = await Promise.allSettled([listarOcorrencias(plano.id), obterAderencia({ animalId: this.animal.id })])
     if (oc.status === 'rejected') throw oc.reason
     this.ocorrencias = [...oc.value].sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt))
     if (ad.status === 'fulfilled') {
@@ -290,6 +302,34 @@ export default class AbaPlanoAlimentar extends Vue {
         return
       }
       if (await this.enviarExecucao(o, 'NOT_DONE', { notDoneReason: c.texto.trim() })) this.campoAberto = null
+    }
+  }
+
+  // ---------------------------------------------------------------- correção (R5)
+
+  abrirCorrecao(o: FeedingOccurrence): void {
+    this.erroCorrecao = ''
+    this.corrigindo = o
+  }
+  fecharCorrecao(): void {
+    if (!this.salvandoCorrecao) this.corrigindo = null
+  }
+
+  /** R5: nova versão da execução; a marcação anterior fica preservada no servidor. */
+  async salvarCorrecao(corpo: FeedingExecutionCorrectionRequest): Promise<void> {
+    const o = this.corrigindo
+    if (!o?.execution || this.salvandoCorrecao) return
+    this.salvandoCorrecao = true
+    this.erroCorrecao = ''
+    try {
+      await corrigirExecucao(o.execution.id, corpo)
+      this.corrigindo = null
+      this.layout.mostrarAviso('Correção salva. A marcação anterior foi preservada.')
+      await this.carregarDoDia()
+    } catch (e) {
+      this.erroCorrecao = mensagemDeErro(e)
+    } finally {
+      this.salvandoCorrecao = false
     }
   }
 
@@ -353,6 +393,8 @@ export default class AbaPlanoAlimentar extends Vue {
 .textos { display: flex; flex-direction: column; min-width: 0; flex: 1 1 220px; }
 .rotulo { font-weight: 700; }
 .estado { font-size: var(--fs-support); color: var(--color-ink-2); }
+.estado.motivo { color: var(--color-corrected); }
+.selo-corrigida { margin-left: 8px; }
 .estado.e-late { color: var(--color-warning); font-weight: 700; }
 .marcar { display: flex; gap: 4px; flex-wrap: wrap; }
 .campo { margin: 12px 0 0 46px; display: flex; flex-direction: column; gap: 10px; max-width: 420px; }

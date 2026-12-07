@@ -61,18 +61,19 @@
       :ocorrencia="dialogo.ocorrencia"
       :form="form"
       :erros="errosForm"
-      :correcao="dialogo.correcao"
       :processando="salvando"
       :erro="erroDialogo"
       @update:form="(f: FormExecucao) => (form = f)"
       @confirmar="confirmarDialogo"
       @fechar="dialogo = null"
     />
+    <ModalCorrigirExecucao v-if="correcao" :ocorrencia="correcao" :salvando="salvando" :erro="erroDialogo" @fechar="correcao = null" @confirmar="confirmarCorrecao" />
   </div>
 </template>
 
 <script lang="ts">
 import { Component, Vue } from 'vue-facing-decorator'
+import ModalCorrigirExecucao from '@/components/animal/ModalCorrigirExecucao.vue'
 import ChecklistAlimentar from '@/components/tutor/ChecklistAlimentar.vue'
 import ExecucaoAlimentarDialogo from '@/components/tutor/ExecucaoAlimentarDialogo.vue'
 import ListaVacinasTutor from '@/components/tutor/ListaVacinasTutor.vue'
@@ -90,7 +91,7 @@ import { mensagemDeErro } from '@/services/api'
 import { mensagemDeAcao } from '@/services/erros'
 import { tutorArea } from '@/services/tutorArea'
 import { LayoutStore } from '@/stores/LayoutStore'
-import type { AnimalDetalheTutor, OcorrenciaAlimentar, PlanoAlimentarTutor, SeriePesoTutor, VacinacaoTutor } from '@/types/tutorArea'
+import type { AnimalDetalheTutor, FeedingExecutionCorrectionRequest, OcorrenciaAlimentar, PlanoAlimentarTutor, SeriePesoTutor, VacinacaoTutor } from '@/types/tutorArea'
 import type { AbaUi, MigalhaUi } from '@/types/ui'
 import { formatarData, formatarIdade, formatarNumero, lerDecimal } from '@/utils/formatacao'
 import { uuidV7 } from '@/utils/uuid'
@@ -109,7 +110,7 @@ const ABAS: AbaUi[] = [
  * Sem alertas, sem faixas de referência, sem dados de outros animais. Marcar a refeição usa F6; corrigir a própria
  * marcação usa R5 (motivo obrigatório): não existe "desmarcar", o histórico fica guardado.
  */
-@Component({ components: { Abas, CabecalhoPagina, Cartao, ChecklistAlimentar, Carregando, EstadoErro, EstadoVazio, ExecucaoAlimentarDialogo, FaixaAviso, ListaVacinasTutor, TabelaPesoTutor } })
+@Component({ components: { Abas, CabecalhoPagina, Cartao, ChecklistAlimentar, Carregando, EstadoErro, EstadoVazio, ExecucaoAlimentarDialogo, FaixaAviso, ListaVacinasTutor, ModalCorrigirExecucao, TabelaPesoTutor } })
 export default class MeuAnimalView extends Vue {
   readonly titulo: string = PAGINAS.meusAnimais.titulo
   readonly abas = ABAS
@@ -124,7 +125,9 @@ export default class MeuAnimalView extends Vue {
   alimentacao: { carregando: boolean; erro: string; planos: PlanoAlimentarTutor[]; ocorrencias: OcorrenciaAlimentar[]; carregado: boolean } = { carregando: false, erro: '', planos: [], ocorrencias: [], carregado: false }
   peso: { carregando: boolean; erro: string; serie: SeriePesoTutor | null; carregado: boolean } = { carregando: false, erro: '', serie: null, carregado: false }
 
-  dialogo: { ocorrencia: OcorrenciaAlimentar; correcao: boolean } | null = null
+  dialogo: { ocorrencia: OcorrenciaAlimentar } | null = null
+  /** Ocorrência cuja marcação está sendo corrigida (R5). */
+  correcao: OcorrenciaAlimentar | null = null
   form: FormExecucao = formExecucaoVazio()
   errosForm: ErrosExecucao = {}
   erroDialogo = ''
@@ -235,29 +238,43 @@ export default class MeuAnimalView extends Vue {
     this.form = formExecucaoVazio('PARTIAL')
     this.errosForm = {}
     this.erroDialogo = ''
-    this.dialogo = { ocorrencia: o, correcao: false }
+    this.dialogo = { ocorrencia: o }
   }
 
   abrirCorrecao(o: OcorrenciaAlimentar): void {
-    const e = o.execution
-    this.form = { ...formExecucaoVazio(e?.status ?? ''), quantidade: e?.actualQuantity != null ? String(e.actualQuantity).replace('.', ',') : '', motivoNaoFeito: e?.notDoneReason ?? '' }
-    this.errosForm = {}
     this.erroDialogo = ''
-    this.dialogo = { ocorrencia: o, correcao: true }
+    this.correcao = o
   }
 
   async confirmarDialogo(): Promise<void> {
     const d = this.dialogo
     if (!d || this.salvando) return
-    this.errosForm = validarExecucao(this.form, d.correcao, lerDecimal)
+    this.errosForm = validarExecucao(this.form, false, lerDecimal)
     if (Object.keys(this.errosForm).length > 0) return
     this.salvando = true
     this.erroDialogo = ''
     try {
-      if (d.correcao && d.ocorrencia.execution) await tutorArea.corrigirExecucao(d.ocorrencia.execution.id, montarCorrecao(d.ocorrencia, this.form, uuidV7(), new Date(), lerDecimal))
-      else await tutorArea.marcarExecucao(montarExecucao(d.ocorrencia, this.form, uuidV7(), new Date(), lerDecimal))
+      await tutorArea.marcarExecucao(montarExecucao(d.ocorrencia, this.form, uuidV7(), new Date(), lerDecimal))
       this.dialogo = null
-      LayoutStore.instancia.mostrarAviso(d.correcao ? 'Correção salva. A marcação anterior ficou no histórico.' : 'Refeição registrada.')
+      LayoutStore.instancia.mostrarAviso('Refeição registrada.')
+      await this.carregarAlimentacao()
+    } catch (e) {
+      this.erroDialogo = mensagemDeAcao(e)
+    } finally {
+      this.salvando = false
+    }
+  }
+
+  /** R5: o tutor corrige a própria marcação; a anterior fica no histórico. */
+  async confirmarCorrecao(corpo: FeedingExecutionCorrectionRequest): Promise<void> {
+    const o = this.correcao
+    if (!o?.execution || this.salvando) return
+    this.salvando = true
+    this.erroDialogo = ''
+    try {
+      await tutorArea.corrigirExecucao(o.execution.id, corpo)
+      this.correcao = null
+      LayoutStore.instancia.mostrarAviso('Correção salva. A marcação anterior ficou no histórico.')
       await this.carregarAlimentacao()
     } catch (e) {
       this.erroDialogo = mensagemDeAcao(e)

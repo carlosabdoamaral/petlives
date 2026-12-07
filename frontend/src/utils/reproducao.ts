@@ -1,7 +1,7 @@
 /** Reprodução (contratos §7.5): textos do status derivado e formulário de evento. Puro. */
-import type { ReproductiveEventCreateRequest, ReproductiveStatus, TipoEventoReprodutivo } from '@/types/reproducao'
+import type { ReproductiveEventCorrectionRequest, ReproductiveEventCreateRequest, ReproductiveEventDto, ReproductiveStatus, TipoEventoReprodutivo } from '@/types/reproducao'
 import { formatarData } from './formatacao'
-import { deInputLocal } from './afericao'
+import { deInputLocal, paraInputLocal } from './afericao'
 
 export interface TextoStatus {
   titulo: string
@@ -97,8 +97,8 @@ export function errosDoEvento(f: FormEvento): Record<string, string> {
 }
 
 /** Corpo de Q1. `id` fixo permite reenviar sem duplicar. Só envia o que o tipo usa. */
-export function corpoDoEvento(f: FormEvento, animalId: string, id: string): ReproductiveEventCreateRequest {
-  const corpo: ReproductiveEventCreateRequest = { id, animalId, type: f.type, eventAt: deInputLocal(f.eventAtLocal) as string }
+export function corpoDoEvento(f: FormEvento, animalId: string, id?: string): ReproductiveEventCreateRequest {
+  const corpo: ReproductiveEventCreateRequest = { ...(id ? { id } : {}), animalId, type: f.type, eventAt: deInputLocal(f.eventAtLocal) as string }
   if (f.nota.trim()) corpo.note = f.nota.trim()
   if (f.type === 'NATURAL_MATING' || f.type === 'ARTIFICIAL_INSEMINATION') {
     if (f.sireModo === 'interno' && f.sireId) corpo.sireAnimalId = f.sireId
@@ -124,5 +124,38 @@ export function corpoDoEvento(f: FormEvento, animalId: string, id: string): Repr
     const filhotes = f.filhotes.filter((x) => x.nome.trim() !== '').map((x) => ({ name: x.nome.trim(), sex: x.sexo }))
     if (filhotes.length) corpo.offspring = filhotes
   }
+  return corpo
+}
+
+const texto = (v: number | null): string => (v === null ? '' : String(v))
+
+/** Formulário preenchido com o evento vigente (base da correção R4). Sem filhotes: a correção não cria animais. */
+export function formDeEvento(e: ReproductiveEventDto): FormEvento {
+  return {
+    ...formEventoVazio(paraInputLocal(new Date(e.authorship.eventAt))),
+    type: e.type,
+    sireModo: e.sireExternal ? 'externo' : 'interno',
+    sireId: e.sire?.id ?? '',
+    sireNomeExterno: e.sireExternal?.name ?? '',
+    sireRegistroExterno: e.sireExternal?.registry ?? '',
+    semen: e.semenCode ?? '',
+    tecnico: e.technicianName ?? '',
+    metodo: (e.diagnosisMethod ?? '') as FormEvento['metodo'],
+    resultado: (e.diagnosisResult ?? '') as FormEvento['resultado'],
+    idadeGestacional: texto(e.gestationalAgeDays),
+    tipoParto: (e.birthType ?? '') as FormEvento['tipoParto'],
+    vivos: texto(e.offspringAlive),
+    natimortos: texto(e.offspringStillborn),
+    nota: e.note ?? '',
+  }
+}
+
+/**
+ * Corpo de R4 (sem `correctionReason`, que vem do modal): o da criação, sem `offspring`, e com a hora exata do evento
+ * quando o campo de data não foi alterado.
+ */
+export function corpoCorrecaoEvento(f: FormEvento, e: ReproductiveEventDto, id?: string): Omit<ReproductiveEventCorrectionRequest, 'correctionReason'> {
+  const { offspring: _filhotes, ...corpo } = corpoDoEvento({ ...f, filhotes: [] }, e.animal.id, id)
+  if (f.eventAtLocal === paraInputLocal(new Date(e.authorship.eventAt))) corpo.eventAt = e.authorship.eventAt
   return corpo
 }

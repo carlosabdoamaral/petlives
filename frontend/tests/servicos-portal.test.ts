@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { descartarAlerta, paginadorAlertas, reconhecerAlerta, resolverAlerta } from '@/services/alertas'
-import { obterAderencia, paginadorExecucoesPendentes, paginadorPartos, paginadorVacinas } from '@/services/agenda'
+import { paginadorExecucoesPendentes, paginadorPartos, paginadorVacinas } from '@/services/agenda'
+import { obterAderencia } from '@/services/planoAlimentar'
 import { paginadorAtendimentos } from '@/services/atendimentos'
 import { paginadorConflitos, resolverConflito } from '@/services/conflitos'
 import { limparCatalogoLeve, listarEspecies, listarLocais, listarMotivosDescarte } from '@/services/filtros'

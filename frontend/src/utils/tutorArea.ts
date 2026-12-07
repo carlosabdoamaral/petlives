@@ -1,7 +1,5 @@
+import { erroMotivoCorrecao } from './correcao'
 import type { EstadoOcorrencia, FeedingExecutionCorrectionRequest, FeedingExecutionCreateRequest, OcorrenciaAlimentar, PendenteAlimentar, StatusExecucao, VacinacaoTutor } from '@/types/tutorArea'
-
-export const MOTIVO_CORRECAO_MIN = 5
-export const MOTIVO_CORRECAO_MAX = 500
 
 export const ROTULO_ESTADO_OCORRENCIA: Record<EstadoOcorrencia, string> = {
   PENDING: 'Ainda não chegou a hora',
@@ -54,9 +52,8 @@ export function validarExecucao(f: FormExecucao, correcao: boolean, lerNumero: (
   }
   if (f.status === 'NOT_DONE' && !f.motivoNaoFeito.trim()) e.motivoNaoFeito = 'Conte por que não foi feita.'
   if (correcao) {
-    const m = f.motivoCorrecao.trim()
-    if (m.length < MOTIVO_CORRECAO_MIN) e.motivoCorrecao = `Explique a correção (mínimo ${MOTIVO_CORRECAO_MIN} caracteres).`
-    else if (m.length > MOTIVO_CORRECAO_MAX) e.motivoCorrecao = `O motivo passa de ${MOTIVO_CORRECAO_MAX} caracteres.`
+    const erro = erroMotivoCorrecao(f.motivoCorrecao)
+    if (erro) e.motivoCorrecao = erro
   }
   return e
 }

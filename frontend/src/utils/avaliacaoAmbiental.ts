@@ -1,9 +1,9 @@
+import { erroMotivoCorrecao } from './correcao'
+import { agruparVersoes } from './versoes'
 import type { EnvironmentAssessmentDto, ItemAvaliacaoRequest, ItemChecklistAmbiente, NotaAmbiente, RespostaItemAmbiente } from '@/types/ambiente'
 
 /** Itens avaliados mínimos para o índice ser calculado (VET-21). */
 export const MINIMO_ITENS_INDICE = 8
-export const MOTIVO_MIN = 5
-export const MOTIVO_MAX = 500
 
 export type GrupoChecklist = { rotulo: string; itens: ItemChecklistAmbiente[] }
 export type RespostasAmbiente = Record<string, RespostaItemAmbiente>
@@ -59,9 +59,8 @@ export function validarAvaliacao(respostas: RespostasAmbiente, motivo: string | 
     if (r.note.length > 500) erros.itens[id] = 'A observação passa de 500 caracteres.'
   }
   if (motivo !== null) {
-    const t = motivo.trim()
-    if (t.length < MOTIVO_MIN) erros.motivo = `Explique o motivo da correção (mínimo ${MOTIVO_MIN} caracteres).`
-    else if (t.length > MOTIVO_MAX) erros.motivo = `O motivo passa de ${MOTIVO_MAX} caracteres.`
+    const erro = erroMotivoCorrecao(motivo)
+    if (erro) erros.motivo = erro
   }
   return erros
 }
@@ -80,4 +79,16 @@ export function rotuloFaixa(faixa: string, pontuacao: number): string {
 export function variacaoIndice(atual: EnvironmentAssessmentDto, anterior: EnvironmentAssessmentDto | undefined): number | null {
   if (!anterior || !atual.index || !anterior.index) return null
   return Math.round((atual.index.score - anterior.index.score) * 10) / 10
+}
+
+/**
+ * Avaliação vigente mais recente de um endereço. O contrato (M2) não documenta a ordem da lista:
+ * descarta as versões substituídas e escolhe a de `eventAt` mais recente.
+ */
+export function avaliacaoMaisRecente(itens: EnvironmentAssessmentDto[]): EnvironmentAssessmentDto | null {
+  let melhor: EnvironmentAssessmentDto | null = null
+  for (const { vigente } of agruparVersoes(itens)) {
+    if (!melhor || Date.parse(vigente.authorship.eventAt) > Date.parse(melhor.authorship.eventAt)) melhor = vigente
+  }
+  return melhor
 }

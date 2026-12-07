@@ -1,6 +1,6 @@
-/** Agenda: vacinas (V4), partos previstos (Q3), execuções pendentes (F8) e aderência (F7). Contratos §7.4 a §7.6. */
+/** Agenda: vacinas (V4), partos previstos (Q3) e execuções pendentes (F8). A aderência (F7) vive em `planoAlimentar.ts`. Contratos §7.4 a §7.6. */
 import { apiWeb, paginadorDe, type PaginadorCursor } from '@/services/api'
-import type { AdherenceResponse, ExpectedBirthItem, FiltroAgenda, PendingExecutionItem, StatusAgendaVacina, VaccineAgendaItem } from '@/types/agenda'
+import type { ExpectedBirthItem, FiltroAgenda, PendingExecutionItem, StatusAgendaVacina, VaccineAgendaItem } from '@/types/agenda'
 
 /** V4 com `status` fixo (OVERDUE ou DUE_SOON). `horizonDays` define até quando vale "a vencer". */
 export function paginadorVacinas(status: StatusAgendaVacina, filtros: () => FiltroAgenda & { horizonDays?: number }): PaginadorCursor<VaccineAgendaItem> {
@@ -15,9 +15,4 @@ export function paginadorPartos(filtros: () => FiltroAgenda & { horizonDays?: nu
 /** F8: ocorrências do período ainda sem execução (PENDING ou LATE). `from` e `to` em AAAA-MM-DD, no máximo 7 dias. */
 export function paginadorExecucoesPendentes(filtros: () => FiltroAgenda & { from?: string; to?: string }): PaginadorCursor<PendingExecutionItem> {
   return paginadorDe<PendingExecutionItem>(apiWeb, '/feeding-executions/pending', () => ({ ...filtros() }))
-}
-
-/** F7: aderência do período (padrão: últimos 7 dias), com `byAnimal`. */
-export function obterAderencia(filtros: { addressId?: string; from?: string; to?: string } = {}): Promise<AdherenceResponse> {
-  return apiWeb.obter<AdherenceResponse>('/feeding/adherence', { addressId: filtros.addressId, from: filtros.from, to: filtros.to })
 }

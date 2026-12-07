@@ -50,6 +50,7 @@ export const rotas: RouteRecordRaw[] = [
 
       rota('atendimentos', 'atendimentos', () => import('@/views/atendimentos/AtendimentosView.vue'), LEITURA),
       rota('agenda', 'agenda', () => import('@/views/agenda/AgendaView.vue'), LEITURA),
+      rota('avaliacoes-ambientais', 'avaliacoesAmbientais', () => import('@/views/cadastros/AvaliacoesAmbientaisView.vue'), LEITURA),
       rota('sincronizacao', 'sincronizacao', () => import('@/views/sincronizacao/SincronizacaoView.vue'), ADMIN_VET),
       rota('relatorios', 'relatorios', () => import('@/views/relatorios/RelatoriosView.vue'), LEITURA),
 
@@ -57,7 +58,7 @@ export const rotas: RouteRecordRaw[] = [
       rota('cadastros/empresas', 'empresas', () => import('@/views/cadastros/EmpresasView.vue'), ADMIN),
       rota('cadastros/empresas/nova', 'empresaNova', () => import('@/views/cadastros/EmpresaFormView.vue'), ADMIN),
       rota('cadastros/empresas/:id/editar', 'empresaEditar', () => import('@/views/cadastros/EmpresaFormView.vue'), ADMIN),
-      rota('cadastros/empresas/:id/enderecos/:endId/avaliacao', 'avaliacaoAmbiental', () => import('@/views/cadastros/AvaliacaoAmbientalView.vue'), ADMIN_VET),
+      rota('cadastros/empresas/:id/enderecos/:endId/avaliacao', 'avaliacaoAmbiental', () => import('@/views/cadastros/AvaliacaoAmbientalView.vue'), LEITURA),
       rota('cadastros/usuarios', 'usuarios', () => import('@/views/cadastros/UsuariosView.vue'), ADMIN),
       rota('cadastros/usuarios/novo', 'usuarioNovo', () => import('@/views/cadastros/UsuarioFormView.vue'), ADMIN),
       rota('cadastros/usuarios/:id/editar', 'usuarioEditar', () => import('@/views/cadastros/UsuarioFormView.vue'), ADMIN),

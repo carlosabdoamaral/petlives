@@ -11,6 +11,8 @@ export const ambiente = {
   paginador(addressId: string): PaginadorCursor<EnvironmentAssessmentDto> {
     return paginadorDe<EnvironmentAssessmentDto>(apiWeb, '/environment-assessments', () => ({ addressId }) as ParametrosLista)
   },
+  /** M2 (primeira página, até 50 itens): base da avaliação mais recente de um endereço. */
+  recentes: (addressId: string) => apiWeb.listar<EnvironmentAssessmentDto>('/environment-assessments', { addressId, limit: 50 }),
   /** M3. */
   obter: (id: string) => apiWeb.obter<EnvironmentAssessmentDto>(`/environment-assessments/${encodeURIComponent(id)}`),
   /** R6 (VET e ADMIN): nova versão com `correctionReason` (5 a 500 caracteres). */

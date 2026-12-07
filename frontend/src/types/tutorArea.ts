@@ -4,6 +4,12 @@
  * com os tipos completos dos módulos clínicos.
  */
 import type { AddressRef, AnimalRef, Authorship } from './api'
+import type { EstadoOcorrencia, FeedingExecutionCorrectionRequest, FeedingExecutionCreateRequest, FeedingExecutionDto, FeedingOccurrence, StatusExecucao } from './planoAlimentar'
+
+/** Execução, ocorrência e corpos de F5/F6/R5 têm uma só definição, em `planoAlimentar.ts`. */
+export type { EstadoOcorrencia, FeedingExecutionCorrectionRequest, FeedingExecutionCreateRequest, StatusExecucao }
+export type ExecucaoAlimentarTutor = FeedingExecutionDto
+export type OcorrenciaAlimentar = FeedingOccurrence
 
 export type AnimalResumoTutor = {
   id: string
@@ -42,34 +48,6 @@ export type VacinacaoTutor = {
   corrected: boolean
 }
 
-export type EstadoOcorrencia = 'PENDING' | 'LATE' | 'DONE' | 'PARTIAL' | 'NOT_DONE'
-export type StatusExecucao = 'DONE' | 'PARTIAL' | 'NOT_DONE'
-
-export type ExecucaoAlimentarTutor = {
-  id: string
-  planItemId: string
-  scheduledAt: string
-  status: StatusExecucao
-  actualQuantity: number | null
-  notDoneReason: string | null
-  authorship: Authorship
-  previousVersionId: string | null
-  correctionReason: string | null
-  corrected: boolean
-}
-
-export type OcorrenciaAlimentar = {
-  planItemId: string
-  planVersionId: string
-  food: { id: string; name: string }
-  plannedQuantity: number
-  unit: string
-  scheduledAt: string
-  state: EstadoOcorrencia
-  lateMinutes: number | null
-  execution: ExecucaoAlimentarTutor | null
-}
-
 export type VersaoPlanoTutor = {
   id: string
   versionNumber: number
@@ -87,17 +65,6 @@ export type PlanoAlimentarTutor = {
   status: 'ACTIVE' | 'ENDED'
   currentVersion: VersaoPlanoTutor
 }
-
-export type FeedingExecutionCreateRequest = {
-  id?: string
-  planItemId: string
-  scheduledAt: string
-  status: StatusExecucao
-  actualQuantity?: number
-  notDoneReason?: string
-  eventAt: string
-}
-export type FeedingExecutionCorrectionRequest = FeedingExecutionCreateRequest & { correctionReason: string }
 
 export type PendenteAlimentar = {
   animal: AnimalRef

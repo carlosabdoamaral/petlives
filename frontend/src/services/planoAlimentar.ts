@@ -3,6 +3,7 @@ import { apiWeb } from './api'
 import type { Page } from '@/types/api'
 import type {
   AdherenceResponse,
+  FeedingExecutionCorrectionRequest,
   FeedingExecutionCreateRequest,
   FeedingExecutionDto,
   FeedingOccurrence,
@@ -41,7 +42,20 @@ export function marcarExecucao(corpo: FeedingExecutionCreateRequest): Promise<Fe
   return apiWeb.criar<FeedingExecutionDto>('/feeding-executions', corpo)
 }
 
-/** F7 (padrão últimos 7 dias). */
-export function obterAderencia(animalId: string, intervalo: { from?: string; to?: string } = {}): Promise<AdherenceResponse> {
-  return apiWeb.obter<AdherenceResponse>('/feeding/adherence', { animalId, ...intervalo })
+/** R5 (VET, ADMIN e TUTOR nas próprias marcações): nova versão da execução com `correctionReason` (5 a 500). */
+export function corrigirExecucao(id: string, corpo: FeedingExecutionCorrectionRequest): Promise<FeedingExecutionDto> {
+  return apiWeb.criar<FeedingExecutionDto>(`/feeding-executions/${enc(id)}/corrections`, corpo)
+}
+
+export interface FiltroAderencia {
+  /** Um animal (aba Plano alimentar) ou um local (agenda); o servidor aceita um dos dois. */
+  animalId?: string
+  addressId?: string
+  from?: string
+  to?: string
+}
+
+/** F7 (padrão últimos 7 dias). Única chamada de `/feeding/adherence` do portal. */
+export function obterAderencia(filtros: FiltroAderencia = {}): Promise<AdherenceResponse> {
+  return apiWeb.obter<AdherenceResponse>('/feeding/adherence', { animalId: filtros.animalId, addressId: filtros.addressId, from: filtros.from, to: filtros.to })
 }

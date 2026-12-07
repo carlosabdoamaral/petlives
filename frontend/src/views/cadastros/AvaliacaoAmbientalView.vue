@@ -20,39 +20,42 @@
       </Cartao>
 
       <FaixaAviso v-if="!podeRegistrar" tom="info">
-        <span>Quem registra a avaliação é o veterinário vinculado ao endereço. Aqui você consulta o histórico e corrige registros com motivo.</span>
+        <span v-if="podeCorrigir">Quem registra a avaliação é o veterinário vinculado ao endereço. Aqui você consulta o histórico e corrige registros com motivo.</span>
+        <span v-else>Somente leitura: quem registra e corrige a avaliação é o veterinário vinculado ao endereço.</span>
       </FaixaAviso>
 
       <section v-if="formAberto" class="formulario" aria-labelledby="titulo-form">
-        <h2 id="titulo-form" class="titulo-secao">{{ corrigindo ? 'Corrigir avaliação' : 'Nova avaliação' }}</h2>
-        <FaixaAviso v-if="corrigindo" tom="info">
-          <span>A avaliação original é preservada. A correção cria uma nova versão e exige o motivo.</span>
-        </FaixaAviso>
+        <h2 id="titulo-form" class="titulo-secao">Nova avaliação</h2>
         <FaixaAviso v-if="erroGeral" tom="critico"><span>{{ erroGeral }}</span></FaixaAviso>
         <p v-if="erros.geral" class="erro-texto" role="alert"><Icone nome="alert-circle" :tamanho="18" /> {{ erros.geral }}</p>
 
         <AvaliacaoChecklist :itens="checklist" :respostas="respostas" :erros="erros.itens" :desabilitado="salvando" @update:respostas="(r: RespostasAmbiente) => (respostas = r)" />
 
         <CampoArea id-campo="obs-geral" rotulo="Observações gerais (opcional)" :linhas="3" :maxlength="1000" :model-value="observacao" @update:model-value="(v: string | null) => (observacao = v ?? '')" />
-        <CampoArea
-          v-if="corrigindo"
-          id-campo="motivo-correcao"
-          rotulo="Motivo da correção"
-          obrigatorio
-          :linhas="3"
-          :maxlength="500"
-          :erro="erros.motivo ?? ''"
-          :model-value="motivo"
-          @update:model-value="(v: string | null) => (motivo = v ?? '')"
-        />
 
         <p class="apoio"><Icone nome="info" :tamanho="16" /> {{ avisoIndice }}</p>
 
         <div class="acoes-form">
           <BotaoPl variante="neutra" :desabilitado="salvando" @click="cancelar">Cancelar</BotaoPl>
-          <BotaoPl :carregando="salvando" @click="salvar">{{ corrigindo ? 'Salvar correção' : 'Salvar avaliação' }}</BotaoPl>
+          <BotaoPl :carregando="salvando" @click="salvar()">Salvar avaliação</BotaoPl>
         </div>
       </section>
+
+      <!-- R6: a correção usa a casca comum dos modais de correção, com o checklist no slot. -->
+      <ModalCorrigirRegistro
+        v-if="corrigindo"
+        titulo="Corrigir avaliação"
+        :contexto="`${endereco ? endereco.name + ' · ' : ''}${formatarDataHora(corrigindo.authorship.eventAt)}`"
+        :campos-validos="checklistValido"
+        :salvando="salvando"
+        :erro="erroGeral"
+        @fechar="cancelar"
+        @confirmar="confirmarCorrecao"
+      >
+        <AvaliacaoChecklist :itens="checklist" :respostas="respostas" :erros="erros.itens" :desabilitado="salvando" @update:respostas="(r: RespostasAmbiente) => (respostas = r)" />
+        <CampoArea id-campo="obs-geral-correcao" rotulo="Observações gerais (opcional)" :linhas="3" :maxlength="1000" :model-value="observacao" @update:model-value="(v: string | null) => (observacao = v ?? '')" />
+        <p class="apoio"><Icone nome="info" :tamanho="16" /> {{ avisoIndice }}</p>
+      </ModalCorrigirRegistro>
 
       <section class="historico" aria-labelledby="titulo-historico">
         <h2 id="titulo-historico" class="titulo-secao">Histórico de avaliações</h2>
@@ -60,11 +63,14 @@
         <EstadoErro v-else-if="lista.erro && lista.itens.length === 0" :mensagem="mensagemDeErro(lista.erro)" @repetir="lista.carregarPrimeira()" />
         <EstadoVazio v-else-if="lista.vazio" titulo="Nenhuma avaliação registrada para este endereço." icone="file-chart" />
         <div v-else class="avaliacoes">
-          <ResumoAvaliacao v-for="(a, i) in lista.itens" :key="a.id" :avaliacao="a" :variacao="variacaoIndice(a, lista.itens[i + 1])">
-            <template v-if="podeCorrigir && !formAberto" #acoes>
-              <div class="acoes-item"><BotaoPl variante="tonal" :tamanho="40" @click="abrirCorrecao(a)">Corrigir</BotaoPl></div>
-            </template>
-          </ResumoAvaliacao>
+          <div v-for="({ vigente: a, originais }, i) in grupos" :key="a.id" class="avaliacao-versoes">
+            <ResumoAvaliacao :avaliacao="a" :variacao="variacaoIndice(a, grupos[i + 1]?.vigente)">
+              <template v-if="podeCorrigir && !formAberto" #acoes>
+                <div class="acoes-item"><BotaoPl variante="tonal" :tamanho="40" @click="abrirCorrecao(a)">Corrigir</BotaoPl></div>
+              </template>
+            </ResumoAvaliacao>
+            <p v-for="o in originais" :key="o.id" class="original"><Icone nome="lock" :tamanho="14" /> Versão original, preservada: {{ formatarDataHora(o.authorship.eventAt) }}<template v-if="o.index"> · índice {{ formatarNumero(o.index.score, 0) }}/100</template><template v-else> · índice não calculado</template></p>
+          </div>
           <ListaCarregarMais :tem-mais="lista.temMais" :restantes="lista.restantes" :carregando="lista.carregando" :erro="lista.erro && lista.itens.length ? mensagemDeErro(lista.erro) : ''" @carregar="lista.carregarMais()" />
         </div>
       </section>
@@ -74,6 +80,7 @@
 
 <script lang="ts">
 import { Component, Vue } from 'vue-facing-decorator'
+import ModalCorrigirRegistro, { type PedidoMotivo } from '@/components/animal/ModalCorrigirRegistro.vue'
 import AvaliacaoChecklist from '@/components/cadastros/AvaliacaoChecklist.vue'
 import ResumoAvaliacao from '@/components/cadastros/ResumoAvaliacao.vue'
 import BotaoPl from '@/components/ui/BotaoPl.vue'
@@ -99,7 +106,8 @@ import type { EnvironmentAssessmentDto, ItemChecklistAmbiente } from '@/types/am
 import type { MigalhaUi } from '@/types/ui'
 import { MINIMO_ITENS_INDICE, contarAvaliados, montarItens, respostasDe, respostasVazias, temErros, validarAvaliacao, variacaoIndice, type ErrosAvaliacao, type RespostasAmbiente } from '@/utils/avaliacaoAmbiental'
 import { resumoEndereco } from '@/utils/cadastroEmpresa'
-import { formatarNumero } from '@/utils/formatacao'
+import { formatarDataHora, formatarNumero } from '@/utils/formatacao'
+import { agruparVersoes, type ItemComVersoes } from '@/utils/versoes'
 import { uuidV7 } from '@/utils/uuid'
 
 /**
@@ -107,7 +115,7 @@ import { uuidV7 } from '@/utils/uuid'
  * VET registra (M1); ADMIN consulta e corrige (R6). O registro é imutável: corrigir cria nova versão com motivo.
  * Os itens do checklist vêm do pacote de catálogos (W3), nunca fixos no código.
  */
-@Component({ components: { AvaliacaoChecklist, BotaoPl, CabecalhoPagina, CampoArea, Cartao, Carregando, EstadoErro, EstadoVazio, FaixaAviso, Icone, ListaCarregarMais, ResumoAvaliacao } })
+@Component({ components: { ModalCorrigirRegistro, AvaliacaoChecklist, BotaoPl, CabecalhoPagina, CampoArea, Cartao, Carregando, EstadoErro, EstadoVazio, FaixaAviso, Icone, ListaCarregarMais, ResumoAvaliacao } })
 export default class AvaliacaoAmbientalView extends Vue {
   endereco: AddressDto | null = null
   checklist: ItemChecklistAmbiente[] = []
@@ -119,7 +127,6 @@ export default class AvaliacaoAmbientalView extends Vue {
   corrigindo: EnvironmentAssessmentDto | null = null
   respostas: RespostasAmbiente = {}
   observacao = ''
-  motivo = ''
   erros: ErrosAvaliacao = { itens: {} }
   erroGeral = ''
   salvando = false
@@ -127,6 +134,7 @@ export default class AvaliacaoAmbientalView extends Vue {
   readonly mensagemDeErro = mensagemDeErro
   readonly resumoEndereco = resumoEndereco
   readonly formatarNumero = formatarNumero
+  readonly formatarDataHora = formatarDataHora
   readonly variacaoIndice = variacaoIndice
 
   get idEmpresa(): string {
@@ -138,16 +146,25 @@ export default class AvaliacaoAmbientalView extends Vue {
   get titulo(): string {
     return PAGINAS.avaliacaoAmbiental.titulo
   }
+  /** Admin volta para Empresas e endereços; os demais perfis, para a lista de avaliações do escopo. */
   get migalhas(): MigalhaUi[] {
-    return [{ rotulo: 'Empresas e endereços', para: '/cadastros/empresas' }, { rotulo: this.endereco?.name ?? 'Endereço' }, { rotulo: 'Avaliação ambiental' }]
+    const origem: MigalhaUi = SessaoStore.instancia.perfil === 'ADMIN' ? { rotulo: 'Empresas e endereços', para: '/cadastros/empresas' } : { rotulo: 'Avaliações ambientais', para: '/avaliacoes-ambientais' }
+    return [origem, { rotulo: this.endereco?.name ?? 'Endereço' }, { rotulo: 'Avaliação ambiental' }]
   }
   /** Só o veterinário registra avaliação (M1). */
   get podeRegistrar(): boolean {
-    return SessaoStore.instancia.perfil === 'VET'
+    return SessaoStore.instancia.pode('ambiente.avaliar')
   }
+  /** VET e Admin corrigem (R6); o Observador só consulta. */
   get podeCorrigir(): boolean {
-    const p = SessaoStore.instancia.perfil
-    return p === 'VET' || p === 'ADMIN'
+    return SessaoStore.instancia.pode('registro.corrigir')
+  }
+  /** Avaliações vigentes; a original, quando vem na lista, aparece sob a correção. */
+  get grupos(): ItemComVersoes<EnvironmentAssessmentDto>[] {
+    return agruparVersoes(this.lista.itens)
+  }
+  get checklistValido(): boolean {
+    return !temErros(validarAvaliacao(this.respostas, null))
   }
   get avisoIndice(): string {
     const n = contarAvaliados(this.respostas)
@@ -184,15 +201,14 @@ export default class AvaliacaoAmbientalView extends Vue {
     this.corrigindo = null
     this.respostas = respostasVazias(this.checklist)
     this.observacao = ''
-    this.motivo = ''
     this.abrir()
   }
   abrirCorrecao(a: EnvironmentAssessmentDto): void {
     this.corrigindo = a
     this.respostas = respostasDe(a, this.checklist)
     this.observacao = a.overallNote ?? ''
-    this.motivo = ''
-    this.abrir()
+    this.erros = { itens: {} }
+    this.erroGeral = ''
   }
   private abrir(): void {
     this.erros = { itens: {} }
@@ -204,10 +220,15 @@ export default class AvaliacaoAmbientalView extends Vue {
     this.corrigindo = null
   }
 
-  async salvar(): Promise<void> {
+  confirmarCorrecao(p: PedidoMotivo): void {
+    void this.salvar(p.motivo)
+  }
+
+  /** Cria (M1) ou, com `motivo`, corrige (R6) a avaliação. */
+  async salvar(motivo?: string): Promise<void> {
     if (this.salvando) return
     this.erroGeral = ''
-    this.erros = validarAvaliacao(this.respostas, this.corrigindo ? this.motivo : null)
+    this.erros = validarAvaliacao(this.respostas, this.corrigindo ? (motivo ?? '') : null)
     if (temErros(this.erros)) return
     const nota = this.observacao.trim()
     const base = {
@@ -219,7 +240,7 @@ export default class AvaliacaoAmbientalView extends Vue {
     }
     this.salvando = true
     try {
-      if (this.corrigindo) await ambiente.corrigir(this.corrigindo.id, { ...base, correctionReason: this.motivo.trim() })
+      if (this.corrigindo) await ambiente.corrigir(this.corrigindo.id, { ...base, correctionReason: (motivo ?? '').trim() })
       else await ambiente.criar(base)
       LayoutStore.instancia.mostrarAviso(this.corrigindo ? 'Correção salva. A avaliação original foi preservada.' : 'Avaliação salva.')
       this.formAberto = false
@@ -245,5 +266,7 @@ export default class AvaliacaoAmbientalView extends Vue {
 .apoio { display: flex; gap: 8px; align-items: center; margin: 0; color: var(--color-ink-2); font-size: 15px; }
 .acoes-form { display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-end; }
 .avaliacoes { display: flex; flex-direction: column; gap: 16px; max-width: 880px; }
+.avaliacao-versoes { display: flex; flex-direction: column; gap: 8px; }
+.original { display: flex; align-items: center; gap: 6px; margin: 0; padding: 8px 14px; border-radius: 16px; background: var(--color-sand); font-size: 14px; color: var(--color-ink-2); }
 .acoes-item { display: flex; justify-content: flex-end; }
 </style>

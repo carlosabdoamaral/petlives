@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import FichaAnimalView from '@/views/animais/FichaAnimalView.vue'
-import ModalCorrigirRegistro from '@/components/animal/ModalCorrigirRegistro.vue'
+import ModalCorrigirAfericao from '@/components/animal/ModalCorrigirAfericao.vue'
 import ItemLinhaDoTempo from '@/components/animal/ItemLinhaDoTempo.vue'
 import ArvoreGenealogia from '@/components/animal/ArvoreGenealogia.vue'
 import { SessaoStore } from '@/stores/SessaoStore'
@@ -16,6 +16,7 @@ import { corpoDaVersao, errosDaVersao, formVersaoVazio, lerHorarios, textoOcorre
 import type { UserMe } from '@/types/usuario'
 import type { TimelineItem, TimelineMeasurement } from '@/types/clinico'
 import type { GenealogyNode } from '@/types/animal'
+import * as helpers from './helpers/portal'
 
 const json = (corpo: unknown, status = 200): Response => new Response(JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json' } })
 const pagina = (items: unknown[], nextCursor: string | null = null, totalCount = items.length) => ({ items, nextCursor, totalCount })
@@ -49,17 +50,17 @@ afterEach(() => {
 // ---------------------------------------------------------------- correção exige motivo
 
 describe('correção de registro: motivo obrigatório', () => {
-  it('a regra pura exige valor diferente do atual e motivo com 10 caracteres', () => {
+  it('a regra pura exige valor diferente do atual e motivo com 5 a 500 caracteres', () => {
     expect(validarCorrecao('32,1', 32.1, 'troca de dígitos na balança').erroValor).toMatch(/diferente/)
     expect(validarCorrecao('32,4', 32.1, '').valido).toBe(false)
-    expect(validarCorrecao('32,4', 32.1, 'curto').erroMotivo).toMatch(/10 caracteres/)
+    expect(validarCorrecao('32,4', 32.1, 'curt').erroMotivo).toMatch(/5 caracteres/)
     expect(validarCorrecao('abc', 32.1, 'motivo suficiente aqui').erroValor).toMatch(/número/)
     const ok = validarCorrecao('32,4', 32.1, '  troca de dígitos  ')
     expect(ok).toMatchObject({ valor: 32.4, valido: true })
   })
 
   it('o modal só habilita "Salvar correção" com valor novo e motivo; o evento leva o motivo aparado', async () => {
-    w = mount(ModalCorrigirRegistro, { props: { medicao: medicao(), nomeAnimal: 'Thor' }, attachTo: document.body })
+    w = mount(ModalCorrigirAfericao, { props: { medicao: medicao(), nomeAnimal: 'Thor' }, attachTo: document.body })
     const salvar = () => Array.from(document.body.querySelectorAll('button')).find((b) => b.textContent?.includes('Salvar correção')) as HTMLButtonElement
     const desabilitado = () => salvar().getAttribute('aria-disabled') === 'true'
     expect(document.body.textContent).toContain('Valor atual')
@@ -87,7 +88,7 @@ describe('correção de registro: motivo obrigatório', () => {
   })
 
   it('limite rígido volta com a sugestão "Você quis dizer" e usar o valor preenche o campo', async () => {
-    w = mount(ModalCorrigirRegistro, {
+    w = mount(ModalCorrigirAfericao, {
       props: { medicao: medicao({ type: 'TEMPERATURE', numericValue: 38.5, unit: 'degC' }), limite: { campo: 'numericValue', mensagem: 'Valor impossível para cães (aceito de 30 a 45 °C).', min: 30, max: 45, unidade: '°C', valorRejeitado: 398, sugestao: 39.8 } },
       attachTo: document.body,
     })
@@ -366,5 +367,100 @@ describe('reprodução e plano alimentar', () => {
     const base = { planItemId: 'i', planVersionId: 'v', food: { id: 'f', name: 'Ração' }, plannedQuantity: 320, unit: 'g', scheduledAt: '2026-10-01T15:00:00Z', lateMinutes: null, execution: null }
     expect(textoOcorrencia({ ...base, state: 'PENDING' })).toBe('pendente')
     expect(textoOcorrencia({ ...base, state: 'LATE', lateMinutes: 40 })).toBe('atrasada 40 min')
+  })
+})
+
+// ---------------------------------------------------------------- alertas do animal (LinhaAlerta + services/alertas)
+
+describe('FichaAnimalView: alertas ativos com interface otimista', () => {
+  const { alerta: novoAlerta, simularApi, problema: problemaApi, CATALOGO } = helpers
+  const base = { ...animalBase, tutor, tutorRedacted: false }
+
+  /** `acao` responde L4/L5/L6; o resto da ficha responde vazio. Devolve as chamadas feitas. */
+  function instalar(acao: (caminho: string) => unknown | Promise<unknown>) {
+    return simularApi((c) => {
+      if (c.caminho.endsWith('/alerts') && c.metodo === 'GET') return pagina([novoAlerta()])
+      if (/\/alerts\/al1\/(acknowledge|resolve|dismiss)$/.test(c.caminho)) return acao(c.caminho)
+      if (c.caminho.endsWith('/catalogs')) return CATALOGO
+      if (c.caminho.includes('/timeline')) return pagina([])
+      if (c.caminho.includes('/series')) return { type: 'WEIGHT', unit: 'kg', current: null, points: [], referenceBand: [] }
+      if (c.caminho.endsWith('/animals/a1')) return base
+      return undefined
+    })
+  }
+  const botao = (rotulo: string) => w!.findAll('button').find((b) => b.text() === rotulo)
+  const avisos = () => LayoutStore.instancia.estado.avisos.map((a) => a.texto)
+
+  it('Reconhecer marca a linha na hora e confirma com toast; o POST leva baseVersion', async () => {
+    let liberar!: (r: unknown) => void
+    const { chamadas } = instalar(() => new Promise((r) => (liberar = r)))
+    await abrirFicha('VET')
+    expect(w!.text()).toContain('temperatura 39,8 °C')
+    await botao('Reconhecer')!.trigger('click')
+    await flushPromises()
+    expect(botao('Reconhecer')).toBeUndefined() // otimista: já está reconhecido
+    liberar({ ...novoAlerta(), state: 'ACKNOWLEDGED', version: 2 })
+    await flushPromises()
+    const post = chamadas.find((c) => c.metodo === 'POST')!
+    expect(post.caminho).toMatch(/\/alerts\/al1\/acknowledge$/)
+    expect(post.corpo).toEqual({ baseVersion: 1 })
+    expect(avisos()).toContain('Alerta reconhecido.')
+  })
+
+  it('falha do servidor desfaz a mudança e avisa', async () => {
+    instalar(() => problemaApi(500, 'internal'))
+    await abrirFicha('VET')
+    await botao('Reconhecer')!.trigger('click')
+    await flushPromises()
+    expect(botao('Reconhecer')).toBeDefined() // voltou a OPEN
+    expect(w!.text()).toContain('temperatura 39,8 °C')
+    expect(avisos().length).toBeGreaterThan(0)
+  })
+
+  it('Resolver retira a linha e manda a observação; 409 recarrega a lista', async () => {
+    let resposta: unknown = { ...novoAlerta(), state: 'RESOLVED', version: 2 }
+    const { chamadas } = instalar(() => resposta)
+    await abrirFicha('VET')
+    await botao('Resolver')!.trigger('click')
+    await w!.find('textarea').setValue('  trocado o termômetro  ')
+    await w!.find('form.resolver').trigger('submit')
+    await flushPromises()
+    expect(chamadas.find((c) => c.metodo === 'POST')!.corpo).toEqual({ note: 'trocado o termômetro', baseVersion: 1 })
+    expect(w!.text()).not.toContain('temperatura 39,8 °C')
+    expect(avisos()).toContain('Alerta resolvido.')
+
+    resposta = problemaApi(409, 'version-conflict')
+    const antes = chamadas.filter((c) => c.metodo === 'GET' && c.caminho.endsWith('/alerts')).length
+    await (w!.vm as unknown as { resolver: (a: unknown, n: string) => Promise<void> }).resolver(novoAlerta(), '')
+    await flushPromises()
+    expect(chamadas.filter((c) => c.metodo === 'GET' && c.caminho.endsWith('/alerts')).length).toBeGreaterThan(antes)
+    expect(w!.text()).toContain('temperatura 39,8 °C') // a lista voltou a refletir o servidor
+  })
+
+  it('Descartar usa o motivo do catálogo, retira a linha e deixa o erro no modal quando falha', async () => {
+    let resposta: unknown = problemaApi(500, 'internal')
+    const { chamadas } = instalar(() => resposta)
+    await abrirFicha('VET')
+    const vm = w!.vm as unknown as { abrirDescarte: (a: unknown) => Promise<void>; confirmarDescarte: (d: { reasonCode: string; note: string }) => Promise<void>; descartando: unknown; erroDescarte: string }
+    await vm.abrirDescarte(novoAlerta())
+    await vm.confirmarDescarte({ reasonCode: 'DR-02', note: '' })
+    await flushPromises()
+    expect(vm.descartando).not.toBeNull() // modal segue aberto
+    expect(vm.erroDescarte).not.toBe('')
+    expect(w!.text()).toContain('temperatura 39,8 °C') // linha voltou
+
+    resposta = { ...novoAlerta(), state: 'DISMISSED', version: 2 }
+    await vm.confirmarDescarte({ reasonCode: 'DR-02', note: '' })
+    await flushPromises()
+    expect(vm.descartando).toBeNull()
+    expect(chamadas.filter((c) => c.caminho.endsWith('/dismiss')).pop()!.corpo).toEqual({ reasonCode: 'DR-02', baseVersion: 1 })
+    expect(w!.text()).not.toContain('temperatura 39,8 °C')
+  })
+
+  it('Observador vê os alertas sem nenhuma ação de tratar', async () => {
+    instalar(() => undefined)
+    await abrirFicha('OBSERVER')
+    expect(w!.text()).toContain('temperatura 39,8 °C')
+    expect(['Reconhecer', 'Resolver', 'Descartar…'].some((r) => botao(r))).toBe(false)
   })
 })

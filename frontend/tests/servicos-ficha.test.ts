@@ -3,7 +3,8 @@ import { ProblemaApi, configurarSessao } from '@/services/api'
 import { adicionarIdentificador, atualizarAnimal, buscarAnimais, criarAnimal, obterAnimal, obterGenealogia, paginadorAnimais } from '@/services/animais'
 import { buscarTutores, obterTutor } from '@/services/tutores'
 import { buscarCatalogos, listarEmpresas, listarEnderecos } from '@/services/catalogos'
-import { corrigirAfericao, listarAlertasAtivosDoAnimal, obterSerie, paginadorLinhaDoTempo, resolverAlerta, descartarAlerta, reconhecerAlerta } from '@/services/registroClinico'
+import { corrigirAfericao, obterSerie, paginadorLinhaDoTempo } from '@/services/registroClinico'
+import { descartarAlerta, listarAlertasAtivosDoAnimal, reconhecerAlerta, resolverAlerta } from '@/services/alertas'
 import { listarVacinasDoAnimal, registrarVacinacao } from '@/services/vacinas'
 import { obterReproducao, registrarEventoReprodutivo } from '@/services/reproducao'
 import { criarPlano, criarVersaoDoPlano, listarOcorrencias, listarPlanosDoAnimal, marcarExecucao, obterAderencia } from '@/services/planoAlimentar'
@@ -117,8 +118,8 @@ describe('registro clínico (ficha)', () => {
     expect(ultima()).toMatchObject({ caminho: '/api/web/v1/alerts/al1/acknowledge', corpo: { baseVersion: 2 } })
     await resolverAlerta('al1', 'repetida a aferição')
     expect(ultima()).toMatchObject({ caminho: '/api/web/v1/alerts/al1/resolve', corpo: { note: 'repetida a aferição' } })
-    await descartarAlerta('al1', { reasonCode: 'FALSE_POSITIVE' })
-    expect(ultima()).toMatchObject({ caminho: '/api/web/v1/alerts/al1/dismiss', corpo: { reasonCode: 'FALSE_POSITIVE' } })
+    await descartarAlerta('al1', 'FALSE_POSITIVE', undefined, 3)
+    expect(ultima()).toMatchObject({ caminho: '/api/web/v1/alerts/al1/dismiss', corpo: { reasonCode: 'FALSE_POSITIVE', baseVersion: 3 } })
   })
 })
 
@@ -153,7 +154,7 @@ describe('vacinas, reprodução e plano alimentar', () => {
     expect(ultima().caminho).toBe('/api/web/v1/feeding-plans/p1/occurrences')
     await marcarExecucao({ planItemId: 'it1', scheduledAt: '2026-10-01T10:00:00Z', status: 'PARTIAL', actualQuantity: 200, eventAt: '2026-10-01T10:05:00Z' })
     expect(ultima()).toMatchObject({ caminho: '/api/web/v1/feeding-executions', corpo: { status: 'PARTIAL', actualQuantity: 200 } })
-    await obterAderencia('a1')
+    await obterAderencia({ animalId: 'a1' })
     expect(ultima()).toMatchObject({ caminho: '/api/web/v1/feeding/adherence', consulta: { animalId: 'a1' } })
   })
 })

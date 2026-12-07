@@ -5,6 +5,7 @@
 import { apiAdmin, apiWeb, type PaginadorCursor } from './api'
 import { paginadorDe } from './api'
 import { carregarTodas } from './admin'
+import { buscarCatalogos } from './catalogos'
 import type { ParametrosLista } from '@/types/api'
 import type {
   CatalogSuggestionCreateRequest,
@@ -64,5 +65,5 @@ export const sugestoes = {
 
 /** W3: pacote de catálogos (só linhas ativas) para leitura do VET e catálogos somente leitura da semente. */
 export function lerPacoteCatalogos(): Promise<PacoteCatalogos> {
-  return apiWeb.obter<PacoteCatalogos>('/catalogs')
+  return buscarCatalogos<PacoteCatalogos>()
 }

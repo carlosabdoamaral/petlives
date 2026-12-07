@@ -15,7 +15,7 @@
         </template>
         <EstadoVazio v-if="dados.events.length === 0" titulo="Nenhum evento reprodutivo registrado." apoio="Cio, coberturas, diagnósticos e partos aparecem aqui." icone="history" />
         <ul v-else class="eventos">
-          <li v-for="e in dados.events" :key="e.id" class="evento">
+          <li v-for="{ vigente: e, originais } in grupos" :key="e.id" class="evento">
             <div class="evento-topo">
               <h3>{{ rotulo(e.type) }}</h3>
               <SeloCorrigida v-if="e.corrected" />
@@ -26,10 +26,20 @@
               <li v-for="f in e.offspring" :key="f.id"><RouterLink :to="`/animais/${f.id}`">{{ f.name }}</RouterLink></li>
             </ul>
             <p class="autoria">{{ autoria(e) }}</p>
+            <p v-if="e.corrected && e.correctionReason" class="motivo"><Icone nome="history" :tamanho="14" /> Motivo da correção: {{ e.correctionReason }}</p>
+            <div v-for="o in originais" :key="o.id" class="original" role="group" :aria-label="`Versão original preservada de ${rotulo(o.type)}`">
+              <p class="original-selo"><Icone nome="lock" :tamanho="14" /> Versão original, preservada · {{ dataHora(o.authorship.eventAt) }}</p>
+              <p v-if="detalhe(o)" class="original-resumo"><s>{{ detalhe(o) }}</s></p>
+            </div>
+            <div v-if="podeCorrigir" class="acoes-evento">
+              <BotaoPl variante="texto" :tamanho="40" :aria-label="`Corrigir ${rotulo(e.type)}`" @click="abrirCorrecao(e)">Corrigir</BotaoPl>
+            </div>
           </li>
         </ul>
       </Cartao>
     </template>
+
+    <ModalCorrigirEvento v-if="corrigindo" :evento="corrigindo" :nome-animal="animal.name" :salvando="salvandoCorrecao" :erro="erroCorrecao" @fechar="fecharCorrecao" @confirmar="salvarCorrecao" />
 
     <PainelLateral v-if="aberto" titulo="Registrar evento" :contexto="`${animal.name} · ${animal.species.name}`" :permite-fechar="!salvando" @fechar="fechar">
       <form class="form" novalidate @submit.prevent="salvar">
@@ -100,6 +110,7 @@
 import { Component, Prop, Vue } from 'vue-facing-decorator'
 import { RouterLink } from 'vue-router'
 import BuscaSelecao, { type OpcaoBusca } from '@/components/animal/BuscaSelecao.vue'
+import ModalCorrigirEvento from '@/components/animal/ModalCorrigirEvento.vue'
 import Cartao from '@/components/ui/Cartao.vue'
 import BotaoPl from '@/components/ui/BotaoPl.vue'
 import Carregando from '@/components/ui/Carregando.vue'
@@ -115,22 +126,25 @@ import ControleSegmentado from '@/components/ui/ControleSegmentado.vue'
 import SeloCorrigida from '@/components/ui/SeloCorrigida.vue'
 import { mensagemDeErro } from '@/services/api'
 import { buscarAnimais } from '@/services/animais'
-import { obterReproducao, registrarEventoReprodutivo } from '@/services/reproducao'
+import { corrigirEventoReprodutivo, obterReproducao, registrarEventoReprodutivo } from '@/services/reproducao'
 import { LayoutStore } from '@/stores/LayoutStore'
 import type { AnimalDetail } from '@/types/animal'
-import type { AnimalReproductionResponse, ReproductiveEventDto, TipoEventoReprodutivo } from '@/types/reproducao'
+import type { AnimalReproductionResponse, ReproductiveEventCorrectionRequest, ReproductiveEventDto, TipoEventoReprodutivo } from '@/types/reproducao'
 import type { OpcaoUi } from '@/types/ui'
 import { deInputLocal, paraInputLocal } from '@/utils/afericao'
 import { formatarDataHoraCurta } from '@/utils/formatacao'
 import { ROTULO_EVENTO_REPRODUTIVO, detalheEventoReprodutivo, linhaDeAutoria } from '@/utils/linhaDoTempo'
 import { TIPOS_DE_FEMEA, corpoDoEvento, errosDoEvento, formEventoVazio, textoStatusReprodutivo, type FormEvento, type TextoStatus } from '@/utils/reproducao'
 import { uuidV7 } from '@/utils/uuid'
+import { agruparVersoes, type ItemComVersoes } from '@/utils/versoes'
 
 /** Aba "Reprodução": situação derivada (Q2), eventos e registro de evento (Q1, só Veterinário, só fêmea). */
-@Component({ components: { RouterLink, BuscaSelecao, Cartao, BotaoPl, Carregando, EstadoErro, EstadoVazio, FaixaAviso, Icone, PainelLateral, CampoSelect, CampoTexto, CampoArea, ControleSegmentado, SeloCorrigida } })
+@Component({ components: { RouterLink, BuscaSelecao, ModalCorrigirEvento, Cartao, BotaoPl, Carregando, EstadoErro, EstadoVazio, FaixaAviso, Icone, PainelLateral, CampoSelect, CampoTexto, CampoArea, ControleSegmentado, SeloCorrigida } })
 export default class AbaReproducao extends Vue {
   @Prop({ required: true }) readonly animal!: AnimalDetail
   @Prop({ type: Boolean, default: false }) readonly podeRegistrar!: boolean
+  /** Mostra "Corrigir" (R4): Veterinário e Admin. */
+  @Prop({ type: Boolean, default: false }) readonly podeCorrigir!: boolean
 
   readonly layout = LayoutStore.instancia
 
@@ -144,6 +158,10 @@ export default class AbaReproducao extends Vue {
   erros: Record<string, string> = {}
   form: FormEvento = formEventoVazio(paraInputLocal())
   private idPendente: string | null = null
+
+  corrigindo: ReproductiveEventDto | null = null
+  salvandoCorrecao = false
+  erroCorrecao = ''
 
   resultadosReprodutor: OpcaoBusca[] = []
   reprodutorEscolhido: OpcaoBusca | null = null
@@ -178,6 +196,10 @@ export default class AbaReproducao extends Vue {
     await this.carregar()
   }
 
+  /** Eventos vigentes; a versão original, quando vem na lista, aparece sob a correção. */
+  get grupos(): ItemComVersoes<ReproductiveEventDto>[] {
+    return agruparVersoes(this.dados?.events ?? [])
+  }
   get textoStatus(): TextoStatus {
     return this.dados ? textoStatusReprodutivo(this.dados.status) : { titulo: '', apoio: '' }
   }
@@ -205,6 +227,32 @@ export default class AbaReproducao extends Vue {
   }
   autoria(e: ReproductiveEventDto): string {
     return linhaDeAutoria({ ...e.authorship, author: e.authorship.author })
+  }
+
+  abrirCorrecao(e: ReproductiveEventDto): void {
+    this.erroCorrecao = ''
+    this.corrigindo = e
+  }
+  fecharCorrecao(): void {
+    if (!this.salvandoCorrecao) this.corrigindo = null
+  }
+
+  /** R4: nova versão do evento (sem filhotes); a original fica preservada no servidor. */
+  async salvarCorrecao(corpo: ReproductiveEventCorrectionRequest): Promise<void> {
+    const e = this.corrigindo
+    if (!e || this.salvandoCorrecao) return
+    this.salvandoCorrecao = true
+    this.erroCorrecao = ''
+    try {
+      await corrigirEventoReprodutivo(e.id, corpo)
+      this.corrigindo = null
+      this.layout.mostrarAviso('Correção salva. A versão original foi preservada.')
+      await this.carregar()
+    } catch (err) {
+      this.erroCorrecao = mensagemDeErro(err)
+    } finally {
+      this.salvandoCorrecao = false
+    }
   }
 
   abrir(): void {
@@ -278,6 +326,11 @@ export default class AbaReproducao extends Vue {
 .detalhe { margin: 0; font-size: var(--fs-body); }
 .filhos { display: flex; flex-wrap: wrap; gap: 8px 16px; list-style: none; margin: 0; padding: 0; }
 .filhos a { color: var(--color-pine-dark); font-weight: 700; }
+.motivo { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-support); color: var(--color-corrected); }
+.original { padding: 12px 14px; border-radius: 16px; background: var(--color-sand); display: flex; flex-direction: column; gap: 4px; }
+.original-selo { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--fs-small); color: var(--color-ink-2); }
+.original-resumo { margin: 0; color: var(--color-ink-3); }
+.acoes-evento { display: flex; justify-content: flex-end; }
 .autoria { margin: 0; font-size: var(--fs-small); color: var(--color-ink-3); }
 .form { display: flex; flex-direction: column; gap: 18px; }
 .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

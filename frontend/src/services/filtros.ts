@@ -3,21 +3,16 @@
  * - Locais: `GET /addresses` (contratos §6.1 W2), só endereços ativos do escopo.
  * - Espécies e motivos de descarte: `GET /catalogs` (§6.2 W3), uma única requisição guardada em memória.
  */
-import { aoSair, apiWeb } from '@/services/api'
-import type { AddressRef, Page } from '@/types/api'
-import type { MotivoDescarte } from '@/types/alertaDto'
+import { aoSair } from '@/services/api'
+import { escopoPortal } from '@/services/admin'
+import { buscarCatalogos } from '@/services/catalogos'
+import type { AddressRef } from '@/types/api'
+import type { MotivoDescarte } from '@/types/catalogo'
 import type { EspecieOpcao } from '@/types/painel'
 
 interface CatalogoLeve {
   species: EspecieOpcao[]
   dismissReasons: MotivoDescarte[]
-}
-
-interface EnderecoDto {
-  id: string
-  companyId: string
-  name: string
-  status?: 'ACTIVE' | 'INACTIVE'
 }
 
 let catalogo: Promise<CatalogoLeve> | null = null
@@ -29,8 +24,7 @@ export function limparCatalogoLeve(): void {
 aoSair(limparCatalogoLeve)
 
 function obterCatalogoLeve(): Promise<CatalogoLeve> {
-  catalogo ??= apiWeb
-    .obter<Partial<CatalogoLeve>>('/catalogs')
+  catalogo ??= buscarCatalogos<Partial<CatalogoLeve>>()
     .then((c) => ({
       species: [...(c.species ?? [])].sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0) || a.name.localeCompare(b.name, 'pt-BR')),
       dismissReasons: [...(c.dismissReasons ?? [])].sort((a, b) => a.displayOrder - b.displayOrder),
@@ -51,15 +45,11 @@ export async function listarMotivosDescarte(): Promise<MotivoDescarte[]> {
   return (await obterCatalogoLeve()).dismissReasons
 }
 
-/** Endereços ativos do escopo do usuário (filtro "Local"). Segue o cursor até 5 páginas de 100. */
+/** Endereços ativos do escopo do usuário (filtro "Local"), ordenados por nome. Usa a leitura única de W2 em `admin.ts`. */
 export async function listarLocais(): Promise<AddressRef[]> {
-  const locais: AddressRef[] = []
-  let cursor: string | null = null
-  for (let i = 0; i < 5; i++) {
-    const pagina: Page<EnderecoDto> = await apiWeb.listar<EnderecoDto>('/addresses', { limit: 100, cursor })
-    for (const e of pagina.items) if (e.status !== 'INACTIVE') locais.push({ id: e.id, name: e.name, companyId: e.companyId })
-    cursor = pagina.nextCursor
-    if (!cursor) break
-  }
-  return locais.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+  const enderecos = await escopoPortal.enderecos()
+  return enderecos
+    .filter((e) => e.status !== 'INACTIVE')
+    .map((e) => ({ id: e.id, name: e.name, companyId: e.companyId }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
 }

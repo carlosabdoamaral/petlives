@@ -217,6 +217,12 @@ Telas: `PainelView` (Hoje), `AgendaView`, `AtendimentosView`, `SincronizacaoView
 - Eventos: `reconhecer`, `resolver(nota: string)` (nota opcional), `descartar` (a view abre o modal).
 - Ações só para `OPEN` (Reconhecer, Resolver, Descartar…) e `ACKNOWLEDGED` (Resolver, Descartar…). Alertas resolvidos ou descartados mostram a linha de desfecho.
 
+- `compacta` (padrão `false`): layout empilhado sem o link do animal, usado no aside da ficha (`AlertasAnimal`).
+
+`AlertasAnimal` (aside "Alertas ativos" da ficha) é só uma lista de `LinhaAlerta compacta`.
+- Props: `alertas`, `podeTratar`, `carregando`, `erro`, `ocupados: string[]` (ids com requisição em andamento), `colapsavel`. Eventos: `reconhecer(a)`, `resolver(a, nota)`, `descartar(a)`, `repetir`.
+- `FichaAnimalView` trata L4 a L6 com interface otimista (Reconhecer marca a linha; Resolver e Descartar retiram; falha desfaz e avisa; 409 recarrega; erro do descarte fica no modal), reutilizando `ModalDescartarAlerta` e `services/alertas.ts` (inclusive `listarAlertasAtivosDoAnimal`). O antigo `ModalAlerta` foi removido.
+
 `ModalDescartarAlerta` (design 2B)
 - Props: `alerta: AlertDto`, `motivos: MotivoDescarte[]`, `salvando`, `erro: string | null`.
 - Eventos: `confirmar({ reasonCode, note })`, `fechar`.
@@ -228,6 +234,25 @@ Telas: `PainelView` (Hoje), `AgendaView`, `AtendimentosView`, `SincronizacaoView
 - `agenda/StatusPrazo`: props `texto`, `severidade`; ícone + texto + cor.
 - `listas/TabelaLeitura`: tabela somente leitura (vira cartões abaixo de 900 px). Props `colunas`, `linhas`, `chaveLinha`, `rotuloTabela`, estados de carga/erro/vazio, `temMais`, `restantes`, `carregandoMais`, `erroMais`, `total`. Slots `celula-<chave>`, `acoes-linha`, `vazio-acao`. Eventos `repetir`, `carregar-mais`.
 
+## Correções (R1 a R6) e avaliações ambientais
+
+Registro clínico é append-only: corrigir cria uma nova versão com `previousVersionId` e `correctionReason` (5 a 500 caracteres, `utils/correcao.ts`, regra única). Permissão `registro.corrigir` (ADMIN e VET); no R5 o Tutor também corrige as próprias marcações.
+
+- `components/animal/ModalCorrigirRegistro`: casca genérica. Props `titulo`, `contexto`, `camposValidos`, `salvando`, `erro`; slot padrão com os campos do recurso; campo do motivo e botão "Salvar correção" próprios (desabilitado até o motivo e `camposValidos` serem válidos). Emite `confirmar({ motivo })` e `fechar`.
+- Modais por recurso, todos sobre a casca e emitindo o corpo completo (`correctionReason` e `id` estável para reenvio idempotente); quem chama faz o POST: `ModalCorrigirAfericao` (R1, emite `{ valor, motivo }`), `ModalCorrigirVacina` (R3), `ModalCorrigirEvento` (R4, sem `offspring`), `ModalCorrigirExecucao` (R5, usado na ficha e em `MeuAnimalView`). R6 usa a casca com `AvaliacaoChecklist` em `AvaliacaoAmbientalView`.
+- Serviços: `corrigirVacinacao`, `corrigirEventoReprodutivo`, `corrigirExecucao` (`services/planoAlimentar.ts`, também usado por `services/tutorArea.ts`) e `ambiente.corrigir`; todos fazem `POST /{recurso}/{id}/corrections`.
+- `utils/versoes.ts` (`agruparVersoes`): itens referenciados por `previousVersionId` de outro viram "Versão original, preservada" sob a vigente, sem ação de corrigir. As abas Vacinas, Reprodução e Plano alimentar e a tela da avaliação usam o selo "corrigida" e mostram o motivo.
+- `/avaliacoes-ambientais` (`views/cadastros/AvaliacoesAmbientaisView`; ADMIN, VET e OBSERVER, somente leitura): endereços ativos do escopo (W2, com empresa de W1) e a avaliação vigente mais recente de cada um (M2, uma consulta por endereço, 4 em paralelo; falha de uma linha não derruba a lista). Leva à tela do endereço, aberta também ao Observador. Menu "Avaliação ambiental" na seção principal.
+
+### Serviços consolidados
+
+Um único chamador por endpoint: `buscarCatalogos` (`/catalogs`, em `services/catalogos.ts`), `obterAderencia` (F7, em `services/planoAlimentar.ts`), alertas (`services/alertas.ts`), endereços do escopo (`escopoPortal.enderecos`, usado também por `listarLocais`). Tipos compartilhados: `AlertDto`/`MeasurementType` (`types/alertaDto.ts`), `MotivoDescarte` (`types/catalogo.ts`), `AdherenceResponse` e `FeedingExecution*` (`types/agenda.ts`, `types/planoAlimentar.ts`).
+
 ### Lacunas de contrato
+
+- R3: `VaccinationDto` não traz `doseProtocolId` nem `encounterId`; a dose da série é reescolhida no catálogo e o `encounterId` fica fora do corpo.
+- M2 não documenta a ordem: a avaliação mais recente é escolhida no cliente pela primeira página (até 50 itens).
+- As listagens das abas podem não trazer a versão original; nesse caso só o selo e o motivo aparecem.
+- `nomeAutor` (`utils/rotulos.ts`) e `nomeDoAutor` (`utils/tutorArea.ts`), e os dois `ROTULO_STATUS_EXECUCAO`, ficaram separados de propósito: saídas e textos diferentes por tela. `listarEnderecos`/`listarEmpresas` em `services/catalogos.ts` continuam para `AnimaisView` e `AnimalFormView`.
 
 Sem endpoint de "desfazer" para L4 a L6 (o toast não tem "Desfazer"); S3 sem campo de observação; conflitos sem horário por lado nem id de dispositivo; sem listagem de usuários (filtros de Veterinário e Autor omitidos); sem exportação CSV da agenda; `PendingExecutionItem` sem responsável; F7 não aceita `speciesId` (o filtro de espécie na aderência é feito no cliente).

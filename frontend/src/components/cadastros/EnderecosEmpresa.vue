@@ -37,6 +37,7 @@ import { ROTULO_TIPO_ENDERECO } from '@/data/rotulosAdmin'
 import type { AddressDto, TipoEndereco } from '@/types/admin'
 import { resumoEndereco } from '@/utils/cadastroEmpresa'
 import { formatarNumero } from '@/utils/formatacao'
+import { rotaAvaliacaoAmbiental } from '@/utils/rotas'
 
 /** Lista de endereços da empresa (telas.md §3.14). Eventos: adicionar, editar, inativar, reativar, historico. */
 @Component({ components: { BotaoPl, Icone }, emits: ['adicionar', 'editar', 'inativar', 'reativar', 'historico'] })
@@ -54,7 +55,7 @@ export default class EnderecosEmpresa extends Vue {
     return formatarNumero(n, 5)
   }
   rotaAvaliacao(a: AddressDto): string {
-    return `/cadastros/empresas/${encodeURIComponent(this.empresaId)}/enderecos/${encodeURIComponent(a.id)}/avaliacao`
+    return rotaAvaliacaoAmbiental(this.empresaId, a.id)
   }
 }
 </script>

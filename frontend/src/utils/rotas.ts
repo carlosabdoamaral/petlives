@@ -9,3 +9,8 @@ export function voltaSegura(valor: unknown): string | null {
   if (valor === '/entrar' || valor.startsWith('/entrar?')) return null
   return valor
 }
+
+/** Rota da avaliação ambiental de um endereço (usada pela lista de endereços da empresa e pela página de avaliações). */
+export function rotaAvaliacaoAmbiental(companyId: string, addressId: string): string {
+  return `/cadastros/empresas/${encodeURIComponent(companyId)}/enderecos/${encodeURIComponent(addressId)}/avaliacao`
+}

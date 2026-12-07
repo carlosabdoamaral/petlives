@@ -1,5 +1,6 @@
 /** Central de alertas (contratos §8.1, L2 a L6). */
 import { apiWeb, paginadorDe, type PaginadorCursor } from '@/services/api'
+import type { Page } from '@/types/api'
 import type { AlertDismissRequest, AlertDto, AlertResolveRequest, FiltroAlertas } from '@/types/alertaDto'
 
 /** Lista paginada por cursor (L2). `filtros` é lido a cada carga; no painel o `limit` é 5 (§8.2). */
@@ -26,4 +27,9 @@ export function descartarAlerta(id: string, motivo: string, nota?: string, baseV
   if (nota && nota.trim()) corpo.note = nota.trim()
   if (baseVersion !== undefined) corpo.baseVersion = baseVersion
   return apiWeb.criar<AlertDto>(`/alerts/${encodeURIComponent(id)}/dismiss`, corpo)
+}
+
+/** L2 filtrado pelo animal: alertas em andamento (`tab=ACTIVE`), usados na ficha. Admin, Vet e Observador. */
+export function listarAlertasAtivosDoAnimal(animalId: string): Promise<Page<AlertDto>> {
+  return apiWeb.listar<AlertDto>('/alerts', { tab: 'ACTIVE', animalId, limit: 50 })
 }

@@ -24,7 +24,7 @@
       @corrigir="abrirCorrecao"
     />
 
-    <ModalCorrigirRegistro
+    <ModalCorrigirAfericao
       v-if="corrigindo"
       :medicao="corrigindo"
       :nome-animal="animal.name"
@@ -41,7 +41,7 @@
 import { Component, Prop, Vue } from 'vue-facing-decorator'
 import GraficoPeso from '@/components/animal/GraficoPeso.vue'
 import LinhaDoTempo from '@/components/animal/LinhaDoTempo.vue'
-import ModalCorrigirRegistro, { type PedidoCorrecao } from '@/components/animal/ModalCorrigirRegistro.vue'
+import ModalCorrigirAfericao, { type PedidoCorrecao } from '@/components/animal/ModalCorrigirAfericao.vue'
 import { ProblemaApi, mensagemDeErro, type PaginadorCursor } from '@/services/api'
 import { corrigirAfericao, obterSerie, paginadorLinhaDoTempo } from '@/services/registroClinico'
 import { LayoutStore } from '@/stores/LayoutStore'
@@ -55,7 +55,7 @@ import { FILTROS_LINHA_DO_TEMPO } from '@/utils/linhaDoTempo'
  * Aba "Histórico" (3A/3B): gráfico de evolução (H2) e linha do tempo por cursor (H1), com a correção de registro (R1).
  * Contêiner: chama os serviços; os componentes de baixo só recebem props e emitem eventos.
  */
-@Component({ components: { GraficoPeso, LinhaDoTempo, ModalCorrigirRegistro }, emits: ['alertas-mudaram'] })
+@Component({ components: { GraficoPeso, LinhaDoTempo, ModalCorrigirAfericao }, emits: ['alertas-mudaram'] })
 export default class AbaHistorico extends Vue {
   @Prop({ required: true }) readonly animal!: AnimalDetail
   @Prop({ type: Boolean, default: false }) readonly podeCorrigir!: boolean

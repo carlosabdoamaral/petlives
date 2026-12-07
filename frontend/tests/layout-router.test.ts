@@ -65,10 +65,10 @@ describe('layout principal (design 2A)', () => {
   it('veterinário: menu, contador terracota, cartão do usuário e idioma', async () => {
     await abrir('VET', '/')
     const nav = app!.find('nav[aria-label="Principal"]')
-    expect(nav.findAll('a').map((a) => a.find('.rotulo').text())).toEqual(['Painel', 'Animais', 'Atendimentos', 'Agenda', 'Sincronização', 'Relatórios', 'Catálogos', 'Tutores'])
+    expect(nav.findAll('a').map((a) => a.find('.rotulo').text())).toEqual(['Painel', 'Animais', 'Atendimentos', 'Agenda', 'Avaliação ambiental', 'Sincronização', 'Relatórios', 'Catálogos', 'Tutores'])
     const painel = nav.findAll('a')[0]
     expect(painel.attributes('aria-current')).toBe('page')
-    const sync = nav.findAll('a')[4]
+    const sync = nav.findAll('a')[5]
     expect(sync.attributes('aria-label')).toBe('Sincronização, 3 conflitos')
     expect(sync.find('.contador').text()).toBe('3')
     const lateral = app!.find('aside')

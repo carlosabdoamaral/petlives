@@ -1,17 +1,15 @@
 <template>
-  <ModalDialogo :titulo="correcao ? 'Corrigir marcação' : 'Registrar refeição'" :contexto="contexto" :permite-fechar="!processando" @fechar="$emit('fechar')">
-    <FaixaAviso v-if="correcao" tom="info"><span>A marcação anterior fica guardada no histórico. Conte o motivo da correção.</span></FaixaAviso>
+  <ModalDialogo titulo="Registrar refeição" :contexto="contexto" :permite-fechar="!processando" @fechar="$emit('fechar')">
     <ControleSegmentado rotulo="Como foi a refeição" :opcoes="opcoesStatus" :model-value="form.status || null" @update:model-value="(v: string | null) => alterar({ status: (v ?? '') as FormExecucao['status'] })" />
     <p v-if="erros.status" class="erro" role="alert"><Icone nome="alert-circle" :tamanho="16" /> {{ erros.status }}</p>
 
     <CampoTexto v-if="form.status === 'PARTIAL'" id-campo="exec-qtd" :rotulo="`Quanto comeu (${ocorrencia.unit})`" obrigatorio inputmode="decimal" :erro="erros.quantidade ?? ''" :model-value="form.quantidade" @update:model-value="(v: string | number | null) => alterar({ quantidade: String(v ?? '') })" />
     <CampoArea v-if="form.status === 'NOT_DONE'" id-campo="exec-motivo" rotulo="Por que não foi feita" obrigatorio :linhas="2" :maxlength="300" :erro="erros.motivoNaoFeito ?? ''" :model-value="form.motivoNaoFeito" @update:model-value="(v: string | null) => alterar({ motivoNaoFeito: v ?? '' })" />
-    <CampoArea v-if="correcao" id-campo="exec-correcao" rotulo="Motivo da correção" obrigatorio :linhas="2" :maxlength="500" :erro="erros.motivoCorrecao ?? ''" :model-value="form.motivoCorrecao" @update:model-value="(v: string | null) => alterar({ motivoCorrecao: v ?? '' })" />
     <FaixaAviso v-if="erro" tom="critico"><span>{{ erro }}</span></FaixaAviso>
 
     <template #rodape>
       <BotaoPl variante="neutra" :tamanho="52" :desabilitado="processando" @click="$emit('fechar')">Cancelar</BotaoPl>
-      <BotaoPl :tamanho="52" :carregando="processando" @click="$emit('confirmar')">{{ correcao ? 'Salvar correção' : 'Salvar' }}</BotaoPl>
+      <BotaoPl :tamanho="52" :carregando="processando" @click="$emit('confirmar')">Salvar</BotaoPl>
     </template>
   </ModalDialogo>
 </template>
@@ -31,7 +29,7 @@ import { formatarHora } from '@/utils/formatacao'
 import { ROTULO_STATUS_EXECUCAO, type ErrosExecucao, type FormExecucao } from '@/utils/tutorArea'
 
 /**
- * Diálogo para registrar a refeição como parcial ou não feita, ou para corrigir a própria marcação (R5).
+ * Diálogo para registrar a refeição como parcial ou não feita. A correção (R5) usa `ModalCorrigirExecucao`.
  * O estado do formulário vive no pai (`form`, `erros`): este componente emite `update:form`, `confirmar` e `fechar`.
  */
 @Component({ components: { BotaoPl, CampoArea, CampoTexto, ControleSegmentado, FaixaAviso, Icone, ModalDialogo }, emits: ['update:form', 'confirmar', 'fechar'] })
@@ -39,7 +37,6 @@ export default class ExecucaoAlimentarDialogo extends Vue {
   @Prop({ required: true }) readonly ocorrencia!: OcorrenciaAlimentar
   @Prop({ required: true }) readonly form!: FormExecucao
   @Prop({ default: () => ({}) }) readonly erros!: ErrosExecucao
-  @Prop({ type: Boolean, default: false }) readonly correcao!: boolean
   @Prop({ type: Boolean, default: false }) readonly processando!: boolean
   @Prop({ default: '' }) readonly erro!: string
 

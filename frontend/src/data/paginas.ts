@@ -22,6 +22,7 @@ export const PAGINAS = {
   empresaNova: { titulo: 'Adicionar empresa', descricao: 'Cadastro de uma nova empresa e seus endereços.' },
   empresaEditar: { titulo: 'Editar empresa', descricao: 'Edição dos dados da empresa e de seus endereços.' },
   avaliacaoAmbiental: { titulo: 'Avaliação ambiental', descricao: 'Avaliação ambiental do endereço: abrigo, água, higiene, densidade e riscos.' },
+  avaliacoesAmbientais: { titulo: 'Avaliações ambientais', descricao: 'Endereços do seu escopo com a data e o índice da avaliação ambiental mais recente.' },
   usuarios: { titulo: 'Usuários e vínculos', descricao: 'Usuários, perfis e vínculos com empresas e endereços.' },
   usuarioNovo: { titulo: 'Novo usuário', descricao: 'Cadastro de usuário com perfil e vínculos.' },
   usuarioEditar: { titulo: 'Editar usuário', descricao: 'Edição do usuário, perfil e vínculos.' },

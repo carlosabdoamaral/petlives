@@ -1,12 +1,14 @@
 <template>
-  <li class="linha" :class="{ 'com-acoes': mostrarAcoes }" :data-alerta-id="alerta.id">
+  <li class="linha" :class="{ 'com-acoes': mostrarAcoes, compacta }" :data-alerta-id="alerta.id">
     <div class="col-severidade"><SeloSeveridade :severidade="alerta.severity" /></div>
 
     <div class="col-texto">
       <p class="nome">
-        <RouterLink v-if="alerta.animal" :to="`/animais/${alerta.animal.id}`" class="link-animal">{{ alerta.animal.name }}</RouterLink>
-        <strong v-else>{{ alerta.address.name }}</strong>
-        <span class="valor"> · {{ alerta.summary }}</span>
+        <template v-if="!compacta">
+          <RouterLink v-if="alerta.animal" :to="`/animais/${alerta.animal.id}`" class="link-animal">{{ alerta.animal.name }}</RouterLink>
+          <strong v-else>{{ alerta.address.name }}</strong>
+        </template>
+        <span class="valor"><template v-if="!compacta"> · </template>{{ alerta.summary }}</span>
       </p>
       <p class="regra">Regra {{ alerta.ruleCode }} · {{ alerta.ruleDescription }}</p>
       <p v-if="alerta.downgraded" class="meta">Severidade rebaixada pelo contexto da aferição.</p>
@@ -56,7 +58,8 @@ import { nomeAutor } from '@/utils/rotulos'
  * selo de estado e ações. Só renderiza dados e emite eventos; quem chama decide o que fazer (não usa services nem stores).
  * Deve ficar dentro de uma `<ul>` e de um contexto de router (o nome do animal é um RouterLink).
  *
- * Props: `alerta` (AlertDto), `podeTratar` (false esconde as ações, ex.: Observador), `ocupado` (ação em andamento).
+ * Props: `alerta` (AlertDto), `podeTratar` (false esconde as ações, ex.: Observador), `ocupado` (ação em andamento),
+ * `compacta` (layout empilhado e sem o link do animal, para o aside da ficha).
  * Eventos: `reconhecer`, `resolver(nota: string)` (o formulário "Como foi resolvido" abre na própria linha) e `descartar`
  * (abra o `ModalDescartarAlerta`). As ações só aparecem para alertas OPEN (Reconhecer, Resolver, Descartar…) e
  * ACKNOWLEDGED (Resolver, Descartar…); alertas resolvidos e descartados mostram o desfecho.
@@ -66,6 +69,8 @@ export default class LinhaAlerta extends Vue {
   @Prop({ required: true }) readonly alerta!: AlertDto
   @Prop({ type: Boolean, default: true }) readonly podeTratar!: boolean
   @Prop({ type: Boolean, default: false }) readonly ocupado!: boolean
+  /** Layout empilhado para colunas estreitas (aside da ficha do animal); omite o link do animal, que já é a página. */
+  @Prop({ type: Boolean, default: false }) readonly compacta!: boolean
 
   resolvendo = false
   nota = ''
@@ -133,4 +138,12 @@ export default class LinhaAlerta extends Vue {
   .col-acoes :deep(.botao-pl) { height: 48px; }
   .resolver { grid-column: 1 / -1; grid-row: 4; max-width: none; }
 }
+/* Coluna estreita (aside da ficha): o mesmo empilhamento do mobile em qualquer largura. */
+.linha.compacta, .linha.compacta.com-acoes { grid-template-columns: auto minmax(0, 1fr); padding: 16px 0; }
+.compacta .col-severidade { grid-column: 1; grid-row: 1; }
+.compacta .col-estado { grid-column: 2; grid-row: 1; justify-self: start; }
+.compacta .col-texto { grid-column: 1 / -1; grid-row: 2; }
+.compacta .col-acoes { grid-column: 1 / -1; grid-row: 3; justify-content: flex-start; }
+.compacta .col-acoes :deep(.botao-pl) { height: 48px; }
+.compacta .resolver { grid-column: 1 / -1; grid-row: 4; max-width: none; }
 </style>

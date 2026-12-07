@@ -6,7 +6,8 @@ import { auditoria } from '@/services/auditoria'
 import { catalogosAdmin, lerPacoteCatalogos, sugestoes } from '@/services/catalogosAdmin'
 import { exportacoesParaDados, lgpd } from '@/services/lgpd'
 import { relatorios } from '@/services/relatorios'
-import { itensDe, tutorArea } from '@/services/tutorArea'
+import { tutorArea } from '@/services/tutorArea'
+import { comoLista } from '@/utils/lista'
 
 const json = (c: unknown, status = 200): Response => new Response(JSON.stringify(c), { status, headers: { 'Content-Type': 'application/json' } })
 const pagina = <T>(items: T[], nextCursor: string | null = null) => ({ items, nextCursor, totalCount: items.length })
@@ -211,9 +212,9 @@ describe('ambiente, relatórios e área do tutor', () => {
     expect(ultima().url).toBe('/api/web/v1/feeding-executions/x1/corrections')
   })
 
-  it('itensDe aceita página ou lista simples', () => {
-    expect(itensDe({ items: [1, 2], nextCursor: null, totalCount: 2 })).toEqual([1, 2])
-    expect(itensDe([3])).toEqual([3])
-    expect(itensDe(null)).toEqual([])
+  it('comoLista aceita página ou lista simples', () => {
+    expect(comoLista({ items: [1, 2], nextCursor: null, totalCount: 2 })).toEqual([1, 2])
+    expect(comoLista([3])).toEqual([3])
+    expect(comoLista(null)).toEqual([])
   })
 })

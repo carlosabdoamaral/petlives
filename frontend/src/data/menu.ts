@@ -26,6 +26,7 @@ export const ITENS_MENU: readonly ItemMenu[] = [
   { chave: 'animais', rotulo: 'Animais', rota: '/animais', icone: 'paw', perfis: TODOS_LEITURA, correspondencia: 'prefixo', secao: 'principal' },
   { chave: 'atendimentos', rotulo: 'Atendimentos', rota: '/atendimentos', icone: 'stethoscope', perfis: TODOS_LEITURA, correspondencia: 'prefixo', secao: 'principal' },
   { chave: 'agenda', rotulo: 'Agenda', rota: '/agenda', icone: 'calendar', perfis: TODOS_LEITURA, correspondencia: 'prefixo', secao: 'principal' },
+  { chave: 'avaliacoes-ambientais', rotulo: 'Avaliação ambiental', rota: '/avaliacoes-ambientais', icone: 'map-pin', perfis: TODOS_LEITURA, correspondencia: 'prefixo', secao: 'principal' },
   { chave: 'sincronizacao', rotulo: 'Sincronização', rota: '/sincronizacao', icone: 'sync', perfis: ['ADMIN', 'VET'], correspondencia: 'prefixo', contador: 'sincronizacao', secao: 'principal' },
   { chave: 'relatorios', rotulo: 'Relatórios', rota: '/relatorios', icone: 'file-chart', perfis: TODOS_LEITURA, correspondencia: 'prefixo', secao: 'principal' },
   // Veterinário consulta catálogos em leitura e "sugere" alterações (telas.md §3.14): sem grupo Cadastros.

@@ -4,9 +4,9 @@ import type { Page } from '@/types/api'
 import type { CatalogosPortal } from '@/types/catalogo'
 import type { EmpresaRef, EnderecoDto } from '@/types/animal'
 
-/** W3: pacote de catálogos (só linhas ativas). */
-export function buscarCatalogos(): Promise<CatalogosPortal> {
-  return apiWeb.obter<CatalogosPortal>('/catalogs')
+/** W3: pacote de catálogos (só linhas ativas). Única chamada de `/catalogs` do portal; `T` deixa a tela pedir só o recorte que usa. */
+export function buscarCatalogos<T = CatalogosPortal>(): Promise<T> {
+  return apiWeb.obter<T>('/catalogs')
 }
 
 /** W1. */

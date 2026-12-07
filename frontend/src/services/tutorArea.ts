@@ -4,7 +4,9 @@
  */
 import { apiWeb } from './api'
 import { carregarTodas } from './admin'
+import { corrigirExecucao, marcarExecucao } from './planoAlimentar'
 import type { Page } from '@/types/api'
+import { comoLista } from '@/utils/lista'
 import type {
   AnimalDetalheTutor,
   AnimalResumoTutor,
@@ -18,12 +20,6 @@ import type {
   VacinacaoTutor,
 } from '@/types/tutorArea'
 
-/** O contrato não descreve o corpo de F2/F5/V2: aceita `Page<T>` ou lista simples. */
-export function itensDe<T>(resposta: Page<T> | T[] | null | undefined): T[] {
-  if (!resposta) return []
-  return Array.isArray(resposta) ? resposta : (resposta.items ?? [])
-}
-
 export const tutorArea = {
   /** N1: os animais do tutor (S-TUTOR no servidor). */
   animais: () => carregarTodas<AnimalResumoTutor>((cursor) => apiWeb.listar<AnimalResumoTutor>('/animals', { limit: 100, cursor })),
@@ -31,21 +27,20 @@ export const tutorArea = {
   animal: (id: string) => apiWeb.obter<AnimalDetalheTutor>(`/animals/${encodeURIComponent(id)}`),
   /** V2: histórico de vacinação do animal. */
   async vacinacoes(animalId: string): Promise<VacinacaoTutor[]> {
-    return itensDe(await apiWeb.obter<Page<VacinacaoTutor> | VacinacaoTutor[]>(`/animals/${encodeURIComponent(animalId)}/vaccinations`, { limit: 100 }))
+    return comoLista(await apiWeb.obter<Page<VacinacaoTutor> | VacinacaoTutor[]>(`/animals/${encodeURIComponent(animalId)}/vaccinations`, { limit: 100 }))
   },
   /** F2: planos alimentares do animal (o vigente tem `status` ACTIVE). */
   async planos(animalId: string): Promise<PlanoAlimentarTutor[]> {
-    return itensDe(await apiWeb.obter<Page<PlanoAlimentarTutor> | PlanoAlimentarTutor[]>(`/animals/${encodeURIComponent(animalId)}/feeding-plans`))
+    return comoLista(await apiWeb.obter<Page<PlanoAlimentarTutor> | PlanoAlimentarTutor[]>(`/animals/${encodeURIComponent(animalId)}/feeding-plans`))
   },
   /** F5: ocorrências do plano entre `from` e `to` (padrão: hoje). */
   async ocorrencias(planoId: string, from?: string, to?: string): Promise<OcorrenciaAlimentar[]> {
-    return itensDe(await apiWeb.obter<Page<OcorrenciaAlimentar> | OcorrenciaAlimentar[]>(`/feeding-plans/${encodeURIComponent(planoId)}/occurrences`, { from, to }))
+    return comoLista(await apiWeb.obter<Page<OcorrenciaAlimentar> | OcorrenciaAlimentar[]>(`/feeding-plans/${encodeURIComponent(planoId)}/occurrences`, { from, to }))
   },
   /** F6: marca a execução (grava com `sourceDevice=TUTOR_PORTAL`). 409 `execution-already-recorded`. */
-  marcarExecucao: (corpo: FeedingExecutionCreateRequest) => apiWeb.criar<ExecucaoAlimentarTutor>('/feeding-executions', corpo),
+  marcarExecucao: (corpo: FeedingExecutionCreateRequest): Promise<ExecucaoAlimentarTutor> => marcarExecucao(corpo),
   /** R5: corrige execução marcada pelo próprio tutor (nova versão, motivo obrigatório). */
-  corrigirExecucao: (id: string, corpo: FeedingExecutionCorrectionRequest) =>
-    apiWeb.criar<ExecucaoAlimentarTutor>(`/feeding-executions/${encodeURIComponent(id)}/corrections`, corpo),
+  corrigirExecucao: (id: string, corpo: FeedingExecutionCorrectionRequest): Promise<ExecucaoAlimentarTutor> => corrigirExecucao(id, corpo),
   /** F8: ocorrências de hoje ainda sem execução (todos os animais do tutor). */
   pendentes: (from?: string, to?: string) => carregarTodas<PendenteAlimentar>((cursor) => apiWeb.listar<PendenteAlimentar>('/feeding-executions/pending', { limit: 100, cursor, from, to })),
   /** H2: série de peso (o tutor não vê a faixa de referência na interface). */

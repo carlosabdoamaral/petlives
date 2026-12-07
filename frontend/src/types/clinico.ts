@@ -1,20 +1,12 @@
 /** Registros clínicos, atendimento, linha do tempo e séries (contratos §3, §7.1 a §7.3, §8.1). */
 import type { AddressRef, AnimalRef, AuthorRef, Authorship, CodeLabel, SourceDevice } from './api'
-import type { AlertState, AlertType, Severity } from './alerta'
+import type { AlertDto, MeasurementType } from './alertaDto'
 import type { ReproductiveEventDto } from './reproducao'
 import type { VaccinationDto } from './vacinas'
 import type { FeedingExecutionDto, FeedingPlanVersionDto } from './planoAlimentar'
 
-export type MeasurementType =
-  | 'TEMPERATURE'
-  | 'HEART_RATE'
-  | 'RESPIRATORY_RATE'
-  | 'BLOOD_PRESSURE'
-  | 'CRT'
-  | 'WEIGHT'
-  | 'BCS'
-  | 'HYDRATION'
-  | 'BODY_MEASUREMENT'
+/** `AlertDto` e `MeasurementType` têm uma só definição, em `alertaDto.ts`. */
+export type { AlertDto, MeasurementType }
 export type MeasurementContext = 'REST' | 'POST_EXERCISE' | 'RESTRAINT_STRESS' | 'HOT_ENVIRONMENT' | 'POST_TRANSPORT'
 export type AgeGroup = 'NEONATE' | 'YOUNG' | 'ADULT'
 export type ReferenceStatus = 'BELOW' | 'WITHIN' | 'ABOVE' | 'NO_REFERENCE' | 'NOT_COMPARABLE'
@@ -67,33 +59,6 @@ export interface MeasurementCreateRequest {
 
 /** Correção (R1): corpo da criação sem `type` + motivo. */
 export type MeasurementCorrectionRequest = Omit<MeasurementCreateRequest, 'type'> & { correctionReason: string }
-
-export interface AlertDto {
-  id: string
-  ruleCode: string
-  ruleVersion: number
-  ruleDescription: string
-  ruleValidated: boolean
-  type: AlertType
-  severity: Severity
-  state: AlertState
-  animal: AnimalRef | null
-  address: AddressRef
-  environmentAssessmentId: string | null
-  encounterId: string | null
-  downgraded: boolean
-  summary: string
-  measurementId: string | null
-  measurementType: MeasurementType | null
-  observedValue: number | null
-  unit: string | null
-  context: Record<string, unknown>
-  triggeredAt: string
-  acknowledged: { by: AuthorRef; at: string } | null
-  resolved: { by: AuthorRef | null; at: string; note: string | null } | null
-  dismissed: { by: AuthorRef; at: string; reason: CodeLabel; note: string | null } | null
-  version: number
-}
 
 export interface MeasurementCreatedResponse {
   measurement: MeasurementDto

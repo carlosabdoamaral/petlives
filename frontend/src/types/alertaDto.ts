@@ -1,6 +1,7 @@
 /** DTOs da central de alertas (contratos §3 `AlertDto` e §8.1). Enums básicos ficam em `alerta.ts`. */
 import type { AddressRef, AnimalRef, AuthorRef, CodeLabel } from './api'
 import type { AlertState, AlertType, Severity } from './alerta'
+import type { MotivoDescarte } from './catalogo'
 
 export type MeasurementType =
   | 'TEMPERATURE'
@@ -46,14 +47,8 @@ export interface AlertDto {
 /** Abas da Central de alertas (L2 `tab`): "Em andamento" = OPEN + ACKNOWLEDGED. */
 export type AbaAlertas = 'ACTIVE' | 'DISMISSED' | 'RESOLVED'
 
-/** Motivo de descarte (catálogo `dismissReasons`, contratos §9.1/§6.2 W3). */
-export interface MotivoDescarte {
-  id: string
-  code: string
-  label: string
-  requiresNote: boolean
-  displayOrder: number
-}
+/** Motivo de descarte (catálogo `dismissReasons`): definido em `catalogo.ts`. */
+export type { MotivoDescarte }
 
 /** L6. `baseVersion` opcional (§8.1: divergente gera 409 `version-conflict`). */
 export interface AlertDismissRequest {
@@ -76,5 +71,7 @@ export interface FiltroAlertas {
   tab: AbaAlertas
   addressId?: string
   speciesId?: string
+  /** L2 aceita `animalId` (alertas de um animal, na ficha). */
+  animalId?: string
   limit?: number
 }

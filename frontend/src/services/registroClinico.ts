@@ -1,12 +1,10 @@
 /**
  * Registros clínicos no portal (contratos §7.1 a §7.3 e §8.1 L2 a L6): atendimento, aferições, anamnese,
- * correções, linha do tempo, séries e alertas do animal. Nome `registroClinico` para não colidir com uma
+ * correções, linha do tempo e séries. Os alertas (L2 a L6) vivem em `alertas.ts`. Nome `registroClinico` para não colidir com uma
  * futura lista `atendimentos`.
  */
 import { apiWeb, paginadorDe, type PaginadorCursor } from './api'
-import type { Page } from '@/types/api'
 import type {
-  AlertDto,
   AnamnesisCreateRequest,
   AnamnesisDto,
   EncounterCreateRequest,
@@ -71,24 +69,4 @@ export function paginadorLinhaDoTempo(animalId: string, filtros: () => FiltroLin
 /** H2. */
 export function obterSerie(animalId: string, tipo: TipoSerie, intervalo: { from?: string; to?: string } = {}): Promise<SeriesResponse> {
   return apiWeb.obter<SeriesResponse>(`/animals/${enc(animalId)}/series`, { type: tipo, from: intervalo.from, to: intervalo.to })
-}
-
-/** L2 filtrado pelo animal: alertas em andamento (`tab=ACTIVE`). Admin, Vet e Observador. */
-export function listarAlertasAtivosDoAnimal(animalId: string): Promise<Page<AlertDto>> {
-  return apiWeb.listar<AlertDto>('/alerts', { animalId, tab: 'ACTIVE', limit: 50 })
-}
-
-/** L4. */
-export function reconhecerAlerta(id: string, baseVersion?: number): Promise<AlertDto> {
-  return apiWeb.criar<AlertDto>(`/alerts/${enc(id)}/acknowledge`, baseVersion === undefined ? undefined : { baseVersion })
-}
-
-/** L5. */
-export function resolverAlerta(id: string, nota?: string): Promise<AlertDto> {
-  return apiWeb.criar<AlertDto>(`/alerts/${enc(id)}/resolve`, nota ? { note: nota } : {})
-}
-
-/** L6. */
-export function descartarAlerta(id: string, motivo: { reasonCode: string; note?: string }): Promise<AlertDto> {
-  return apiWeb.criar<AlertDto>(`/alerts/${enc(id)}/dismiss`, motivo)
 }

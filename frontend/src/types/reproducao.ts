@@ -72,3 +72,6 @@ export interface AnimalReproductionResponse {
   status: ReproductiveStatus
   events: ReproductiveEventDto[]
 }
+
+/** R4: corpo da criação, sem `offspring` (a correção não cria filhotes), + `correctionReason` (5 a 500 caracteres). */
+export type ReproductiveEventCorrectionRequest = Omit<ReproductiveEventCreateRequest, 'offspring'> & { correctionReason: string }

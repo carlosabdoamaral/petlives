@@ -12,11 +12,12 @@
         <caption class="sr-only">Vacinas aplicadas em {{ animal.name }}</caption>
         <thead>
           <tr>
-            <th scope="col">Vacina</th><th scope="col">Dose</th><th scope="col">Data</th><th scope="col">Lote</th><th scope="col">Aplicador</th><th scope="col">Próxima dose</th>
+            <th scope="col">Vacina</th><th scope="col">Dose</th><th scope="col">Data</th><th scope="col">Lote</th><th scope="col">Aplicador</th><th scope="col">Próxima dose</th><th v-if="podeCorrigir" scope="col"><span class="sr-only">Ações</span></th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="v in vacinas" :key="v.id">
+          <template v-for="{ vigente: v, originais } in grupos" :key="v.id">
+          <tr>
             <th scope="row" class="vacina" data-rotulo="Vacina">{{ v.vaccine.name }}<SeloCorrigida v-if="v.corrected" /></th>
             <td data-rotulo="Dose">{{ v.doseLabel }}</td>
             <td data-rotulo="Data">{{ data(v.authorship.eventAt) }}</td>
@@ -30,10 +31,20 @@
               </template>
               <template v-else>Sem próxima dose</template>
             </td>
+            <td v-if="podeCorrigir" data-rotulo="Ações"><BotaoPl variante="texto" :tamanho="40" :aria-label="`Corrigir vacina ${v.vaccine.name}`" @click="abrirCorrecao(v)">Corrigir</BotaoPl></td>
           </tr>
+          <tr v-if="v.corrected && v.correctionReason" class="complemento">
+            <td :colspan="colunas"><Icone nome="history" :tamanho="14" /> Motivo da correção: {{ v.correctionReason }}</td>
+          </tr>
+          <tr v-for="o in originais" :key="o.id" class="complemento original" :aria-label="`Versão original preservada de ${o.vaccine.name}`">
+            <td :colspan="colunas"><Icone nome="lock" :tamanho="14" /> Versão original, preservada: <s>{{ o.doseLabel }} · lote {{ o.lotNumber }} · {{ data(o.authorship.eventAt) }}</s><template v-if="o.correctionReason"> · {{ o.correctionReason }}</template></td>
+          </tr>
+          </template>
         </tbody>
       </table>
     </div>
+
+    <ModalCorrigirVacina v-if="corrigindo" :vacina="corrigindo" :doses="opcoesDoseDe(corrigindo)" :nome-animal="animal.name" :salvando="salvandoCorrecao" :erro="erroCorrecao" @fechar="fecharCorrecao" @confirmar="salvarCorrecao" />
 
     <PainelLateral v-if="aberto" titulo="Registrar vacina" :contexto="`${animal.name} · ${animal.species.name}`" :permite-fechar="!salvando" @fechar="fechar">
       <form id="form-vacina" class="form" novalidate @submit.prevent="salvar">
@@ -57,6 +68,7 @@
 
 <script lang="ts">
 import { Component, Prop, Vue } from 'vue-facing-decorator'
+import ModalCorrigirVacina from '@/components/animal/ModalCorrigirVacina.vue'
 import Cartao from '@/components/ui/Cartao.vue'
 import BotaoPl from '@/components/ui/BotaoPl.vue'
 import Carregando from '@/components/ui/Carregando.vue'
@@ -70,23 +82,26 @@ import CampoTexto from '@/components/ui/CampoTexto.vue'
 import ControleSegmentado from '@/components/ui/ControleSegmentado.vue'
 import SeloCorrigida from '@/components/ui/SeloCorrigida.vue'
 import { mensagemDeErro } from '@/services/api'
-import { listarVacinasDoAnimal, registrarVacinacao } from '@/services/vacinas'
+import { corrigirVacinacao, listarVacinasDoAnimal, registrarVacinacao } from '@/services/vacinas'
 import { CatalogoStore } from '@/stores/CatalogoStore'
 import { LayoutStore } from '@/stores/LayoutStore'
 import type { AnimalDetail } from '@/types/animal'
-import type { VaccinationDto, TipoDose } from '@/types/vacinas'
+import type { VaccinationCorrectionRequest, VaccinationDto, TipoDose } from '@/types/vacinas'
 import type { OpcaoUi } from '@/types/ui'
 import type { NomeIcone } from '@/data/icones'
 import { classificarPrazo, formatarData, type PrazoClassificado } from '@/utils/formatacao'
 import { deInputLocal, paraInputLocal } from '@/utils/afericao'
 import { nomeDoAutor } from '@/utils/afericao'
 import { uuidV7 } from '@/utils/uuid'
+import { agruparVersoes, type ItemComVersoes } from '@/utils/versoes'
 
 /** Aba "Vacinas": lista (V2) e registro (V1, só Veterinário). A próxima dose é calculada pela API, o campo só ajusta. */
-@Component({ components: { Cartao, BotaoPl, Carregando, EstadoErro, EstadoVazio, FaixaAviso, Icone, PainelLateral, CampoSelect, CampoTexto, ControleSegmentado, SeloCorrigida } })
+@Component({ components: { ModalCorrigirVacina, Cartao, BotaoPl, Carregando, EstadoErro, EstadoVazio, FaixaAviso, Icone, PainelLateral, CampoSelect, CampoTexto, ControleSegmentado, SeloCorrigida } })
 export default class AbaVacinas extends Vue {
   @Prop({ required: true }) readonly animal!: AnimalDetail
   @Prop({ type: Boolean, default: false }) readonly podeRegistrar!: boolean
+  /** Mostra "Corrigir" (R3): Veterinário e Admin. */
+  @Prop({ type: Boolean, default: false }) readonly podeCorrigir!: boolean
 
   readonly catalogo = CatalogoStore.instancia
   readonly layout = LayoutStore.instancia
@@ -109,6 +124,10 @@ export default class AbaVacinas extends Vue {
   proximaDose = ''
   private idPendente: string | null = null
 
+  corrigindo: VaccinationDto | null = null
+  salvandoCorrecao = false
+  erroCorrecao = ''
+
   readonly opcoesTipoDose: OpcaoUi[] = [
     { valor: 'SERIES_DOSE', rotulo: 'Dose da série' },
     { valor: 'BOOSTER', rotulo: 'Reforço' },
@@ -123,6 +142,13 @@ export default class AbaVacinas extends Vue {
   }
   get opcoesVacina(): OpcaoUi[] {
     return this.vacinasDaEspecie.map((v) => ({ valor: v.id, rotulo: v.name }))
+  }
+  /** Versões vigentes; a original, quando vem na mesma lista, aparece sob a correção. */
+  get grupos(): ItemComVersoes<VaccinationDto>[] {
+    return agruparVersoes(this.vacinas)
+  }
+  get colunas(): number {
+    return this.podeCorrigir ? 7 : 6
   }
   get opcoesDose(): OpcaoUi[] {
     const v = this.vacinasDaEspecie.find((x) => x.id === this.vacinaId)
@@ -157,6 +183,40 @@ export default class AbaVacinas extends Vue {
   iconePrazo(v: VaccinationDto): NomeIcone {
     const s = this.prazo(v).severidade
     return s === 'CRITICAL' ? 'alert-octagon' : s === 'WARNING' ? 'alert-triangle' : 'info'
+  }
+
+  /** Doses do protocolo da vacina no catálogo (para reescolher a dose da série; a vacinação não traz o protocolo). */
+  opcoesDoseDe(v: VaccinationDto): OpcaoUi[] {
+    const cat = this.vacinasDaEspecie.find((x) => x.id === v.vaccine.id)
+    return (cat?.doses ?? []).map((d) => ({ valor: d.id, rotulo: d.label }))
+  }
+
+  async abrirCorrecao(v: VaccinationDto): Promise<void> {
+    await this.catalogo.carregar()
+    this.erroCorrecao = ''
+    this.corrigindo = v
+  }
+
+  fecharCorrecao(): void {
+    if (!this.salvandoCorrecao) this.corrigindo = null
+  }
+
+  /** R3: nova versão da vacinação; a original fica preservada no servidor. */
+  async salvarCorrecao(corpo: VaccinationCorrectionRequest): Promise<void> {
+    const v = this.corrigindo
+    if (!v || this.salvandoCorrecao) return
+    this.salvandoCorrecao = true
+    this.erroCorrecao = ''
+    try {
+      await corrigirVacinacao(v.id, corpo)
+      this.corrigindo = null
+      this.layout.mostrarAviso('Correção salva. A versão original foi preservada.')
+      await this.carregar()
+    } catch (e) {
+      this.erroCorrecao = mensagemDeErro(e)
+    } finally {
+      this.salvandoCorrecao = false
+    }
   }
 
   async abrir(): Promise<void> {
@@ -231,6 +291,8 @@ export default class AbaVacinas extends Vue {
 .prazo.critico { background: var(--color-critical-bg); color: var(--color-critical); }
 .prazo.atencao { background: var(--color-warning-bg); color: var(--color-warning); }
 .prazo.info { background: var(--color-info-bg); color: var(--color-info); }
+.complemento td { padding: 6px 10px 14px; font-size: var(--fs-small); color: var(--color-ink-2); }
+.complemento.original td { background: var(--color-sand); color: var(--color-ink-3); }
 .ajustada { display: block; font-size: var(--fs-small); color: var(--color-ink-3); margin-top: 2px; }
 .form { display: flex; flex-direction: column; gap: 18px; }
 @media (max-width: 899px) {

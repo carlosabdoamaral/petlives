@@ -46,3 +46,6 @@ export interface VaccinationDto {
   divergentCorrection: boolean
   corrected: boolean
 }
+
+/** R3: corpo da criação + `correctionReason` (5 a 500 caracteres). */
+export type VaccinationCorrectionRequest = VaccinationCreateRequest & { correctionReason: string }

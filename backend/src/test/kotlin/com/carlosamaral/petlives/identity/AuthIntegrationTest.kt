@@ -1,6 +1,11 @@
 package com.carlosamaral.petlives.identity
 
 import com.carlosamaral.petlives.shared.domain.Profile
+import com.carlosamaral.petlives.shared.security.JwtAuthenticationConverter
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.security.authentication.BadCredentialsException
+import org.springframework.security.oauth2.jwt.Jwt
 import com.carlosamaral.petlives.support.AbstractIntegrationTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -9,9 +14,10 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class AuthIntegrationTest : AbstractIntegrationTest() {
+    @Autowired lateinit var authConverter: JwtAuthenticationConverter
 
-    private fun login(email: String, password: String, prefix: String = "/api/web/v1", headers: Map<String, String> = emptyMap()) =
-        post("$prefix/auth/login", body = mapOf("email" to email, "password" to password), headers = headers)
+    private fun login(email: String, password: String, prefix: String = "/api/web/v1", headers: Map<String, String> = emptyMap(), ip: String? = null) =
+        post("$prefix/auth/login", body = mapOf("email" to email, "password" to password), headers = headers, ip = ip)
 
     @Test
     fun `login web devolve tokens e usuario com escopo efetivo`() {
@@ -89,10 +95,10 @@ class AuthIntegrationTest : AbstractIntegrationTest() {
     fun `esqueci a senha sempre responde 202 e a redefinicao troca a senha e invalida o token de acesso antigo`() {
         val vet = fx.user(Profile.VET, listOf(fx.company()))
         post("/api/web/v1/auth/forgot-password", body = mapOf("email" to fx.email("naoexiste"))).expect(202)
-        assertEquals(null, mail.lastTo("naoexiste"))
         post("/api/web/v1/auth/forgot-password", body = mapOf("email" to vet.email)).expect(202)
-        val token = mail.lastTokenTo(vet.email)
+        val token = mail.awaitTokenTo(vet.email)
         assertNotNull(token)
+        assertEquals(null, mail.lastTo("naoexiste"))
 
         post("/api/web/v1/auth/reset-password", body = mapOf("token" to token, "newPassword" to "curta")).expect(400)
         post("/api/web/v1/auth/reset-password", body = mapOf("token" to token, "newPassword" to "NovaSenhaForte9")).expect(204)
@@ -136,5 +142,124 @@ class AuthIntegrationTest : AbstractIntegrationTest() {
         assertEquals("teste-123", r.headers["X-Correlation-Id"])
         assertEquals("urn:petlives:problem:not-found", r.text("type"))
         assertEquals("teste-123", r.text("correlationId"))
+    }
+
+    // ------------------------------------------------------------------ limite de taxa e enumeração (ADR-021)
+
+    @Test
+    fun `e-mail inexistente bloqueia na quinta falha com a mesma regra e o mesmo lockedUntil de uma conta real`() {
+        val ghost = fx.email("fantasma-bloqueio")
+        repeat(4) { login(ghost, "errada-errada-1").expectProblem(401, "invalid-credentials") }
+        val fifth = login(ghost, "errada-errada-1").expectProblem(423, "account-locked")
+        assertNotNull(fifth.text("lockedUntil"))
+        // A sexta tentativa devolve o MESMO lockedUntil (não renova o bloqueio) e a senha certa de ninguém muda isso.
+        val sixth = login(ghost, "errada-errada-1").expectProblem(423, "account-locked")
+        assertEquals(fifth.text("lockedUntil"), sixth.text("lockedUntil"))
+        // Conta real: mesma forma de resposta (título, detalhe e campo extra).
+        val vet = fx.user(Profile.VET, listOf(fx.company()))
+        repeat(4) { login(vet.email, "errada-errada-1").expectProblem(401, "invalid-credentials") }
+        val real = login(vet.email, "errada-errada-1").expectProblem(423, "account-locked")
+        assertEquals(real.text("detail"), fifth.text("detail"))
+        assertEquals(real.text("title"), fifth.text("title"))
+        assertEquals(real.text("lockedUntil").length, fifth.text("lockedUntil").length)
+    }
+
+    @Test
+    fun `vinte falhas do mesmo IP bloqueiam novas tentativas com 429 e Retry-After, mesmo com a senha certa`() {
+        val ip = fx.freshIp()
+        val vet = fx.user(Profile.VET, listOf(fx.company()))
+        repeat(20) { login(fx.email("spray"), "errada-errada-1", ip = ip).expectProblem(401, "invalid-credentials") }
+        val blocked = login(vet.email, vet.password, ip = ip).expectProblem(429, "too-many-requests")
+        assertEquals("900", blocked.headers["Retry-After"])
+        // Outro IP não é afetado, e a conta do veterinário não foi bloqueada pelas tentativas alheias.
+        login(vet.email, vet.password, ip = fx.freshIp()).expect(200)
+    }
+
+    @Test
+    fun `sucesso nao conta para o limite por IP`() {
+        val ip = fx.freshIp()
+        val vet = fx.user(Profile.VET, listOf(fx.company()))
+        repeat(25) { login(vet.email, vet.password, ip = ip).expect(200) }
+    }
+
+    @Test
+    fun `esqueci a senha limita por IP em dez pedidos por hora`() {
+        val ip = fx.freshIp()
+        repeat(10) { post("/api/web/v1/auth/forgot-password", body = mapOf("email" to fx.email("flood")), ip = ip).expect(202) }
+        post("/api/web/v1/auth/forgot-password", body = mapOf("email" to fx.email("flood")), ip = ip).expectProblem(429, "too-many-requests")
+        post("/api/web/v1/auth/forgot-password", body = mapOf("email" to fx.email("flood")), ip = fx.freshIp()).expect(202)
+    }
+
+    @Test
+    fun `esqueci a senha manda no maximo tres e-mails por hora para o mesmo endereco e responde 202 sempre`() {
+        val vet = fx.user(Profile.VET, listOf(fx.company()))
+        repeat(6) { post("/api/web/v1/auth/forgot-password", body = mapOf("email" to vet.email)).expect(202) }
+        assertNotNull(mail.awaitTo(vet.email))
+        Thread.sleep(500)
+        assertEquals(3, mail.countTo(vet.email))
+    }
+
+    @Test
+    fun `o e-mail de redefinicao sai fora da thread da requisicao`() {
+        val vet = fx.user(Profile.VET, listOf(fx.company()))
+        post("/api/web/v1/auth/forgot-password", body = mapOf("email" to vet.email)).expect(202)
+        val sent = mail.awaitTo(vet.email)
+        assertNotNull(sent)
+        assertTrue(sent!!.thread.startsWith("petlives-mail-"), "enviado na thread ${sent.thread}")
+        assertNotEquals(Thread.currentThread().name, sent.thread)
+    }
+
+    // ------------------------------------------------------------------ sessão do access token (sid, ADR-021)
+
+    @Test
+    fun `logout derruba tambem o token de acesso`() {
+        val vet = fx.user(Profile.VET, listOf(fx.company()))
+        val tokens = login(vet.email, vet.password).expect(200)
+        val access = tokens.text("accessToken")
+        get("/api/web/v1/me", token = access).expect(200)
+        post("/api/web/v1/auth/logout", vet, mapOf("refreshToken" to tokens.text("refreshToken"))).expect(204)
+        get("/api/web/v1/me", token = access).expectProblem(401, "unauthorized")
+    }
+
+    @Test
+    fun `reuso de refresh token derruba os tokens de acesso da familia`() {
+        val vet = fx.user(Profile.VET, listOf(fx.company()))
+        val first = login(vet.email, vet.password).expect(200)
+        val second = post("/api/web/v1/auth/refresh", body = mapOf("refreshToken" to first.text("refreshToken"))).expect(200)
+        get("/api/web/v1/me", token = first.text("accessToken")).expect(200)
+        get("/api/web/v1/me", token = second.text("accessToken")).expect(200)
+        post("/api/web/v1/auth/refresh", body = mapOf("refreshToken" to first.text("refreshToken"))).expectProblem(401, "refresh-token-reused")
+        get("/api/web/v1/me", token = first.text("accessToken")).expectProblem(401, "unauthorized")
+        get("/api/web/v1/me", token = second.text("accessToken")).expectProblem(401, "unauthorized")
+    }
+
+    @Test
+    fun `renovar a sessao nao derruba o token de acesso`() {
+        val vet = fx.user(Profile.VET, listOf(fx.company()))
+        val first = login(vet.email, vet.password).expect(200)
+        val second = post("/api/web/v1/auth/refresh", body = mapOf("refreshToken" to first.text("refreshToken"))).expect(200)
+        val third = post("/api/web/v1/auth/refresh", body = mapOf("refreshToken" to second.text("refreshToken"))).expect(200)
+        listOf(first, second, third).forEach { get("/api/web/v1/me", token = it.text("accessToken")).expect(200) }
+    }
+
+    @Test
+    fun `logout de uma sessao nao derruba outra sessao do mesmo usuario`() {
+        val vet = fx.user(Profile.VET, listOf(fx.company()))
+        val a = login(vet.email, vet.password).expect(200)
+        val b = login(vet.email, vet.password).expect(200)
+        post("/api/web/v1/auth/logout", vet, mapOf("refreshToken" to a.text("refreshToken"))).expect(204)
+        get("/api/web/v1/me", token = a.text("accessToken")).expect(401)
+        get("/api/web/v1/me", token = b.text("accessToken")).expect(200)
+    }
+
+    @Test
+    fun `token de acesso sem sid e rejeitado`() {
+        val vet = fx.user(Profile.VET, listOf(fx.company()))
+        val jwt = Jwt.withTokenValue("t").header("alg", "HS256").subject(vet.id.toString()).claim("pwdAt", 0L).claim("profile", "VET").build()
+        assertThrows(BadCredentialsException::class.java) { authConverter.convert(jwt) }
+        val withSid = Jwt.withTokenValue("t").header("alg", "HS256").subject(vet.id.toString()).claim("pwdAt", 0L).claim("sid", vet.sessionId.toString()).build()
+        assertNotNull(authConverter.convert(withSid))
+        val revoked = Jwt.withTokenValue("t").header("alg", "HS256").subject(vet.id.toString()).claim("pwdAt", 0L).claim("sid", java.util.UUID.randomUUID().toString()).build()
+        assertThrows(BadCredentialsException::class.java) { authConverter.convert(revoked) }
     }
 }

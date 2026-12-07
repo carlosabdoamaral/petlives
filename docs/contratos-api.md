@@ -209,8 +209,8 @@ As rotas abaixo existem com o mesmo contrato em `/api/web/v1` e em `/api/mobile/
 LoginRequest { email: string; password: string; deviceId?: string }
 TokenResponse { accessToken: string; accessTokenExpiresAt: string; refreshToken: string; refreshTokenExpiresAt: string; user: UserMe }
 ```
-- 200 `TokenResponse`. Acesso 24 h (JWT; claims `sub`, `profile`, `pwdAt`), refresh 8 dias (opaco, guardado como hash).
-- 401 `invalid-credentials` (mensagem única para e-mail inexistente ou senha errada). 423 `account-locked` com `lockedUntil` após 5 falhas em sequência (15 min). 403 `account-inactive`.
+- 200 `TokenResponse`. Acesso 24 h (JWT; claims `sub`, `profile`, `pwdAt`, `sid` = família do refresh; família revogada derruba o token de acesso, ADR-021), refresh 8 dias (opaco, guardado como hash).
+- 401 `invalid-credentials` (mensagem única para e-mail inexistente ou senha errada). 423 `account-locked` com `lockedUntil` após 5 falhas em sequência (15 min); e-mail sem conta segue a mesma regra e devolve o mesmo `account-locked`, para não revelar quem existe. 429 `too-many-requests` (cabeçalho `Retry-After`, extra `retryAfterSeconds`) após 20 falhas do mesmo IP em 15 min. 403 `account-inactive`.
 - Grava `login_attempt` e `audit_log` (`LOGIN`/`LOGIN_FAILED`).
 
 **A2 refresh** (rotação)
@@ -219,9 +219,9 @@ RefreshRequest { refreshToken: string }
 ```
 200 `TokenResponse` com **novo** refresh; o anterior é revogado (`replaced_by_id`). Reuso de refresh já revogado → revoga toda a família e 401 `refresh-token-reused`. Expirado/desconhecido → 401 `invalid-refresh-token`.
 
-**A3 logout**: `LogoutRequest { refreshToken: string }` → 204; revoga a família. (O bloqueio de logout com pendências é regra do app, §5.4.)
+**A3 logout**: `LogoutRequest { refreshToken: string }` → 204; revoga a família (o token de acesso dessa sessão passa a dar 401 `unauthorized`). (O bloqueio de logout com pendências é regra do app, §5.4.)
 
-**A4 forgot-password**: `{ email: string }` → sempre 202 (não revela se existe). Envia e-mail SMTP com link `…/redefinir-senha?token=` válido por 1 h.
+**A4 forgot-password**: `{ email: string }` → 202 (não revela se existe; o e-mail sai de forma assíncrona). Envia e-mail SMTP com link `…/redefinir-senha?token=` válido por 1 h. 429 `too-many-requests` após 10 pedidos do mesmo IP em 1 h; acima de 3 pedidos por e-mail em 1 h o pedido responde 202 e não envia.
 
 **A5 reset-password**: `{ token: string; newPassword: string }` → 204. Política: mínimo 10 caracteres, letras e números. 400 `validation-error`; 410 `reset-token-expired`. Revoga todos os refresh tokens e atualiza `password_changed_at`.
 
@@ -859,6 +859,7 @@ PullEntity = SyncEntity | "company" | "address" | "alert" | "feeding_plan_versio
 | `hard-limit-violation` | 422 | limite rígido (com `suggestion`) |
 | `encounter-empty`, `encounter-not-open`, `event-in-future`, `genealogy-invalid`, `breed-species-mismatch`, `invalid-sex-for-event`, `not-a-scheduled-occurrence`, `lot-expired`, `invalid-links`, `profile-immutable`, `cannot-delete-self`, `company-has-active-addresses`, `address-has-active-animals`, `tutor-has-animals`, `tutor-anonymized`, `tutor-already-anonymized`, `already-validated`, `suggestion-already-reviewed`, `version-rejected`, `immutable-record`, `idempotency-key-reuse` | 422 | regra de negócio |
 | `account-locked` | 423 | bloqueio (campo extra `lockedUntil`) |
+| `too-many-requests` | 429 | limite de taxa na autenticação (cabeçalho `Retry-After`, campo extra `retryAfterSeconds`); o nginx também responde 429 nas rotas `/auth/` |
 | `internal-error` | 500 | sem detalhe interno; só `correlationId` |
 
 ---

@@ -45,6 +45,22 @@ class ExportRulesTest {
     }
 
     @Test
+    fun `nome de pessoa e texto digitado dos modulos clinicos nao saem`() {
+        val repro = mapper.readTree("""{"id":"r1","technician_name":"João da Silva","sire_external_name":"Touro","sire_external_registry":"X1","method":"AI"}""")
+        val outRepro = ExportRules.transform(spec("reproductive_event"), repro, mapper, hasher)
+        assertTrue(listOf("technician_name", "sire_external_name", "sire_external_registry").none { outRepro.has(it) })
+        assertEquals("AI", outRepro.get("method").stringValue())
+
+        val anamnesis = mapper.readTree("""{"id":"n1","free_text":"tutora Maria relatou","answers":{"q1":"texto"},"template_id":"t"}""")
+        val outAnamnesis = ExportRules.transform(spec("anamnesis"), anamnesis, mapper, hasher)
+        assertFalse(outAnamnesis.has("free_text") || outAnamnesis.has("answers"))
+        assertTrue(outAnamnesis.has("template_id"))
+
+        val encounter = mapper.readTree("""{"id":"e1","reason":"queixa digitada","status":"OPEN"}""")
+        assertFalse(ExportRules.transform(spec("encounter"), encounter, mapper, hasher).has("reason"))
+    }
+
+    @Test
     fun `texto livre de observacao nunca sai`() {
         val row = mapper.readTree("""{"id":"m1","notes":"fulano disse","correction_reason":"x","value":3.2}""")
         val out = ExportRules.transform(ExportTable("measurement"), row, mapper, hasher)

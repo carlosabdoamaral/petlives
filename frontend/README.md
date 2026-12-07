@@ -12,7 +12,7 @@ npm run typecheck  # vue-tsc --noEmit (strict)
 npm run build      # typecheck + build de produção em dist/
 ```
 
-A CSP de produção não tem `unsafe-eval`: não use templates em string em runtime (`template: '...'`). Use sempre SFC (`.vue`).
+A CSP de produção é enviada como cabeçalho HTTP pelo nginx (`security-headers.conf`, com `frame-ancestors 'none'`, que não funciona em `<meta>`); o dev do Vite roda sem CSP. Ela não tem `unsafe-eval`: não use templates em string em runtime (`template: '...'`). Use sempre SFC (`.vue`).
 
 ## Camadas (dependência num único sentido)
 

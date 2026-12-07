@@ -3,6 +3,7 @@ package com.carlosamaral.petlives.support
 import com.carlosamaral.petlives.shared.domain.Profile
 import com.carlosamaral.petlives.shared.domain.Uuid7
 import com.carlosamaral.petlives.shared.security.JwtService
+import com.carlosamaral.petlives.shared.security.Pseudonymizer
 import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
@@ -10,7 +11,7 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.security.crypto.password.PasswordEncoder
 
 /** Usuário de teste com token de acesso real (emitido pelo [JwtService]). */
-data class TestUser(val id: UUID, val email: String, val password: String, val profile: Profile, val token: String, val tutorId: UUID? = null)
+data class TestUser(val id: UUID, val email: String, val password: String, val profile: Profile, val token: String, val tutorId: UUID? = null, val sessionId: UUID? = null)
 
 /**
  * Construtores de dados para os testes de integração. Os testes compartilham um único banco e NÃO fazem truncate:
@@ -23,6 +24,12 @@ class TestFixtures(private val jdbc: JdbcClient, private val encoder: PasswordEn
     private val hash: String by lazy { encoder.encode(password)!! }
 
     fun next(): Long = counter.incrementAndGet()
+
+    /** Endereço 10.x.y.z único por chamada, para isolar o limite de taxa por IP entre testes. */
+    fun freshIp(): String {
+        val n = next()
+        return "10.${(n shr 16) and 0xFF}.${(n shr 8) and 0xFF}.${n and 0xFF}"
+    }
     fun email(prefix: String = "user") = "$prefix.${next()}@teste.petlives.local"
 
     /** Microchip/SISBOV válido (15 dígitos) e único. */
@@ -41,7 +48,13 @@ class TestFixtures(private val jdbc: JdbcClient, private val encoder: PasswordEn
         addresses.forEach { a ->
             jdbc.sql("INSERT INTO user_address_link (id, source_device, user_id, address_id) VALUES (:id, 'SYSTEM', :u, :a)").param("id", Uuid7.generate()).param("u", id).param("a", a).update()
         }
-        return TestUser(id, email, password, profile, jwt.issue(id, profile, null).token, tutorId)
+        // O access token carrega `sid` = família de um refresh token ativo (como no login real).
+        val sessionId = Uuid7.generate()
+        jdbc.sql(
+            "INSERT INTO refresh_token (id, user_id, token_hash, family_id, source_device, issued_at, expires_at) " +
+                "VALUES (:id, :u, :h, :f, 'SYSTEM', now(), now() + interval '8 days')",
+        ).param("id", Uuid7.generate()).param("u", id).param("h", Pseudonymizer.sha256Hex(UUID.randomUUID().toString())).param("f", sessionId).update()
+        return TestUser(id, email, password, profile, jwt.issue(id, profile, null, sessionId).token, tutorId, sessionId)
     }
 
     fun admin() = user(Profile.ADMIN)

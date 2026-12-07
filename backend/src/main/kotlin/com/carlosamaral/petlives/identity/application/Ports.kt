@@ -42,6 +42,19 @@ interface AuthUserRepository {
     fun recordLoginAttempt(userId: UUID?, emailHash: String, success: Boolean, ipHash: String?, device: SourceDevice, at: Instant)
 }
 
+/** Contadores do limite de taxa (ADR-021). Só hashes: nenhuma consulta recebe e-mail ou IP em claro. */
+interface AuthThrottleRepository {
+    /** Falhas de login (qualquer conta, existente ou não) gravadas para o IP desde [since]. */
+    fun countLoginFailuresByIp(ipHash: String, since: Instant): Int
+
+    /** Instantes das falhas de login de um e-mail SEM conta, em ordem crescente (insumo de `LockoutPolicy.simulatedLock`). */
+    fun unknownEmailFailures(emailHash: String, since: Instant): List<Instant>
+
+    fun countForgotByIp(ipHash: String, since: Instant): Int
+    fun countForgotByEmail(emailHash: String, since: Instant): Int
+    fun recordForgot(emailHash: String, ipHash: String?, at: Instant)
+}
+
 interface TokenRepository {
     fun insertRefresh(id: UUID, userId: UUID, tokenHash: String, familyId: UUID, deviceId: String?, device: SourceDevice, issuedAt: Instant, expiresAt: Instant)
     fun findRefresh(tokenHash: String): RefreshTokenRow?

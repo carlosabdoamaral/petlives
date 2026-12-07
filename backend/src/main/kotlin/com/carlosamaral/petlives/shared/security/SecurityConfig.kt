@@ -41,7 +41,7 @@ class SecurityConfig(
             allowedOrigins = props.corsOrigins.map { it.trim() }.filter { it.isNotEmpty() }
             allowedMethods = listOf("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
             allowedHeaders = listOf("Authorization", "Content-Type", "X-Correlation-Id", "X-Device-Id", "X-Device-Platform", "If-None-Match")
-            exposedHeaders = listOf("X-Correlation-Id", "ETag")
+            exposedHeaders = listOf("X-Correlation-Id", "ETag", "Retry-After")
             allowCredentials = false
             maxAge = 3600
         }

@@ -8,13 +8,14 @@ Monólito modular em `com.carlosamaral.petlives`: `shared`, `identity`, `organiz
 ## Como rodar
 
 1. Copie `.env.example` para `.env` e preencha. `JWT_SECRET` precisa de pelo menos 32 bytes em base64
-   (`openssl rand -base64 48`); `DB_PASSWORD` e `PSEUDONYMIZATION_SALT` são aleatórios. O `.env` é ignorado pelo git.
+   (`openssl rand -base64 48`); `PSEUDONYMIZATION_SALT` precisa de pelo menos 32 caracteres (`openssl rand -hex 32`); `DB_PASSWORD` é aleatório. O `.env` é ignorado pelo git.
 2. Suba o Postgres: `docker compose up -d`. Se a porta 5432 estiver ocupada, defina `DB_PORT` e ajuste `DB_URL` no `.env`.
    Se outro projeto seu usa uma pasta chamada `backend`, passe `-p petlives` para o compose não confundir os projetos.
 3. Carregue o `.env` no shell, porque `spring-boot:run` não lê o arquivo:
    `set -a; . ./.env; set +a; ./mvnw spring-boot:run` (porta 8080; troque com `SERVER_PORT`).
-4. Com `LIQUIBASE_CONTEXTS=default,dev`, a migração 905 cria o administrador de desenvolvimento
-   `admin@petlives.local` com a senha `petlives-dev`. Nunca use o contexto `dev` em produção.
+4. O `.env.example` vem com `LIQUIBASE_CONTEXTS=default`. Para desenvolvimento local troque por `default,dev`: a migração 905
+   cria o administrador `admin@petlives.local` com a senha `petlives-dev`. Nunca use o contexto `dev` em homologação ou
+   produção: a API recusa subir com `dev` quando `APP_URL` não é `localhost`/`127.0.0.1` (`DevContextGuard`).
 
 Prefixos: `/api/web/v1`, `/api/mobile/v1`, `/api/admin/v1`. Erros em RFC 7807 (`application/problem+json`).
 O cabeçalho `X-Correlation-Id` é aceito, gerado quando falta, devolvido e propagado ao log (JSON).
@@ -203,3 +204,11 @@ Decisões e lacunas (o contrato não fecha estes pontos; adotado o menor comport
   Marcação do mesmo horário por dois aparelhos com conteúdo diferente entra como correção divergente da original
   (nenhuma é perdida; ambas ficam `divergent_correction`); com o mesmo conteúdo é duplicata.
 - Avaliação ambiental: pontos e faixas do índice vêm de `clinical_setting`; alertas AMB-* vêm do `AlertEvaluationPort`.
+
+## Autenticação: limite de taxa e sessão (ADR-021)
+
+- Login: 20 falhas do mesmo IP (hash) em 15 min dão 429 `too-many-requests`; e-mail sem conta bloqueia na 5ª falha com o mesmo `account-locked` de uma conta real. "Esqueci a senha": 10 pedidos por IP e 3 e-mails por endereço por hora; o envio é assíncrono. Constantes em `identity/domain/Rules.kt` (`AuthRateLimit`, `LockoutPolicy`). O nginx limita `/auth/` a 10 r/min por IP.
+- O JWT de acesso leva `sid` (família do refresh): logout, reuso de refresh, redefinição de senha e anonimização derrubam também o token de acesso.
+- Testes de integração: cada chamada de `AbstractIntegrationTest` usa um IP de cliente único (`ip =` fixa um IP quando o teste quer o limite por IP). `CapturingEmailGateway.awaitTo/awaitTokenTo` esperam o e-mail assíncrono.
+- A API recusa subir com `LIQUIBASE_CONTEXTS` contendo `dev` e `APP_URL` fora de localhost, e com `PSEUDONYMIZATION_SALT` de menos de 32 caracteres.
+- Exportação: `ExportColumnGuardIntegrationTest` classifica toda coluna de texto das tabelas exportadas; coluna nova de texto precisa ser removida em `ExportRules` ou entrar na lista de permitidas do teste, com justificativa.

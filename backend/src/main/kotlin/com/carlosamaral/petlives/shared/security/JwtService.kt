@@ -30,7 +30,8 @@ data class IssuedAccessToken(val token: String, val expiresAt: Instant)
 
 /**
  * JWT de acesso HS256 (ADR-006): `sub` = id do usuário, `profile`, `pwdAt` (epoch ms da última troca de senha; tokens
- * emitidos antes dela deixam de valer). Validade `petlives.access-token-hours` (1..24 h).
+ * emitidos antes dela deixam de valer) e `sid` (id da família do refresh token: família revogada = token de acesso morto,
+ * ver JwtAuthenticationConverter e ADR-021). Validade `petlives.access-token-hours` (1..24 h).
  */
 @Service
 class JwtService(private val props: PetlivesProperties, private val clock: Clock) {
@@ -62,7 +63,7 @@ class JwtService(private val props: PetlivesProperties, private val clock: Clock
 
     fun decoder(): JwtDecoder = decoder
 
-    fun issue(userId: UUID, profile: Profile, passwordChangedAt: Instant?): IssuedAccessToken {
+    fun issue(userId: UUID, profile: Profile, passwordChangedAt: Instant?, sessionId: UUID): IssuedAccessToken {
         val now = clock.instant()
         val expires = now.plus(validity)
         val claims = JwtClaimsSet.builder()
@@ -73,6 +74,7 @@ class JwtService(private val props: PetlivesProperties, private val clock: Clock
             .expiresAt(expires)
             .claim("profile", profile.name)
             .claim("pwdAt", passwordChangedAt?.toEpochMilli() ?: 0L)
+            .claim("sid", sessionId.toString())
             .build()
         val token = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).tokenValue
         return IssuedAccessToken(token, expires)

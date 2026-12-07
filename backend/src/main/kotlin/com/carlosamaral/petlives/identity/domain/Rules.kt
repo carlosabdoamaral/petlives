@@ -86,4 +86,48 @@ object LockoutPolicy {
     /** Contagem após mais uma falha: zera quando o bloqueio é acionado. */
     fun failuresAfter(current: Int): Int = if (current + 1 >= MAX_FAILURES) 0 else current + 1
     fun triggersLock(current: Int): Boolean = current + 1 >= MAX_FAILURES
+
+    /** Quanto do histórico de falhas de e-mail inexistente entra na simulação (o contador de uma conta real não expira). */
+    val UNKNOWN_EMAIL_HISTORY: Duration = Duration.ofHours(24)
+
+    /**
+     * Bloqueio simulado para e-mail sem conta, com a MESMA regra de uma conta real, para a resposta não revelar se o
+     * e-mail existe (revisão de segurança, achado 2b). Reproduz o contador: falhas durante o bloqueio não contam; ao
+     * acionar, o contador zera e `lockedUntil` = instante da falha + 15 min (fixo, igual nas tentativas seguintes).
+     *
+     * @param failures instantes das falhas já gravadas (a atual inclusive), em ordem crescente
+     * @return fim do bloqueio vigente em [now], ou `null` se não está bloqueado
+     */
+    fun simulatedLock(failures: List<Instant>, now: Instant): Instant? {
+        var count = 0
+        var lockedUntil: Instant? = null
+        for (at in failures) {
+            if (lockedUntil != null) {
+                if (at.isBefore(lockedUntil)) continue
+                lockedUntil = null
+            }
+            count++
+            if (count >= MAX_FAILURES) {
+                count = 0
+                lockedUntil = at.plus(LOCK_DURATION).truncatedTo(java.time.temporal.ChronoUnit.MICROS)
+            }
+        }
+        return lockedUntil?.takeIf { it.isAfter(now) }
+    }
+}
+
+/** Limites da autenticação por IP e por e-mail (ADR-021). Os valores valem por instância e por janela deslizante. */
+object AuthRateLimit {
+    /** Falhas de login vindas do mesmo IP (hash) que bloqueiam novas tentativas, em qualquer conta. */
+    const val MAX_LOGIN_FAILURES_PER_IP = 20
+    val LOGIN_WINDOW: Duration = Duration.ofMinutes(15)
+
+    /** Pedidos de recuperação de senha por IP e por e-mail na janela. Acima do limite por e-mail o pedido é ignorado em silêncio. */
+    const val MAX_FORGOT_PER_IP = 10
+    const val MAX_FORGOT_PER_EMAIL = 3
+    val FORGOT_WINDOW: Duration = Duration.ofHours(1)
+
+    fun loginBlocked(failuresFromIp: Int): Boolean = failuresFromIp >= MAX_LOGIN_FAILURES_PER_IP
+    fun forgotBlockedByIp(requestsFromIp: Int): Boolean = requestsFromIp >= MAX_FORGOT_PER_IP
+    fun forgotIgnoredForEmail(requestsForEmail: Int): Boolean = requestsForEmail >= MAX_FORGOT_PER_EMAIL
 }

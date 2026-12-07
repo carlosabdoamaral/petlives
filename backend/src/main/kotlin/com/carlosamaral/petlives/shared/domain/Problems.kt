@@ -52,6 +52,7 @@ enum class ProblemType(val slug: String, val status: Int, val title: String) {
     IMMUTABLE_RECORD("immutable-record", 422, "Registro imutável"),
     IDEMPOTENCY_KEY_REUSE("idempotency-key-reuse", 422, "Chave de idempotência reutilizada"),
     ACCOUNT_LOCKED("account-locked", 423, "Conta bloqueada"),
+    TOO_MANY_REQUESTS("too-many-requests", 429, "Muitas requisições"),
     INTERNAL_ERROR("internal-error", 500, "Erro interno");
 
     val urn: String get() = "urn:petlives:problem:$slug"

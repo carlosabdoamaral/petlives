@@ -1,6 +1,7 @@
 package com.carlosamaral.petlives.identity.adapter.persistence
 
 import com.carlosamaral.petlives.identity.application.AuthUser
+import com.carlosamaral.petlives.identity.application.AuthThrottleRepository
 import com.carlosamaral.petlives.identity.application.AuthUserRepository
 import com.carlosamaral.petlives.identity.domain.LockoutPolicy
 import com.carlosamaral.petlives.identity.application.RefreshTokenRow
@@ -68,6 +69,32 @@ class JdbcAuthUserRepository(private val jdbc: JdbcClient) : AuthUserRepository 
         jdbc.sql(
             "INSERT INTO login_attempt (user_id, email_hash, success, ip_hash, source_device, attempted_at) VALUES (:u, :e, :s, :ip, :d, :at)",
         ).param("u", userId).param("e", emailHash).param("s", success).param("ip", ipHash).param("d", device.name).param("at", at.sql()).update()
+    }
+}
+
+@Repository
+class JdbcAuthThrottleRepository(private val jdbc: JdbcClient) : AuthThrottleRepository {
+
+    override fun countLoginFailuresByIp(ipHash: String, since: Instant): Int =
+        jdbc.sql("SELECT count(*) FROM login_attempt WHERE ip_hash = :ip AND NOT success AND attempted_at > :since")
+            .param("ip", ipHash).param("since", since.sql()).query(Int::class.java).single()
+
+    override fun unknownEmailFailures(emailHash: String, since: Instant): List<Instant> =
+        jdbc.sql(
+            "SELECT attempted_at FROM login_attempt WHERE email_hash = :e AND user_id IS NULL AND NOT success AND attempted_at > :since ORDER BY attempted_at, id",
+        ).param("e", emailHash).param("since", since.sql()).query { rs, _ -> rs.instant("attempted_at") }.list()
+
+    override fun countForgotByIp(ipHash: String, since: Instant): Int =
+        jdbc.sql("SELECT count(*) FROM forgot_password_request WHERE ip_hash = :ip AND requested_at > :since")
+            .param("ip", ipHash).param("since", since.sql()).query(Int::class.java).single()
+
+    override fun countForgotByEmail(emailHash: String, since: Instant): Int =
+        jdbc.sql("SELECT count(*) FROM forgot_password_request WHERE email_hash = :e AND requested_at > :since")
+            .param("e", emailHash).param("since", since.sql()).query(Int::class.java).single()
+
+    override fun recordForgot(emailHash: String, ipHash: String?, at: Instant) {
+        jdbc.sql("INSERT INTO forgot_password_request (email_hash, ip_hash, requested_at) VALUES (:e, :ip, :at)")
+            .param("e", emailHash).param("ip", ipHash).param("at", at.sql()).update()
     }
 }
 

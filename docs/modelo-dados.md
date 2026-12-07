@@ -103,7 +103,7 @@ Toda entidade mutável tem:
 
 Gatilho `set_sync_columns()` (`BEFORE INSERT OR UPDATE`, criado em `001-shared.sql`) define `server_seq`, `server_txid`, `updated_at` e, no UPDATE, `version = OLD.version + 1`. A aplicação não grava essas colunas.
 
-Tabelas de log puro (`login_attempt`, `refresh_token`, `password_reset_token`, `sync_operation`, `audit_log`, `data_export_run`) **não** usam `STD` (não sincronizam): têm só as colunas listadas.
+Tabelas de log puro (`login_attempt`, `forgot_password_request`, `refresh_token`, `password_reset_token`, `sync_operation`, `audit_log`, `data_export_run`) **não** usam `STD` (não sincronizam): têm só as colunas listadas.
 
 ### 2.2 Colunas clínicas (`CLIN`)
 Todo registro clínico (append-only, ADR-004 e regra de ouro 3) tem, além de `STD`:
@@ -238,7 +238,17 @@ Legenda: `STD`, `CLIN`, `FV`, `CAT`, `CATV` = blocos de colunas da seção 2. "N
 | `source_device` | `VARCHAR(20)` | não | |
 | `attempted_at` | `TIMESTAMPTZ` | não | |
 
-Índice `(user_id, attempted_at DESC)`. Retenção sugerida: 90 dias (job).
+Índices `(user_id, attempted_at DESC)`, `(email_hash, attempted_at DESC)` e `(ip_hash, attempted_at DESC)` (015, limite de taxa, ADR-021). Retenção sugerida: 90 dias (job).
+
+**`forgot_password_request`** (log, 015; base do limite de "esqueci a senha")
+| Coluna | Tipo | N | Notas |
+|---|---|---|---|
+| `id` | `BIGSERIAL` | não | PK |
+| `email_hash` | `CHAR(64)` | não | HMAC do e-mail digitado |
+| `ip_hash` | `CHAR(64)` | sim | HMAC do IP |
+| `requested_at` | `TIMESTAMPTZ` | não | |
+
+Índices `(ip_hash, requested_at DESC)` e `(email_hash, requested_at DESC)`. Mesma retenção de `login_attempt`.
 
 ### 3.2 organization (`020-organization.sql`)
 
@@ -1015,7 +1025,7 @@ Pasta `backend/src/main/resources/db/changelog/`. Master `db.changelog-master.ya
 | Arquivo | Conteúdo | Faixa livre do módulo |
 |---|---|---|
 | `changes/001-shared.sql` | extensões `pg_trgm`; sequência `global_server_seq`; funções `set_sync_columns()` | 002–009 |
-| `changes/010-identity.sql` | `app_user` (sem FK `tutor_id` ainda), `user_company_link`, `user_address_link` (FKs para empresa/endereço adicionadas em 020), `refresh_token`, `password_reset_token`, `login_attempt` | 011–019 |
+| `changes/010-identity.sql` | `app_user` (sem FK `tutor_id` ainda), `user_company_link`, `user_address_link` (FKs para empresa/endereço adicionadas em 020), `refresh_token`, `password_reset_token`, `login_attempt` | 011–019 (015 = limite de taxa: índices de `login_attempt` e `forgot_password_request`) |
 | `changes/020-organization.sql` | `company`, `address`; FKs dos vínculos | 021–029 |
 | `changes/030-registry.sql` | `tutor`, `animal` (sem FKs para catálogo e `birth_event_id`), `animal_identifier`, `coat_history`, `animal_breed_origin`; FK `app_user.tutor_id` | 031–039 |
 | `changes/040-catalog.sql` | `catalog_version` (linha 1), `clinical_setting`, todos os catálogos (incl. `weight_formula`), `catalog_suggestion`, gatilho `bump_catalog_version()`; FKs de `animal`, `coat_history`, `animal_breed_origin` para catálogos | 041–049 |

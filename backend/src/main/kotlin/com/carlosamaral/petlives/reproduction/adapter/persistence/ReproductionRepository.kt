@@ -1,5 +1,6 @@
 package com.carlosamaral.petlives.reproduction.adapter.persistence
 
+import com.carlosamaral.petlives.reproduction.domain.LactationConfig
 import com.carlosamaral.petlives.shared.clinicalcommon.ClinicalAnimalRef
 import com.carlosamaral.petlives.shared.clinicalcommon.ClinicalMeta
 import com.carlosamaral.petlives.shared.clinicalcommon.ClinicalSql
@@ -39,7 +40,7 @@ class GestationRef(
 /** Evento de estado vigente com os dados da referência de gestação gravada nele. */
 class StateRow(
     val id: UUID, val type: String, val diagnosisResult: String?, val eventAt: Instant, val expectedBirthDate: LocalDate?,
-    val meanDays: Int?, val postpartumDays: Int?,
+    val meanDays: Int?, val postpartumDays: Int?, val offspringAlive: Int? = null,
 )
 
 class SireInfo(val id: UUID, val sex: String, val speciesId: UUID, val addressId: UUID)
@@ -123,7 +124,7 @@ class ReproductionRepository(private val jdbc: JdbcClient, private val paginator
         if (exclude != null) where.append(" AND e.id <> :exclude")
         var q = jdbc.sql(
             """
-            SELECT e.id, e.type, e.diagnosis_result, e.event_at, e.expected_birth_date, g.mean_days, g.postpartum_days
+            SELECT e.id, e.type, e.diagnosis_result, e.event_at, e.expected_birth_date, e.offspring_alive, g.mean_days, g.postpartum_days
             FROM reproductive_event e LEFT JOIN gestation_reference g ON g.id = e.gestation_reference_id
             WHERE $where ORDER BY e.event_at DESC, e.id DESC LIMIT 1
             """.trimIndent(),
@@ -131,9 +132,27 @@ class ReproductionRepository(private val jdbc: JdbcClient, private val paginator
         if (before != null) q = q.param("before", before.sql())
         if (exclude != null) q = q.param("exclude", exclude)
         return q.query { rs, _ ->
-            StateRow(rs.uuid("id"), rs.getString("type"), rs.getString("diagnosis_result"), rs.instant("event_at"), rs.localDateOrNull("expected_birth_date"), rs.intOrNull("mean_days"), rs.intOrNull("postpartum_days"))
+            StateRow(rs.uuid("id"), rs.getString("type"), rs.getString("diagnosis_result"), rs.instant("event_at"), rs.localDateOrNull("expected_birth_date"), rs.intOrNull("mean_days"), rs.intOrNull("postpartum_days"), rs.intOrNull("offspring_alive"))
         }.optional().orElse(null)
     }
+
+    /**
+     * Janelas de pós-parto/lactação da referência de gestação ATIVA da espécie/raça do animal (REV-07: ler da referência vigente,
+     * não da gravada no evento) e se a espécie exige crias vivas (`clinical_setting` LACTATION_REQUIRES_OFFSPRING).
+     */
+    fun lactationConfig(animalId: UUID): LactationConfig? =
+        jdbc.sql(
+            """
+            SELECT g.postpartum_days, g.lactation_max_days,
+                   EXISTS (SELECT 1 FROM clinical_setting s WHERE s.code = 'LACTATION_REQUIRES_OFFSPRING' AND s.active
+                           AND jsonb_exists(s.value -> 'speciesCodes', sp.code)) AS requires_offspring
+            FROM animal a JOIN species sp ON sp.id = a.species_id
+            LEFT JOIN gestation_reference g ON g.species_id = a.species_id AND g.active AND g.deleted_at IS NULL AND (g.breed_id IS NULL OR g.breed_id = a.breed_id)
+            WHERE a.id = :a ORDER BY (g.breed_id IS NULL), g.rule_version DESC LIMIT 1
+            """.trimIndent(),
+        ).param("a", animalId)
+            .query { rs, _ -> LactationConfig(rs.intOrNull("postpartum_days"), rs.intOrNull("lactation_max_days"), rs.getBoolean("requires_offspring")) }
+            .optional().orElse(null)
 
     /** Referência de gestação ativa: da raça quando existe, senão a da espécie. */
     fun gestationReference(speciesId: UUID, breedId: UUID?): GestationRef? =

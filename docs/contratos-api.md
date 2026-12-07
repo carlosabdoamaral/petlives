@@ -489,11 +489,11 @@ Fluxo de validação (regra de ouro 5, ADR-004):
                "rejectedValue": 398, "min": 30, "max": 45, "unit": "degC", "suggestion": 39.8 }]
 }
 ```
-`suggestion` = primeiro `value / d` (d ∈ `suggestion_divisors`) que cai no limite, arredondado a 1 casa; `null` se nenhum. O cliente reenvia com o valor sugerido ("Usar valor").
+`suggestion` = primeiro `value / d` (d ∈ `suggestion_divisors`) que cai no limite, arredondado a 1 casa (peso: 3 casas; FC e FR: inteiro); `null` se nenhum. O cliente reenvia com o valor sugerido ("Usar valor"). **Peso (REV-04, R-04):** só sugere quando existe peso anterior vigente do animal e o valor sugerido fica a ±30 % dele; entre os candidatos vale o mais próximo do peso anterior; sem peso anterior ou sem candidato plausível, `suggestion = null` (digitar 1000 não vira "100" sem base).
 3. **Faixa de referência e regras `RANGE`**: calcula `ageGroup` e `referenceStatus` (via auricular/outra → `NOT_COMPARABLE`, sem regra de faixa nem crítica); avalia as regras `RANGE` aplicáveis (filtros `ageGroups`, `temperatureRoutes`, `breedFlag`; rebaixamento por `context`; substituição: só a de maior severidade por grandeza, ADR-018) e regras `COMPOSITE` do atendimento. **201** `MeasurementCreatedResponse` com `alerts` (vazio se nada disparou). Nunca bloqueia.
 4. Após gravar, regras `TREND` da grandeza rodam (ex.: perda de peso) e alertas gerados entram em `alerts`.
 "Manter e anotar" (tela 1B) = enviar a mesma aferição com `note`; "Reaferir" = nova aferição (as duas ficam no histórico).
-Hidratação: o cliente envia os sinais em `details` e o percentual confirmado em `numericValue`; o servidor recalcula `suggestedPercent`/`hydrationReferenceCode` pela `rule` de `hydration_reference` (a faixa de choque nunca é sugerida) e `deficitMl = peso_kg × % × 10` (peso = última aferição de peso vigente), devolvidos em `details` (informativo). A tela 1B mostra 4 níveis (Normal/Leve/Moderada/Intensa); a API trabalha com as 6 faixas da semente e o agrupamento visual é do frontend.
+Hidratação: o cliente envia os sinais em `details` e o percentual confirmado em `numericValue`; o servidor recalcula `suggestedPercent`/`hydrationReferenceCode` pela `rule` de `hydration_reference` (a faixa de choque nunca é sugerida) e `deficitMl = peso_kg × % × 10` (peso = última aferição de peso vigente), devolvidos em `details` (informativo). **Sinais opcionais (REV-02/03, R-02/R-07):** `skinTurgor`, `mucousMembranes`, `crtSeconds` e `enophthalmos` podem ser omitidos ("não avaliado"); um sinal não avaliado nunca casa uma faixa, e as faixas que dependem do TPC só valem com `crtSeconds` medido (sem os sinais necessários, não há sugestão). `suggestedPercent` = 0 e `deficitMl` ausente para a faixa abaixo de 5 % (sem desidratação clínica). A tela 1B mostra 4 níveis (Normal/Leve/Moderada/Intensa); a API trabalha com as 6 faixas da semente e o agrupamento visual é do frontend.
 
 **E5 anamnese**
 ```ts
@@ -575,13 +575,14 @@ VaccinationCreateRequest { id?: string; animalId: string; encounterId?: string; 
                            milkWithdrawalDays?: number; meatWithdrawalDays?: number }
 VaccinationDto { id: string; animal: AnimalRef; vaccine: { id: string; code: string; name: string }; doseKind: string; doseLabel: string;   // label do protocolo ou "Reforço"
                  doseNumber: number | null; milkWithdrawalDays: number | null; meatWithdrawalDays: number | null; withdrawalEndsAt: string | null;
+                 milkWithdrawalEndsAt: string | null; meatWithdrawalEndsAt: string | null;   // REV-16: datas separadas
                  manufacturer: string | null; lotNumber: string; lotExpiryDate: string | null; route: string | null; bodySite: string | null;
                  responsibleVet: AuthorRef; nextDoseDueDate: string | null; nextDoseAdjusted: boolean;
                  authorship: Authorship; previousVersionId: string | null; correctionReason: string | null; divergentCorrection: boolean; corrected: boolean }
 VaccineAgendaItem { animal: AnimalRef; address: AddressRef; vaccine: { id: string; name: string }; doseLabel: string;
                     dueDate: string; status: "OVERDUE"|"DUE_SOON"|"SCHEDULED"; daysOverdue: number | null; daysUntil: number | null; lastVaccinationId: string }
 ```
-`nextDoseDueDate` ausente → calculado (regra em `modelo-dados.md` §3.6; nulo se `generatesSchedule=false`); informado e diferente do cálculo → `nextDoseAdjusted=true`. `withdrawalEndsAt` = aplicação + maior carência informada. 422 `lot-expired` se `lotExpiryDate < eventAt` (bloqueia; não é dado clínico ambíguo). `DUE_SOON` = vence em até `species.vaccine_alert_lead_days` dias (VAC-AGENDA-01); `OVERDUE` = vencida (VAC-AGENDA-02/03). V4 → `Page<VaccineAgendaItem>` ordenado por `dueDate`.
+`nextDoseDueDate` ausente → calculado (regra em `modelo-dados.md` §3.6; nulo se `generatesSchedule=false`); informado e diferente do cálculo → `nextDoseAdjusted=true`. `withdrawalEndsAt` = aplicação + maior carência informada (mantido por compatibilidade); `milkWithdrawalEndsAt`/`meatWithdrawalEndsAt` = aplicação + a carência de cada produto (nulos se a carência não foi informada). Próxima dose de série por idade (REV-08): `max(nascimento + idade do passo, aplicação + 14 dias)`; sem nascimento, `aplicação + max(14 dias, diferença de idade entre os passos)`. Vacina inativa no catálogo é aceita (REV-09/R-13): o registro entra no histórico, mas não gera próxima dose nem agenda. 422 `lot-expired` se `lotExpiryDate < eventAt` (bloqueia; não é dado clínico ambíguo). `DUE_SOON` = vence em até `species.vaccine_alert_lead_days` dias (VAC-AGENDA-01); `OVERDUE` = vencida (VAC-AGENDA-02/03). V4 → `Page<VaccineAgendaItem>` ordenado por `dueDate`.
 
 ### 7.5 Reprodução (RF-M15, RF-W10, fluxo 4)
 | # | Método e rota | Perfis | Escopo |
@@ -779,7 +780,7 @@ CatalogBundle {
   species: SpeciesDto[]; breeds: BreedDto[]; coatColors: CoatColorDto[]; vaccines: VaccineDto[]; foods: FoodDto[];
   referenceRanges: ReferenceRangeDto[]; hardLimits: HardLimitDto[]; alertRules: AlertRuleDto[];
   bcsScales: { id; code; speciesId; aptitude; name; minScore; maxScore; step; idealMin; idealMax; lowWarning; lowCritical; highWarning; highCritical; ruleVersion; validated }[];
-  gestationReferences: { id; code; speciesId; breedId; meanDays; minDays; maxDays; alertDaysBefore; overdueAfterDays; postpartumDays; ruleVersion; validated }[];
+  gestationReferences: { id; code; speciesId; breedId; meanDays; minDays; maxDays; alertDaysBefore; overdueAfterDays; postpartumDays; lactationMaxDays; ruleVersion; validated }[];   // lactationMaxDays: somente leitura (REV-07)
   bodyMeasurementTypes: { id; code; speciesId; name; unit; validated }[];
   weightFormulas: { id; code; speciesId; expression; unit; applicability; expectedErrorPercent; ruleVersion; validated }[];
   breedPredispositions: { id; code; breedId; condition; relatedQuantity; alertRuleCode; validated }[];

@@ -122,14 +122,14 @@ class DemoSeedIntegrationTest : AbstractIntegrationTest() {
     }
 
     @Test
-    fun `a adesao do Thor nos ultimos 7 dias e de cerca de 86 por cento`() {
+    fun `a adesao do Thor nos ultimos 7 dias e de cerca de 82 por cento (parcial vale meia)`() {
         val t = token(helena)
         val today = LocalDate.now(zone)
         val week = get("/api/web/v1/feeding/adherence?animalId=$thor&from=${today.minusDays(7)}&to=${today.minusDays(1)}", token = t).expect(200)
-        assertEquals(86, week["adherencePercent"].intValue(), "janela fechada de 7 dias: $week")
+        assertEquals(82, week["adherencePercent"].intValue(), "janela fechada de 7 dias: $week")
         // janela padrao (hoje-6..hoje) depende da hora do dia: so a faixa e estavel
         val default = get("/api/web/v1/feeding/adherence?animalId=$thor", token = t).expect(200)
-        assertTrue(default["adherencePercent"].intValue() in 78..92, "adesao padrao fora da faixa: $default")
+        assertTrue(default["adherencePercent"].intValue() in 70..92, "adesao padrao fora da faixa: $default")
     }
 
     @Test

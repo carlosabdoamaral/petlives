@@ -23,6 +23,7 @@ object CatalogRules {
         "useMeanOfReadings", "discardFirstReading", "downgradeToOnContext", "priority", "kind", "window", "all", "anyOf", "anyItemCodes", "value",
         "windowDays", "compareTo", "minMeasurements", "sameMethodOnly", "excludeMethods", "excludeAgeGroups", "excludeDaysAfterParturition",
         "lossPercent", "event", "daysBeforeSource", "defaultDaysBefore", "daysAfter", "daysAfterSource", "hoursAfterScheduled",
+        "supersedes", "recommendedReadings",
     )
 
     private val code = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{1,59}$")

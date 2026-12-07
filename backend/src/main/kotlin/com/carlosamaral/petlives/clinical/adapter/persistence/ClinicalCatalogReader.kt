@@ -82,6 +82,16 @@ class ClinicalCatalogReader(private val jdbc: JdbcClient, private val mapper: Ob
         ).param("a", animalId).query(BigDecimal::class.java).optional().orElse(null)
     }
 
+    /**
+     * Pesagem vigente anterior (`event_at` até o instante dado, sem a própria aferição em correção): base da sugestão de digitação do
+     * limite rígido de peso (REV-04). Sem pesagem anterior, `null` (nunca olha para pesagens posteriores).
+     */
+    fun previousWeight(animalId: UUID, at: Instant, excludingId: UUID?): BigDecimal? =
+        jdbc.sql(
+            "SELECT m.numeric_value FROM measurement m WHERE m.animal_id = :a AND m.type = 'WEIGHT' AND m.numeric_value IS NOT NULL AND m.event_at <= :at " +
+                "AND (CAST(:ex AS uuid) IS NULL OR m.id <> :ex) AND $vigente ORDER BY m.event_at DESC, m.id DESC LIMIT 1",
+        ).param("a", animalId).param("at", at.sql()).param("ex", excludingId).query(BigDecimal::class.java).optional().orElse(null)
+
     /** Limite rígido ativo: a linha da espécie substitui a global da mesma grandeza (VET-03). */
     fun hardLimit(speciesId: UUID, quantity: String): HardLimitRow? =
         jdbc.sql(
@@ -91,7 +101,7 @@ class ClinicalCatalogReader(private val jdbc: JdbcClient, private val mapper: Ob
             """.trimIndent(),
         ).param("q", quantity).param("s", speciesId).query { rs, _ ->
             val divisors = (rs.getArray("suggestion_divisors")?.array as? Array<*>)?.map { (it as Number).toInt() } ?: listOf(10)
-            HardLimitRow(rs.getString("code"), rs.getBigDecimal("min_value"), rs.getBoolean("min_exclusive"), rs.getBigDecimal("max_value"), rs.getString("unit"), divisors)
+            HardLimitRow(rs.getString("code"), rs.getBigDecimal("min_value"), rs.getBoolean("min_exclusive"), rs.getBigDecimal("max_value"), rs.getString("unit"), divisors, quantity)
         }.optional().orElse(null)
 
     private fun rangeRow(rs: java.sql.ResultSet) = RangeRow(

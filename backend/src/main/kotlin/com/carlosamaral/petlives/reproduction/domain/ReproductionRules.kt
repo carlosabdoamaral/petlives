@@ -14,7 +14,12 @@ data class StateEvent(
     val expectedBirthDate: LocalDate?,
     /** `mean_days` da referência de gestação gravada no evento. */
     val gestationMeanDays: Int?,
+    /** Nascidos vivos do parto (`offspring_alive`); nulo = não informado. */
+    val offspringAlive: Int? = null,
 )
+
+/** Janelas de pós-parto e lactação da referência de gestação ativa e se a lactação exige crias vivas (REV-07). */
+data class LactationConfig(val postpartumDays: Int?, val lactationMaxDays: Int?, val requiresOffspring: Boolean)
 
 data class DerivedStatus(
     val status: RepStatus,
@@ -51,9 +56,11 @@ object ReproductionRules {
 
     /**
      * Estado derivado (modelo-dados §3.7). `postpartumDays` nulo = sem janela de pós-parto: o parto vira LACTATING
-     * a partir do dia seguinte (o dia do parto ainda é POSTPARTUM).
+     * a partir do dia seguinte (o dia do parto ainda é POSTPARTUM). Depois do pós-parto o animal vira LACTATING, exceto
+     * (REV-07, R-10): espécie que exige crias e nenhuma nasceu viva (`offspring_alive = 0`), ou lactação além de
+     * `lactationMaxDays` (quando definido): então EMPTY. Crias não informadas (nulo) não descartam a lactação.
      */
-    fun deriveStatus(sex: String, latest: StateEvent?, today: LocalDate, postpartumDays: Int?): DerivedStatus {
+    fun deriveStatus(sex: String, latest: StateEvent?, today: LocalDate, postpartumDays: Int?, lactation: LactationConfig? = null): DerivedStatus {
         if (sex != "FEMALE") return DerivedStatus(RepStatus.NOT_APPLICABLE, null, null, null, null)
         if (latest == null) return DerivedStatus(RepStatus.EMPTY, null, null, null, null)
         return when (latest.type) {
@@ -63,7 +70,13 @@ object ReproductionRules {
                 else DerivedStatus(RepStatus.EMPTY, latest, null, null, null)
             "BIRTH" -> {
                 val days = ChronoUnit.DAYS.between(latest.eventDate, today)
-                DerivedStatus(if (days <= (postpartumDays ?: 0)) RepStatus.POSTPARTUM else RepStatus.LACTATING, latest, null, null, null)
+                val status = when {
+                    days <= (postpartumDays ?: 0) -> RepStatus.POSTPARTUM
+                    lactation?.requiresOffspring == true && latest.offspringAlive == 0 -> RepStatus.EMPTY
+                    lactation?.lactationMaxDays != null && days > lactation.lactationMaxDays -> RepStatus.EMPTY
+                    else -> RepStatus.LACTATING
+                }
+                DerivedStatus(status, latest, null, null, null)
             }
             else -> DerivedStatus(RepStatus.EMPTY, latest, null, null, null) // ABORTION, WEANING
         }

@@ -96,4 +96,26 @@ class ReproductionRulesTest {
         assertEquals(RepStatus.POSTPARTUM, ReproductionRules.deriveStatus("FEMALE", ev("BIRTH", today), today, null).status)
         assertEquals(RepStatus.LACTATING, ReproductionRules.deriveStatus("FEMALE", ev("BIRTH", today.minusDays(1)), today, null).status)
     }
+
+    @Test
+    fun `R-10 sem crias vivas em especie que exige crias nao ha lactacao`() {
+        val cfg = LactationConfig(postpartumDays = 21, lactationMaxDays = 56, requiresOffspring = true)
+        val stillborn = StateEvent(UUID.randomUUID(), "BIRTH", null, today.minusDays(30), null, 31, offspringAlive = 0)
+        assertEquals(RepStatus.EMPTY, ReproductionRules.deriveStatus("FEMALE", stillborn, today, 21, cfg).status)
+        // ainda dentro do pós-parto continua POSTPARTUM; crias não informadas (nulo) não descartam a lactação
+        assertEquals(RepStatus.POSTPARTUM, ReproductionRules.deriveStatus("FEMALE", stillborn.copy(eventDate = today.minusDays(5)), today, 21, cfg).status)
+        assertEquals(RepStatus.LACTATING, ReproductionRules.deriveStatus("FEMALE", stillborn.copy(offspringAlive = null), today, 21, cfg).status)
+        // espécie que não exige crias (bovino) lacta mesmo com zero vivas
+        assertEquals(RepStatus.LACTATING, ReproductionRules.deriveStatus("FEMALE", stillborn, today, 21, cfg.copy(requiresOffspring = false)).status)
+    }
+
+    @Test
+    fun `R-10 lactacao termina depois do limite da referencia`() {
+        val cfg = LactationConfig(postpartumDays = 21, lactationMaxDays = 56, requiresOffspring = false)
+        val live = ev("BIRTH", today.minusDays(56))
+        assertEquals(RepStatus.LACTATING, ReproductionRules.deriveStatus("FEMALE", live, today, 21, cfg).status)
+        assertEquals(RepStatus.EMPTY, ReproductionRules.deriveStatus("FEMALE", ev("BIRTH", today.minusDays(57)), today, 21, cfg).status)
+        // sem limite definido a lactação não expira
+        assertEquals(RepStatus.LACTATING, ReproductionRules.deriveStatus("FEMALE", ev("BIRTH", today.minusDays(400)), today, 21, cfg.copy(lactationMaxDays = null)).status)
+    }
 }

@@ -149,11 +149,16 @@ class AlertRulesTest {
         assertEquals(d("165"), RangeEvaluator.evaluateOne(rule, fact.copy(details = null, numericValue = d("165")))!!.observed)
     }
 
-    @Test fun `TPC da hidratacao tambem alimenta a regra de TPC e aves sao excluidas`() {
+    @Test fun `REV-18 TPC da hidratacao so alimenta a composta e aves sao excluidas`() {
         val tpc = rule("TPC-01", Severity.WARNING, "CRT", """{"operator":">","threshold":2,"excludeSpecies":["BIRD"]}""")
         val fact = MeasurementFact(UUID.randomUUID(), UUID.randomUUID(), dog, "DOG", false, "ADULT", "NO_REFERENCE", "HYDRATION", null, "REST", d("8"), json("""{"crtSeconds":2.5}"""), null)
-        assertNotNull(RangeEvaluator.evaluateOne(tpc, fact))
-        assertNull(RangeEvaluator.evaluateOne(tpc, fact.copy(speciesCode = "BIRD")))
+        // REV-18: o TPC da hidratação NÃO gera o alerta TPC-01/02 (só a aferição CRT), mas alimenta a composta
+        assertNull(RangeEvaluator.evaluateOne(tpc, fact))
+        assertEquals(d("2.5"), fact.hydrationCrt())
+        assertEquals(listOf("HYDRATION_PERCENT", "CRT"), fact.fedQuantities())
+        val crt = fact.copy(type = "CRT", numericValue = d("2.5"), details = null)
+        assertNotNull(RangeEvaluator.evaluateOne(tpc, crt))
+        assertNull(RangeEvaluator.evaluateOne(tpc, crt.copy(speciesCode = "BIRD")))
     }
 
     // ---------------------------------------------------------------- composta e ambiente
@@ -230,6 +235,24 @@ class AlertRulesTest {
         assertNotNull(TrendEvaluator.evaluate(horse, pt(10, "400"), "ADULT", listOf(pt(0, "500")), daysSinceParturition = null))
     }
 
+    @Test fun `REV-06 pesagem anterior ao parto ou aborto nao e base para pesagem posterior`() {
+        val rule = json("""{"windowDays":30,"minMeasurements":2,"lossPercent":10}""")
+        val before = pt(0, "500")
+        val parturition = t0.plusSeconds(5 * 86400)
+        // sem o parto, a perda de 20 % dispara; com o parto no meio, a pesagem anterior sai da linha de base
+        assertNotNull(TrendEvaluator.evaluate(rule, pt(10, "400"), "ADULT", listOf(before)))
+        assertNull(TrendEvaluator.evaluate(rule, pt(10, "400"), "ADULT", listOf(before), lastParturitionAt = parturition))
+        // pesagem depois do parto continua valendo como base
+        assertNotNull(TrendEvaluator.evaluate(rule, pt(10, "400"), "ADULT", listOf(pt(6, "500")), lastParturitionAt = parturition))
+        // pesagem nova ANTES do parto (correção retroativa) mantém o histórico anterior
+        assertNotNull(TrendEvaluator.evaluate(rule, pt(3, "400"), "ADULT", listOf(before), lastParturitionAt = parturition))
+    }
+
+    @Test fun `REV-11 regra lista os codigos que substitui`() {
+        assertEquals(listOf("FC-EQU-02"), rule("COLICA-EQU-01", Severity.CRITICAL, null, """{"kind":"COMPOSITE","supersedes":["FC-EQU-02"]}""").supersedes)
+        assertTrue(rule("X", Severity.INFO, "CRT", "{}").supersedes.isEmpty())
+    }
+
     @Test fun `o proprio ponto e ignorado na linha de base`() {
         val me = pt(10, "19")
         assertNull(TrendEvaluator.evaluate(trend5, me, "ADULT", listOf(me)))
@@ -301,15 +324,31 @@ class AlertRulesTest {
         assertEquals("itens críticos inadequados: Qualidade da água", AlertText.environmentItems(listOf("Qualidade da água")))
         assertEquals("índice da avaliação ambiental 42,5 (abaixo de 50)", AlertText.environmentIndex(d("42.5"), d("50")))
         assertEquals(
-            "vacina V8/V10 (2ª dose) vence em 12 dias (22/10/2026)",
-            AlertText.schedule("VACCINE_NEXT_DOSE_DUE", ScheduleKind.BEFORE, mapOf("vaccineName" to "V8/V10", "doseLabel" to "2ª dose"), today.plusDays(12), today, null),
+            "vacina V8/V10 (2ª dose) com próxima dose prevista para 22/10/2026",
+            AlertText.schedule("VACCINE_NEXT_DOSE_DUE", ScheduleKind.BEFORE, mapOf("vaccineName" to "V8/V10", "doseLabel" to "2ª dose"), today.plusDays(12), null),
         )
         assertEquals(
-            "vacina V8/V10 atrasada há 2 dias (prevista para 08/10/2026)",
-            AlertText.schedule("VACCINE_NEXT_DOSE_DUE", ScheduleKind.AFTER, mapOf("vaccineName" to "V8/V10"), today.minusDays(2), today, null),
+            "vacina V8/V10 atrasada (prevista para 08/10/2026)",
+            AlertText.schedule("VACCINE_NEXT_DOSE_DUE", ScheduleKind.AFTER, mapOf("vaccineName" to "V8/V10"), today.minusDays(2), null),
         )
-        assertEquals("parto previsto em 5 dias (15/10/2026)", AlertText.schedule("EXPECTED_PARTURITION", ScheduleKind.BEFORE, emptyMap(), today.plusDays(5), today, null))
-        assertEquals("refeição de Ração prevista às 08:00 sem registro de execução", AlertText.schedule("FEEDING_OCCURRENCE", ScheduleKind.HOURS, mapOf("foodName" to "Ração"), null, today, "08:00"))
+        assertEquals("parto previsto para 15/10/2026", AlertText.schedule("EXPECTED_PARTURITION", ScheduleKind.BEFORE, emptyMap(), today.plusDays(5), null))
+        assertEquals("parto previsto para 05/10/2026 sem registro", AlertText.schedule("EXPECTED_PARTURITION", ScheduleKind.AFTER, emptyMap(), today.minusDays(5), null))
+        assertEquals("refeição de Ração prevista às 08:00 sem registro de execução", AlertText.schedule("FEEDING_OCCURRENCE", ScheduleKind.HOURS, mapOf("foodName" to "Ração"), null, "08:00"))
+    }
+
+    @Test fun `T-01 e T-07 terminologia dos ruidos e ECC com a escala`() {
+        assertEquals("ruído respiratório: ronco (estertor de vias aéreas superiores)", AlertText.categorical("respiratoryNoise", "STERTOR"))
+        assertEquals("ruído respiratório: crepitação (estertores crepitantes)", AlertText.categorical("respiratoryNoise", "CRACKLES"))
+        assertEquals("ruído respiratório: estridor", AlertText.categorical("respiratoryNoise", "STRIDOR"))
+        assertEquals("escore de condição corporal (ECC) 8/9", AlertText.range("BCS", d("8"), d("9")))
+        assertEquals("escore de condição corporal (ECC) 4/5", AlertText.range("BCS", d("4.0"), d("5")))
+    }
+
+    @Test fun `REV-13 pressao com menos leituras que o recomendado informa a quantidade`() {
+        assertEquals("pressão sistólica 170 mmHg (1 leitura)", AlertText.range("SYSTOLIC_BP", d("170"), readings = 1, recommendedReadings = 3))
+        assertEquals("pressão sistólica 170 mmHg (2 leituras)", AlertText.range("SYSTOLIC_BP", d("170"), readings = 2, recommendedReadings = 3))
+        assertEquals("pressão sistólica 170 mmHg", AlertText.range("SYSTOLIC_BP", d("170"), readings = 3, recommendedReadings = 3))
+        assertEquals("pressão sistólica 170 mmHg", AlertText.range("SYSTOLIC_BP", d("170")))
     }
 
     @Test fun `transicoes de estado`() {

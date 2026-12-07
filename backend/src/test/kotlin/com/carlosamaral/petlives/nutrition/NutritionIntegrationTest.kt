@@ -311,7 +311,7 @@ class NutritionIntegrationTest : ClinicalModulesTestBase() {
     // ------------------------------------------------------------------ F7 e F8
 
     @Test
-    fun `aderencia conta feito e parcial sobre as ocorrencias vencidas`() {
+    fun `aderencia conta feito inteiro e parcial pela metade sobre as ocorrencias vencidas`() {
         val w = world()
         val a = dog(w)
         val plan = createPlan(w, a, day(-4), listOf(item(listOf("08:00"))))
@@ -322,13 +322,13 @@ class NutritionIntegrationTest : ClinicalModulesTestBase() {
         val r = get("/api/web/v1/feeding/adherence?animalId=$a&from=${day(-4)}&to=${day(-1)}", w.vet).expect(200)
         assertEquals(4, r["expected"].intValue())
         assertEquals(1, r["done"].intValue()); assertEquals(1, r["partial"].intValue()); assertEquals(1, r["notDone"].intValue()); assertEquals(1, r["missing"].intValue())
-        assertEquals(50, r["adherencePercent"].intValue())
+        assertEquals(38, r["adherencePercent"].intValue()) // (1 feita + 0,5 parcial) / 4
         assertTrue(r["byAnimal"].isNull)
         val byAddress = get("/api/web/v1/feeding/adherence?addressId=${w.address}&from=${day(-4)}&to=${day(-1)}", w.observer).expect(200)
         assertEquals(a.toString(), byAddress["byAnimal"][0]["animal"]["id"].stringValue())
         assertEquals(2, byAddress["byAnimal"][0]["executed"].intValue())
-        assertEquals(50, byAddress["byAnimal"][0]["adherencePercent"].intValue())
-        assertEquals(50, get("/api/web/v1/feeding/adherence?animalId=$a&from=${day(-4)}&to=${day(-1)}", w.tutorUser).expect(200)["adherencePercent"].intValue())
+        assertEquals(38, byAddress["byAnimal"][0]["adherencePercent"].intValue())
+        assertEquals(38, get("/api/web/v1/feeding/adherence?animalId=$a&from=${day(-4)}&to=${day(-1)}", w.tutorUser).expect(200)["adherencePercent"].intValue())
         // padrão: últimos 7 dias; animal fora do escopo: 404; período inválido: 400; sem ocorrências: 0
         assertEquals(day(-6).toString(), get("/api/web/v1/feeding/adherence?animalId=$a", w.vet).expect(200).text("from"))
         get("/api/web/v1/feeding/adherence?animalId=$a", otherVet()).expectProblem(404, "not-found")

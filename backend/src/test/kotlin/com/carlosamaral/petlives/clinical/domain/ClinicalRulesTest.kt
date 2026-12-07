@@ -184,9 +184,13 @@ class ClinicalRulesTest {
         assertTrue(e.any { it.field == "details.foo" && it.code == "UNKNOWN_FIELD" })
     }
 
-    @Test fun `hidratacao exige os tres sinais`() {
-        val e = MeasurementRules.validateFormat("HYDRATION", d("6"), "percent", null, json("""{}"""))
-        assertEquals(3, e.size)
+    @Test fun `hidratacao aceita sinais nao avaliados mas valida o tipo dos informados`() {
+        assertTrue(MeasurementRules.validateFormat("HYDRATION", d("6"), "percent", null, json("""{}""")).isEmpty())
+        assertTrue(MeasurementRules.validateFormat("HYDRATION", d("0"), "percent", null, json("""{"skinTurgor":null,"mucousMembranes":null,"enophthalmos":null}""")).isEmpty())
+        assertTrue(MeasurementRules.validateFormat("HYDRATION", d("6"), "percent", null, json("""{"crtSeconds":2.5,"enophthalmos":true}""")).isEmpty())
+        val e = MeasurementRules.validateFormat("HYDRATION", d("6"), "percent", null, json("""{"skinTurgor":"WEIRD","enophthalmos":"sim"}"""))
+        assertTrue(e.any { it.field == "details.skinTurgor" && it.code == "INVALID_VALUE" })
+        assertTrue(e.any { it.field == "details.enophthalmos" && it.code == "INVALID_FORMAT" })
     }
 
     @Test fun `pesagem por formula exige codigo e medidas`() {
@@ -220,23 +224,91 @@ class ClinicalRulesTest {
         HydrationRef("HYD-06", d("12"), d("15"), null),
     )
 
+    private fun signs(turgor: String? = null, mucous: String? = null, enoph: Boolean? = null, crt: String? = null) =
+        HydrationSigns(turgor, mucous, enoph, crt?.let { d(it) })
+
     @Test fun `hidratacao sugere a faixa pelos sinais e nunca o choque`() {
-        assertEquals("HYD-01", HydrationRules.suggest(HydrationSigns("NORMAL", "MOIST", false, d("1.5")), refs)!!.code)
-        assertEquals("HYD-02", HydrationRules.suggest(HydrationSigns("NORMAL", "TACKY", false, null), refs)!!.code)
-        assertEquals("HYD-03", HydrationRules.suggest(HydrationSigns("DECREASED", "TACKY", false, d("2.5")), refs)!!.code)
-        assertEquals("HYD-05", HydrationRules.suggest(HydrationSigns("MARKEDLY_DECREASED", "DRY", true, d("3.5")), refs)!!.code)
+        assertEquals("HYD-01", HydrationRules.suggest(signs("NORMAL", "MOIST", false, "1.5"), refs)!!.code)
+        assertEquals("HYD-02", HydrationRules.suggest(signs("NORMAL", "TACKY"), refs)!!.code)
+        assertEquals("HYD-03", HydrationRules.suggest(signs("DECREASED", "TACKY", false, "2.5"), refs)!!.code)
+        assertEquals("HYD-04", HydrationRules.suggest(signs("MARKEDLY_DECREASED", "DRY", true), refs)!!.code)
+        assertEquals("HYD-05", HydrationRules.suggest(signs("MARKEDLY_DECREASED", "DRY", true, "3.5"), refs)!!.code)
         assertNotNull(refs.last().minPercent)
-        assertTrue(refs.filter { it.rule == null }.none { r -> HydrationRules.suggest(HydrationSigns("NORMAL", "MOIST", false, null), refs)?.code == r.code })
+        assertTrue(refs.filter { it.rule == null }.none { r -> HydrationRules.suggest(signs("NORMAL", "MOIST", false), refs)?.code == r.code })
     }
 
-    @Test fun `sem TPC a regra com tpc minimo so vale se nada mais casar`() {
-        assertEquals("HYD-04", HydrationRules.suggest(HydrationSigns("MARKEDLY_DECREASED", "DRY", true, null), refs)!!.code)
-        assertEquals("HYD-03", HydrationRules.suggest(HydrationSigns("DECREASED", "TACKY", false, null), refs)!!.code)
+    @Test fun `sinal nao avaliado nunca casa uma faixa`() {
+        // nenhum sinal avaliado: sem sugestão (antes casava a faixa de menor critério)
+        assertNull(HydrationRules.suggest(signs(), refs))
+        // mucosas pegajosas sem turgor avaliado não bastam para HYD-02 (exige turgor normal)
+        assertNull(HydrationRules.suggest(signs(mucous = "TACKY"), refs))
+        // turgor normal e mucosas úmidas sem enoftalmia avaliada: HYD-01 exige enoftalmia = falso
+        assertNull(HydrationRules.suggest(signs("NORMAL", "MOIST", null, "1.5"), refs))
     }
 
-    @Test fun `deficit e peso vezes percentual vezes 10`() {
+    @Test fun `faixa que exige TPC nunca e sugerida sem TPC medido`() {
+        // R-07: antes caía em HYD-03/HYD-05 (10–12%, CRITICAL) sem TPC
+        assertNull(HydrationRules.suggest(signs("DECREASED", "TACKY", false), refs))
+        assertNull(HydrationRules.suggest(signs("NORMAL", "MOIST", false), refs)) // HYD-01 tem critério de TPC (≤ 2 s)
+        assertEquals("HYD-04", HydrationRules.suggest(signs("MARKEDLY_DECREASED", "DRY", true), refs)!!.code)
+        // turgor muito diminuído, enoftalmia e mucosas pegajosas, sem TPC: nada casa (HYD-04 exige mucosas secas, HYD-05 exige TPC)
+        assertNull(HydrationRules.suggest(signs("MARKEDLY_DECREASED", "TACKY", true), refs))
+    }
+
+    @Test fun `percentual sugerido e zero abaixo de 5 e o ponto medio nas demais faixas`() {
+        assertEquals(0, d("0").compareTo(HydrationRules.suggestedPercent(refs[0])))
+        assertEquals(0, d("5.5").compareTo(HydrationRules.suggestedPercent(refs[1])))
+        assertEquals(0, d("7").compareTo(HydrationRules.suggestedPercent(refs[2])))
+        assertEquals(0, d("9").compareTo(HydrationRules.suggestedPercent(refs[3])))
+        assertEquals(0, d("11").compareTo(HydrationRules.suggestedPercent(refs[4])))
+        assertEquals(0, d("13.5").compareTo(HydrationRules.suggestedPercent(refs[5])))
+    }
+
+    @Test fun `deficit e peso vezes percentual vezes 10 e nao existe com percentual zero`() {
         assertEquals(d("1500"), HydrationRules.deficitMl(d("25"), d("6")))
         assertNull(HydrationRules.deficitMl(null, d("6")))
+        assertNull(HydrationRules.deficitMl(d("20"), d("0")))
+        assertNull(HydrationRules.deficitMl(d("20"), null))
+    }
+
+    // ---------------------------------------------------------------- sugestão do limite rígido (REV-04)
+
+    private fun weightLimit(max: String, min: String = "0.05") = HardLimitRow("HL-WEIGHT", d(min), false, d(max), "kg", listOf(10, 100, 1000), "WEIGHT")
+
+    @Test fun `peso de ave digitado com virgula errada sugere a pesagem anterior mais proxima com 3 casas`() {
+        val bird = weightLimit("3.0", "0.001")
+        // 4,5 kg → 0,450 (÷10) com pesagem anterior de 0,46 kg
+        assertEquals(d("0.450"), HardLimitRules.suggestion(d("4.5"), bird, d("0.46")))
+        assertEquals(d("0.450"), HardLimitRules.check("numericValue", d("4.5"), bird, "aves", d("0.46"))!!.suggestion)
+    }
+
+    @Test fun `gramas digitadas no campo de kg sugerem dividir por 1000`() {
+        val bird = weightLimit("3.0", "0.001")
+        assertEquals(d("0.035"), HardLimitRules.suggestion(d("35"), bird, d("0.034")))
+    }
+
+    @Test fun `peso escolhe o divisor mais proximo da pesagem anterior e nao o primeiro que cabe`() {
+        val dog = weightLimit("130")
+        // 1234: ÷10 = 123,4 também cabe no limite do cão, mas 12,34 é o que está perto dos 12,5 anteriores
+        assertEquals(d("12.340"), HardLimitRules.suggestion(d("1234"), dog, d("12.5")))
+    }
+
+    @Test fun `peso sem pesagem anterior ou fora de 30 por cento nao tem sugestao`() {
+        val dog = weightLimit("130")
+        assertNull(HardLimitRules.suggestion(d("1234"), dog, null))
+        assertNull(HardLimitRules.suggestion(d("1234"), dog, d("30"))) // 12,34 está 59% abaixo de 30
+        assertNull(HardLimitRules.suggestion(d("1234"), dog, d("0")))
+        assertNull(HardLimitRules.check("numericValue", d("1234"), dog, "cães")!!.suggestion)
+    }
+
+    @Test fun `FC e FR sugerem numero inteiro e temperatura e TPC uma casa`() {
+        val hr = HardLimitRow("HL-HR", d("10"), false, d("400"), "bpm", listOf(10), "HEART_RATE")
+        assertEquals(d("125"), HardLimitRules.suggestion(d("1250"), hr))
+        assertEquals(0, HardLimitRules.suggestion(d("1255"), hr)!!.scale())
+        val crt = HardLimitRow("HL-CRT", d("0"), false, d("15"), "s", listOf(10), "CRT")
+        assertEquals(d("2.5"), HardLimitRules.suggestion(d("25"), crt))
+        val temp = HardLimitRow("HL-T", d("30"), false, d("45"), "degC", listOf(10), "TEMPERATURE")
+        assertEquals(d("39.8"), HardLimitRules.suggestion(d("398"), temp))
     }
 
     // ---------------------------------------------------------------- tempo e anamnese

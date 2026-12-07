@@ -24,6 +24,9 @@ data class RuleDef(
     /** `NUMERIC` (padrão), `COMPOSITE` ou `CATEGORICAL` (`params.kind`, ADR-018). */
     val kind: String get() = params.get("kind")?.takeIf { it.isString }?.stringValue() ?: "NUMERIC"
     val priorityHigh: Boolean get() = params.get("priority")?.stringValue() == "HIGH"
+
+    /** Códigos das regras que esta substitui quando as duas disparam para o mesmo sujeito ou atendimento (REV-11). */
+    val supersedes: List<String> get() = Params.strings(params.get("supersedes")) ?: emptyList()
 }
 
 object Params {
@@ -71,15 +74,37 @@ data class MeasurementFact(
         "BCS" -> numericValue.takeIf { type == "BCS" }
         "HYDRATION_PERCENT" -> numericValue.takeIf { type == "HYDRATION" }
         "BODY_MEASUREMENT" -> numericValue.takeIf { type == "BODY_MEASUREMENT" }
-        "CRT" -> when (type) {
-            "CRT" -> numericValue
-            "HYDRATION" -> Params.decimal(details?.get("crtSeconds"))
-            else -> null
-        }
+        // REV-18: o alerta de TPC vem só da aferição CRT; o TPC da hidratação não entra aqui (ver [hydrationCrt]).
+        "CRT" -> numericValue.takeIf { type == "CRT" }
         "SYSTOLIC_BP" -> if (type != "BLOOD_PRESSURE") null else systolic(params)
         "DIASTOLIC_BP" -> if (type != "BLOOD_PRESSURE") null else bpField("diastolic")
         "MEAN_BP" -> if (type != "BLOOD_PRESSURE") null else bpField("mean")
         else -> null
+    }
+
+    /**
+     * TPC informado na hidratação (`details.crtSeconds`). Não gera alerta de TPC (REV-18); só alimenta a composta COLICA-EQU-01
+     * quando o atendimento não tem aferição CRT.
+     */
+    fun hydrationCrt(): BigDecimal? = if (type == "HYDRATION") Params.decimal(details?.get("crtSeconds")) else null
+
+    /** Grandezas que esta aferição alimenta (inclui o TPC da hidratação, que só vale para a composta). */
+    fun fedQuantities(): List<String> =
+        FED.filter { valueOf(it) != null || (it == "CRT" && hydrationCrt() != null) }
+
+    /** Leituras sistólicas efetivamente usadas na média (depois de descartar a 1ª, se a regra manda); `null` fora da pressão ou sem leituras. */
+    fun systolicReadingsUsed(params: JsonNode?): Int? {
+        if (type != "BLOOD_PRESSURE") return null
+        val readings = details?.get("readings")?.mapNotNull { Params.decimal(it.get("systolic")) } ?: emptyList()
+        if (readings.isEmpty()) return null
+        val discardFirst = Params.bool(params?.get("discardFirstReading")) ?: false
+        return if (discardFirst && readings.size >= 2) readings.size - 1 else readings.size
+    }
+
+    private companion object {
+        val FED = listOf(
+            "TEMPERATURE", "HEART_RATE", "RESPIRATORY_RATE", "WEIGHT", "BCS", "HYDRATION_PERCENT", "BODY_MEASUREMENT", "CRT", "SYSTOLIC_BP", "DIASTOLIC_BP", "MEAN_BP",
+        )
     }
 
     private fun systolic(params: JsonNode?): BigDecimal? {
@@ -235,8 +260,13 @@ object TrendEvaluator {
      * Perda de peso (VET-05): compara o peso novo com o MAIOR peso da janela, exige `minMeasurements` pesagens,
      * só do mesmo método quando `sameMethodOnly`, nunca estimativa visual (`excludeMethods`) nem grupos excluídos.
      * `daysSinceParturition` (quando a regra tem `excludeDaysAfterParturition`) vem do módulo de reprodução; nulo = ignorar.
+     * `lastParturitionAt` = último parto ou aborto vigente até a nova pesagem (REV-06): pesagem anterior a ele nunca é base
+     * para uma pesagem posterior a ele (a perda do periparto é fisiológica).
      */
-    fun evaluate(params: JsonNode, newPoint: WeightPoint, ageGroup: String, history: List<WeightPoint>, daysSinceParturition: Long? = null): TrendHit? {
+    fun evaluate(
+        params: JsonNode, newPoint: WeightPoint, ageGroup: String, history: List<WeightPoint>, daysSinceParturition: Long? = null,
+        lastParturitionAt: Instant? = null,
+    ): TrendHit? {
         val excludedMethods = Params.strings(params.get("excludeMethods")) ?: emptyList()
         if (newPoint.method in excludedMethods) return null
         if (ageGroup in (Params.strings(params.get("excludeAgeGroups")) ?: emptyList())) return null
@@ -248,7 +278,8 @@ object TrendEvaluator {
         val from = newPoint.at.minus(Duration.ofDays(windowDays.toLong()))
         val candidates = history.filter {
             it.id != newPoint.id && !it.at.isBefore(from) && !it.at.isAfter(newPoint.at) &&
-                it.method !in excludedMethods && (!sameMethod || it.method == newPoint.method)
+                it.method !in excludedMethods && (!sameMethod || it.method == newPoint.method) &&
+                (lastParturitionAt == null || newPoint.at.isBefore(lastParturitionAt) || !it.at.isBefore(lastParturitionAt))
         }
         if (candidates.size + 1 < minMeasurements) return null
         val baseline = candidates.maxByOrNull { it.value } ?: return null

@@ -44,6 +44,11 @@ class ProtocolInfo(val id: UUID, val vaccineId: UUID, val active: Boolean, val s
 const val LEAD_DAYS_SQL =
     "COALESCE(sp.vaccine_alert_lead_days, (SELECT (r.params ->> 'defaultDaysBefore')::int FROM alert_rule r WHERE r.code = 'VAC-AGENDA-01' AND r.active ORDER BY r.rule_version DESC LIMIT 1), 0)"
 
+/** Rótulo da dose que vence: próxima do protocolo na série; senão "Reforço" (agenda V4 e texto do alerta, T-06). Exige os aliases `v` e `dp`. */
+const val NEXT_DOSE_LABEL_SQL =
+    "COALESCE((SELECT n.label FROM vaccine_dose_protocol n WHERE v.dose_kind = 'SERIES_DOSE' AND n.vaccine_id = v.vaccine_id AND n.active " +
+        "AND n.dose_number = dp.dose_number + 1), 'Reforço')"
+
 @Component
 class VaccinationRepository(private val jdbc: JdbcClient, private val paginator: KeysetPaginator, private val scope: ScopeService) {
 
@@ -118,8 +123,7 @@ class VaccinationRepository(private val jdbc: JdbcClient, private val paginator:
     private val agendaSelect = """
         v.id, v.animal_id, a.address_id, ad.name AS address_name, ad.company_id, v.vaccine_id, vc.name AS vc_name, v.next_dose_due_date,
         $LEAD_DAYS_SQL AS lead_days,
-        COALESCE((SELECT n.label FROM vaccine_dose_protocol n WHERE v.dose_kind = 'SERIES_DOSE' AND n.vaccine_id = v.vaccine_id AND n.active
-                  AND n.dose_number = dp.dose_number + 1), 'Reforço') AS next_label
+        $NEXT_DOSE_LABEL_SQL AS next_label
     """.trimIndent()
 
     /** Vacinação vigente mais recente por (animal, vaccine) com próxima dose, sem aplicação posterior. */
@@ -199,7 +203,7 @@ class VaccinationRepository(private val jdbc: JdbcClient, private val paginator:
         jdbc.sql(
             """
             SELECT v.id, v.animal_id, a.address_id, v.next_dose_due_date, vc.name AS vc_name, vc.code AS vc_code, v.vaccine_id,
-                   $LEAD_DAYS_SQL AS lead_days, dp.label AS dp_label,
+                   $LEAD_DAYS_SQL AS lead_days, $NEXT_DOSE_LABEL_SQL AS next_label,
                    (SELECT max(l.created_at) FROM vaccination l WHERE l.animal_id = v.animal_id AND l.vaccine_id = v.vaccine_id
                       AND ${ClinicalSql.current("l", "vaccination", "lc_")} AND (l.event_at, l.id) > (v.event_at, v.id)) AS superseded_at
             FROM vaccination v JOIN animal a ON a.id = v.animal_id JOIN species sp ON sp.id = a.species_id JOIN vaccine vc ON vc.id = v.vaccine_id
@@ -213,7 +217,7 @@ class VaccinationRepository(private val jdbc: JdbcClient, private val paginator:
             Triple(supersededAt, rs.uuid("id"), ScheduleCandidate(
                 ScheduleEvent.VACCINE_NEXT_DOSE_DUE, rs.uuid("id"), rs.uuid("animal_id"), rs.uuid("address_id"), rs.localDateOrNull("next_dose_due_date"), null,
                 supersededAt != null, mapOf("species.vaccineAlertLeadDays" to lead),
-                mapOf("vaccineName" to rs.getString("vc_name"), "vaccineCode" to rs.getString("vc_code"), "vaccineId" to rs.uuid("vaccine_id").toString(), "lastDoseLabel" to rs.getString("dp_label")),
+                mapOf("vaccineName" to rs.getString("vc_name"), "vaccineCode" to rs.getString("vc_code"), "vaccineId" to rs.uuid("vaccine_id").toString(), "doseLabel" to rs.getString("next_label")),
                 vaccinationId = rs.uuid("id"),
             ))
         }.list().filter { (supersededAt, _, _) -> supersededAt == null || supersededAt >= asOf.minus(java.time.Duration.ofDays(30)) }.map { it.third }

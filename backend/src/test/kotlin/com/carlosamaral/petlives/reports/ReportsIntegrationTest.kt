@@ -131,6 +131,8 @@ class ReportsIntegrationTest : ClinicalModulesTestBase() {
         val temp = r["measurements"].first { it["type"].stringValue() == "TEMPERATURE" }
         assertEquals(1, temp["count"].intValue())
         assertEquals(1, temp["outOfRange"].intValue())
+        // R-19/REV-15: o peso x faixa da raça é só informativo e não entra em "fora da faixa"
+        assertEquals(0, r["measurements"].first { it["type"].stringValue() == "WEIGHT" }["outOfRange"].intValue())
         assertEquals("degC", temp["unit"].stringValue())
         assertTrue(r["alerts"]["bySeverity"]["WARNING"].intValue() >= 1)
         assertEquals(0, r["alerts"]["bySeverity"]["CRITICAL"].intValue())

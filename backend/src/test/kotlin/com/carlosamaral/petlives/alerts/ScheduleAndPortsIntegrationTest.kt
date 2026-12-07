@@ -95,12 +95,35 @@ class ScheduleAndPortsIntegrationTest : AbstractIntegrationTest() {
         val old = Uuid7.generate()
         vaccines.items += vaccine(s, old, today().minusDays(40))
         schedule.runScheduleEvaluation(Instant.now())
-        assertTrue("VAC-AGENDA-03" in alertsOf(old).map { it["rule"] })
+        // REV-11: a regra grave substitui a de atraso; o motor nem cria o alerta substituído
+        assertEquals(listOf("VAC-AGENDA-03"), alertsOf(old).map { it["rule"] })
         val vet = fx.vet(listOf(companyOf(s.address)), listOf(s.address))
         val page = get("/api/web/v1/alerts?animalId=${s.animal}&ruleCode=VAC-AGENDA-02", vet).expect(200)
-        assertEquals(2, page["items"].size())
+        assertEquals(1, page["items"].size())
         assertEquals("SCHEDULE", page["items"][0]["type"].stringValue())
         assertEquals(s.animal.toString(), page["items"][0]["animal"]["id"].stringValue())
+    }
+
+    @Test
+    fun `REV-11 alerta mais grave resolve o anterior com a nota Substituido por e nao oscila`() {
+        val s = scene()
+        val subject = Uuid7.generate()
+        vaccines.items += vaccine(s, subject, today().plusDays(5))
+        schedule.runScheduleEvaluation(Instant.now())
+        assertEquals(listOf("VAC-AGENDA-01"), alertsOf(subject).map { it["rule"] })
+        // venceu: VAC-AGENDA-02 substitui a antecipada
+        vaccines.items.clear()
+        vaccines.items += vaccine(s, subject, today().minusDays(3))
+        schedule.runScheduleEvaluation(Instant.now())
+        val rows = alertsOf(subject).associateBy { it["rule"] }
+        assertEquals("RESOLVED", rows.getValue("VAC-AGENDA-01")["state"])
+        assertEquals("Substituído por VAC-AGENDA-02", rows.getValue("VAC-AGENDA-01")["note"])
+        assertEquals(null, rows.getValue("VAC-AGENDA-01")["by"])
+        assertEquals("OPEN", rows.getValue("VAC-AGENDA-02")["state"])
+        // nova rodada: nada é criado nem resolvido de novo
+        val again = schedule.runScheduleEvaluation(Instant.now())
+        assertEquals(0, again.created.size)
+        assertEquals(0, again.resolved.size)
     }
 
     @Test

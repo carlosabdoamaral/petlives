@@ -61,6 +61,29 @@ class VaccinationIntegrationTest : ClinicalModulesTestBase() {
     }
 
     @Test
+    fun `R-20 carencia de leite e de carne tem data final propria`() {
+        val w = world()
+        val a = dog(w)
+        val r = post(base, w.vet, booster(a, 10, extra = mapOf("milkWithdrawalDays" to 7, "meatWithdrawalDays" to 21))).expect(201)
+        assertEquals(today().minusDays(10).plusDays(7).toString(), r.text("milkWithdrawalEndsAt"))
+        assertEquals(today().minusDays(10).plusDays(21).toString(), r.text("meatWithdrawalEndsAt"))
+        val none = post(base, w.vet, booster(a, 9, extra = mapOf("meatWithdrawalDays" to 3))).expect(201)
+        assertTrue(none["milkWithdrawalEndsAt"] == null || none["milkWithdrawalEndsAt"].isNull)
+        assertEquals(today().minusDays(9).plusDays(3).toString(), none.text("meatWithdrawalEndsAt"))
+    }
+
+    @Test
+    fun `R-13 vacina inativa pode ser registrada, mas nao gera agenda`() {
+        val w = world()
+        val a = dog(w)
+        val body = booster(a, 5).toMutableMap().apply { put("vaccineId", vaccineId("LEISH_CAO").toString()) }
+        val r = post(base, w.vet, body).expect(201)
+        assertTrue(r["nextDoseDueDate"] == null || r["nextDoseDueDate"].isNull)
+        val unknown = body + ("vaccineId" to Uuid7.generate().toString())
+        post(base, w.vet, unknown).expect(400)
+    }
+
+    @Test
     fun `dose da serie usa o intervalo da proxima dose e data informada marca ajuste`() {
         val w = world()
         val a = dog(w, today().minusDays(50))

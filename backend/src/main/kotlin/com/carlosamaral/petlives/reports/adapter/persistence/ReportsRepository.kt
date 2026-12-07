@@ -66,7 +66,7 @@ class ReportsRepository(private val jdbc: JdbcClient) {
 
     fun measurementStats(sel: Selection, from: Instant, toExclusive: Instant): List<MeasurementStat> =
         jdbc.sql(
-            "SELECT m.type, count(*) AS n, count(*) FILTER (WHERE m.reference_status IN ('BELOW', 'ABOVE')) AS oor, avg(m.numeric_value) AS mean, " +
+            "SELECT m.type, count(*) AS n, count(*) FILTER (WHERE m.type <> 'WEIGHT' AND m.reference_status IN ('BELOW', 'ABOVE')) AS oor, avg(m.numeric_value) AS mean, " +
                 "min(m.numeric_value) AS lo, max(m.numeric_value) AS hi FROM measurement m JOIN animal a ON a.id = m.animal_id " +
                 "WHERE m.deleted_at IS NULL AND ${ClinicalSql.current("m", "measurement")} AND m.event_at >= :from AND m.event_at < :to AND ${sel.animalSql} " +
                 "GROUP BY m.type ORDER BY m.type",

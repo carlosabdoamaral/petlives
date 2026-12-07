@@ -22,13 +22,29 @@ class VaccinationRulesTest {
     }
 
     @Test
-    fun `idade ja ultrapassada vence na propria data de aplicacao`() {
+    fun `R-12 idade ja ultrapassada vence 14 dias apos a aplicacao`() {
         val next = DoseStep(5, "Reforço de 26 semanas", ageWeeks = 2, intervalDaysFromPrevious = null)
-        assertEquals(applied, VaccinationRules.nextDoseDate(true, "SERIES_DOSE", applied, birth, next, 365))
+        assertEquals(applied.plusDays(14), VaccinationRules.nextDoseDate(true, "SERIES_DOSE", applied, birth, next, 365))
     }
 
     @Test
-    fun `sem intervalo e sem nascimento nao ha data`() {
+    fun `R-12 idade futura menos de 14 dias apos a aplicacao respeita o minimo`() {
+        // nascimento + 10 semanas = 12/03: dois dias depois da aplicação; o mínimo de 14 dias prevalece.
+        val next = DoseStep(3, "3ª dose", ageWeeks = 10, intervalDaysFromPrevious = null)
+        assertEquals(applied.plusDays(14), VaccinationRules.nextDoseDate(true, "SERIES_DOSE", applied, birth, next, 365))
+    }
+
+    @Test
+    fun `R-12 sem nascimento usa a diferenca de idade entre as doses com minimo de 14 dias`() {
+        val applying = DoseStep(1, "1ª dose", ageWeeks = 8, intervalDaysFromPrevious = null)
+        val next = DoseStep(2, "2ª dose", ageWeeks = 12, intervalDaysFromPrevious = null)
+        assertEquals(applied.plusDays(28), VaccinationRules.nextDoseDate(true, "SERIES_DOSE", applied, null, next, 365, applying))
+        val close = DoseStep(2, "2ª dose", ageWeeks = 9, intervalDaysFromPrevious = null)
+        assertEquals(applied.plusDays(14), VaccinationRules.nextDoseDate(true, "SERIES_DOSE", applied, null, close, 365, applying))
+    }
+
+    @Test
+    fun `sem intervalo, sem nascimento e sem idade da dose aplicada nao ha data`() {
         val next = DoseStep(5, "x", ageWeeks = 26, intervalDaysFromPrevious = null)
         assertNull(VaccinationRules.nextDoseDate(true, "SERIES_DOSE", applied, null, next, 365))
     }

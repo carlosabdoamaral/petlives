@@ -7,6 +7,7 @@ import com.carlosamaral.petlives.alerts.domain.CompositeEvaluator
 import com.carlosamaral.petlives.alerts.domain.DedupKeys
 import com.carlosamaral.petlives.alerts.domain.EnvironmentEvaluator
 import com.carlosamaral.petlives.alerts.domain.MeasurementFact
+import com.carlosamaral.petlives.alerts.domain.Params
 import com.carlosamaral.petlives.alerts.domain.RangeEvaluator
 import com.carlosamaral.petlives.alerts.domain.RangeHit
 import com.carlosamaral.petlives.alerts.domain.RuleDef
@@ -59,7 +60,8 @@ class AlertEngine(
             is ClinicalRecordSaved.EnvironmentAssessment -> onEnvironment(event)
             is ClinicalRecordSaved.ScheduleSubjectChanged -> schedule.reevaluateSubject(event.event, event.subjectId, clock.instant()).created
         }
-        return repo.dtosByIds(ids, redactTutors)
+        // Um alerta criado e substituído na mesma chamada (REV-11) não volta na resposta.
+        return repo.dtosByIds(ids, redactTutors).filter { it.state == "OPEN" || it.state == "ACKNOWLEDGED" }
     }
 
     override fun activeAlertsForRecord(entity: String, recordId: UUID): List<Any> {
@@ -102,24 +104,59 @@ class AlertEngine(
     private fun onMeasurement(event: ClinicalRecordSaved.Measurement): List<UUID> {
         val loaded = load(event.recordId) ?: return emptyList()
         val fact = loaded.fact
+        // REV-05: corrigir uma aferição encerra tudo o que a versão anterior disparou (RANGE, TREND e as compostas do atendimento que
+        // usaram as suas grandezas) e reavalia com a versão nova.
         event.previousVersionId?.let { previous ->
-            repo.resolveRangeOfMeasurement(previous, CORRECTED_NOTE).forEach { auditSystemResolve(it, loaded.addressId) }
+            val resolved = ArrayList(repo.resolveOfMeasurement(previous, CORRECTED_NOTE))
+            load(previous)?.let { prior -> resolved += repo.resolveCompositesOfEncounter(loaded.encounterId, prior.fact.fedQuantities(), CORRECTED_NOTE) }
+            resolved.forEach { auditSystemResolve(it, loaded.addressId, CORRECTED_NOTE) }
         }
         val now = clock.instant()
         val rules = repo.activeRules()
         val created = ArrayList<UUID>()
 
-        val hits = Substitution.pick(RangeEvaluator.evaluate(rules.filter { it.type == "RANGE" }, fact))
-        for (hit in hits) repo.insertIfAbsent(rangeAlert(hit, loaded, now))?.let { created += it }
-
+        // Compostas primeiro: a que substitui uma regra de faixa do atendimento (COLICA-EQU-01 × FC-EQU-02, REV-11) resolve a existente
+        // e impede que a nova aferição recrie a substituída.
         created += evaluateComposites(rules, fact.animalId, fact.speciesId, loaded.encounterId, loaded.addressId, now)
+        val hits = Substitution.pick(RangeEvaluator.evaluate(rules.filter { it.type == "RANGE" }, fact))
+        for (hit in hits) {
+            val supersedingCodes = rules.filter { it.kind == "COMPOSITE" && hit.rule.code in it.supersedes }.map { it.code }
+            if (repo.activeInEncounter(loaded.encounterId, supersedingCodes)) continue
+            repo.insertIfAbsent(rangeAlert(hit, loaded, now))?.let { created += it }
+        }
         if (fact.type == "WEIGHT" && fact.numericValue != null) created += evaluateTrends(rules, loaded, now)
+        if (event.previousVersionId != null) created += restoreSupersededRanges(rules, loaded, now)
+        return created
+    }
+
+    /**
+     * Corrigir a aferição pode desfazer a composta que tinha substituído a regra de faixa de OUTRA aferição do atendimento (ex.: a FC
+     * continua > 60 bpm, mas o TPC corrigido não fecha mais a cólica): reavalia as demais aferições vigentes e recria o que a composta
+     * só tinha substituído (nunca o que alguém descartou ou resolveu).
+     */
+    private fun restoreSupersededRanges(rules: List<RuleDef>, loaded: Loaded, now: Instant): List<UUID> {
+        val created = ArrayList<UUID>()
+        val rangeRules = rules.filter { it.type == "RANGE" }
+        for (other in vigenteOfEncounter(loaded.encounterId)) {
+            if (other.measurementId == loaded.fact.measurementId) continue
+            for (hit in Substitution.pick(RangeEvaluator.evaluate(rangeRules, other))) {
+                val supersedingCodes = rules.filter { it.kind == "COMPOSITE" && hit.rule.code in it.supersedes }.map { it.code }
+                if (repo.activeInEncounter(loaded.encounterId, supersedingCodes)) continue
+                val alert = rangeAlert(hit, loaded.copy(fact = other), now)
+                if (repo.existsNotSuperseded(alert.dedupKey, SUPERSEDED_NOTE)) continue
+                repo.insertIfAbsent(alert)?.let { created += it }
+            }
+        }
         return created
     }
 
     private fun rangeAlert(hit: RangeHit, l: Loaded, now: Instant): NewAlert {
         val f = l.fact
-        val summary = hit.categorical?.let { AlertText.categorical(it.first, it.second) } ?: AlertText.range(hit.groupKey, hit.observed!!)
+        val scaleMax = f.details?.get("scaleMax")?.takeIf { it.isNumber }?.decimalValue()
+        val summary = hit.categorical?.let { AlertText.categorical(it.first, it.second) } ?: AlertText.range(
+            hit.groupKey, hit.observed!!, scaleMax, f.systolicReadingsUsed(hit.rule.params).takeIf { hit.groupKey == "SYSTOLIC_BP" },
+            Params.int(hit.rule.params.get("recommendedReadings")),
+        )
         val context = LinkedHashMap<String, Any?>()
         context["quantity"] = hit.groupKey
         context["measurementContext"] = f.context
@@ -169,7 +206,7 @@ class AlertEngine(
         for (rule in composites) {
             val values = LinkedHashMap<String, BigDecimal>()
             for (q in CompositeEvaluator.quantities(rule)) {
-                facts.reversed().firstNotNullOfOrNull { it.valueOf(q, rule.params) }?.let { values[q] = it }
+                latestOf(facts, q, rule)?.let { values[q] = it }
             }
             if (!CompositeEvaluator.matches(rule, speciesId, ageGroup, values)) continue
             val id = repo.insertIfAbsent(
@@ -180,8 +217,19 @@ class AlertEngine(
                 ),
             )
             if (id != null) created += id
+            // REV-11: a composta substitui, no mesmo atendimento, os alertas das regras que ela supersede.
+            repo.resolveSupersededInEncounter(encounterId, rule.supersedes, "$SUPERSEDED_NOTE ${rule.code}").forEach { auditSystemResolve(it, addressId, "$SUPERSEDED_NOTE ${rule.code}") }
         }
         return created
+    }
+
+    /**
+     * Último valor vigente da grandeza no atendimento. TPC: vale a aferição CRT mais recente; só sem nenhuma aferição CRT entra o
+     * `crtSeconds` da hidratação (REV-18).
+     */
+    private fun latestOf(facts: List<MeasurementFact>, quantity: String, rule: RuleDef): BigDecimal? {
+        facts.asReversed().firstNotNullOfOrNull { it.valueOf(quantity, rule.params) }?.let { return it }
+        return if (quantity == "CRT") facts.asReversed().firstNotNullOfOrNull { it.hydrationCrt() } else null
     }
 
     // ------------------------------------------------------------------ tendência de peso
@@ -193,10 +241,11 @@ class AlertEngine(
         val maxWindow = trendRules.maxOf { (it.params.get("windowDays")?.takeIf { n -> n.isNumber }?.intValue() ?: 0) }.toLong()
         val history = weightHistory(f.animalId, l.eventAt.minus(Duration.ofDays(maxWindow)), l.eventAt)
         val point = WeightPoint(f.measurementId, f.numericValue!!, f.method, l.eventAt)
+        val lastParturitionAt = lastParturitionAt(f.animalId, l.eventAt)
         val created = ArrayList<UUID>()
         for (rule in trendRules) {
-            val since = if (rule.params.has("excludeDaysAfterParturition")) daysSinceParturition(f.animalId, l.eventAt) else null
-            val hit = TrendEvaluator.evaluate(rule.params, point, f.ageGroup, history, since) ?: continue
+            val since = if (rule.params.has("excludeDaysAfterParturition")) lastParturitionAt?.let { Duration.between(it, l.eventAt).toDays() } else null
+            val hit = TrendEvaluator.evaluate(rule.params, point, f.ageGroup, history, since, lastParturitionAt) ?: continue
             val context = mapOf(
                 "lossPercent" to hit.lossPercent.setScale(1, java.math.RoundingMode.HALF_UP), "elapsedDays" to hit.elapsedDays,
                 "baselineMeasurementId" to hit.baseline.id.toString(), "baselineValue" to hit.baseline.value, "method" to f.method,
@@ -225,21 +274,19 @@ class AlertEngine(
             .query { rs, _ -> WeightPoint(rs.uuid("id"), rs.getBigDecimal("numeric_value"), rs.getString("method"), rs.instant("event_at")) }.list()
 
     /**
-     * Dias desde o último parto vigente, só se o módulo de reprodução já existe (a tabela é criada em outra faixa de
-     * changelog); sem a tabela, a exclusão pós-parto da regra é ignorada.
+     * Instante do último parto ou aborto vigente até `at` (REV-06), só se o módulo de reprodução já existe (a tabela é criada em
+     * outra faixa de changelog); sem a tabela, a exclusão pós-parto da regra é ignorada.
      */
-    private fun daysSinceParturition(animalId: UUID, at: Instant): Long? {
+    private fun lastParturitionAt(animalId: UUID, at: Instant): Instant? {
         val exists = jdbc.sql("SELECT to_regclass('reproductive_event') IS NOT NULL").query(Boolean::class.java).single()
         if (!exists) return null
-        val last = jdbc.sql(
+        return jdbc.sql(
             """
             SELECT max(r.event_at) FROM reproductive_event r
-            WHERE r.animal_id = :a AND r.type = 'BIRTH' AND r.event_at <= :at AND r.rejected_by_conflict_id IS NULL
+            WHERE r.animal_id = :a AND r.type IN ('BIRTH', 'ABORTION') AND r.event_at <= :at AND r.rejected_by_conflict_id IS NULL
               AND NOT EXISTS (SELECT 1 FROM reproductive_event c WHERE c.previous_version_id = r.id)
             """.trimIndent(),
         ).param("a", animalId).param("at", at.sql()).query { rs, _ -> rs.getObject(1, java.time.OffsetDateTime::class.java)?.toInstant() }.optional().orElse(null)
-            ?: return null
-        return Duration.between(last, at).toDays()
     }
 
     // ------------------------------------------------------------------ ambiente
@@ -257,7 +304,9 @@ class AlertEngine(
                 "ENVIRONMENT_ITEM" -> {
                     val items = EnvironmentEvaluator.itemHits(rule, event.ratingsByItemCode)
                     if (items.isNotEmpty()) {
-                        val labels = items.map { ITEM_LABEL[it] ?: it.lowercase().replace('_', ' ') }
+                        // T-05: o rótulo vem do catálogo (`environment_checklist_item`), nunca fixo no código.
+                        val catalogLabels = repo.checklistLabels(items)
+                        val labels = items.map { catalogLabels[it] ?: it.lowercase().replace('_', ' ') }
                         insertEnvironment(rule, event, AlertText.environmentItems(labels), mapOf("itemCodes" to items), now)?.let { created += it }
                     }
                 }
@@ -274,20 +323,16 @@ class AlertEngine(
             ),
         )
 
-    private fun auditSystemResolve(alertId: UUID, addressId: UUID) =
+    private fun auditSystemResolve(alertId: UUID, addressId: UUID, note: String = CORRECTED_NOTE) =
         audit.record(
             AuditAction.STATE_CHANGE, "alert", alertId, addressId = addressId, changes = mapOf("state" to mapOf("new" to "RESOLVED")),
-            metadata = mapOf("reason" to "CORRECTION", "note" to CORRECTED_NOTE), actor = AuditActor(null, null), sourceDevice = SourceDevice.SYSTEM,
+            metadata = mapOf("reason" to if (note == CORRECTED_NOTE) "CORRECTION" else "SUPERSEDED", "note" to note), actor = AuditActor(null, null), sourceDevice = SourceDevice.SYSTEM,
         )
 
     companion object {
         const val CORRECTED_NOTE = "Aferição corrigida"
         const val CORRECTED_NOTE_ENV = "Avaliação corrigida"
-
-        private val ITEM_LABEL = mapOf(
-            "WATER_QUALITY" to "qualidade da água", "WATER_AVAILABILITY" to "disponibilidade de água",
-            "SICK_ISOLATION" to "isolamento de doentes", "CARCASS_DISPOSAL" to "descarte de carcaças",
-        )
+        const val SUPERSEDED_NOTE = "Substituído por"
 
         private val UNIT = mapOf(
             "TEMPERATURE" to "degC", "HEART_RATE" to "bpm", "RESPIRATORY_RATE" to "mpm", "SYSTOLIC_BP" to "mmHg", "DIASTOLIC_BP" to "mmHg",

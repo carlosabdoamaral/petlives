@@ -45,3 +45,25 @@ Dependências do backend (lacunas de contrato, não resolvidas no frontend):
 - Contador: `countSeconds` agora leva os segundos efetivamente contados (decimal com 1 casa, por exemplo 7 ou 12,3), e janelas de 15, 30 e 60 s.
 - Execução do plano e adesão: o portal já aplica a tolerância de 60 min e a cor INFO até 24 h sobre `state`/`lateMinutes`; a adesão exibida é a `adherencePercent` da API (a regra PARCIAL = 0,5 é do backend, REV-14).
 - Ficam no backend: T-01, T-05, T-06, T-07 e o resumo textual de R-15 (gravar datas, não "há N dias").
+
+## Backend: correções da revisão veterinária
+
+Aplicadas no backend (ver `docs/revisao-veterinaria.md` e REV-01 a REV-18; detalhes em `backend/README.md`, seção "Revisão veterinária"):
+- Hidratação (R-02, R-07, REV-02/03): sinais opcionais, sem sugestão em sinal não avaliado, faixas com TPC só com TPC medido, percentual 0 e sem déficit abaixo de 5 %.
+- R-04 (REV-04): sugestão de limite rígido de peso só com peso anterior (±30 %); divisores {10,100,1000} na `901`.
+- R-05: corrigir uma aferição resolve também os alertas TREND e COMPOSITE que ela gerou, reavalia e restaura a regra de faixa que a composta tinha substituído.
+- R-14 (REV-11): parâmetro `supersedes` nas regras; COLICA-EQU-01 sobre FC-EQU-02 e VAC-AGENDA-02/03 e PLANO-EXEC-02 sobre as anteriores, sem criar e resolver o mesmo alerta a cada rodada.
+- Changelogs `041-gestation-lactation.sql` e `901-seed-catalog-rev.sql` (versões novas, sem editar a 900): R-08/REV-06 (`excludeDaysAfterParturition`, contado de parto ou aborto), R-11/REV-12 (FC-EQU-02 rebaixada em exercício), REV-13 (pressão: `ageGroups`, `recommendedReadings`), REV-07 (gestação v2, `lactation_max_days`).
+- R-10/REV-07: estado reprodutivo com limite de lactação e crias vivas; `lactationMaxDays` só leitura em K1 (`docs/contratos-api.md`, `docs/modelo-dados.md`).
+- R-12 (REV-08): próxima dose por idade com mínimo de 14 dias. R-13 (REV-09): vacina inativa aceita sem agenda. R-20 (REV-16): `milkWithdrawalEndsAt` e `meatWithdrawalEndsAt`.
+- R-15 (REV-17), T-01, T-05, T-07: textos dos alertas com datas absolutas, terminologia dos ruídos, rótulos do catálogo e ECC "n/escala". T-06: o alerta de vacina usa o rótulo da próxima dose.
+- R-16 (REV-13) e R-17 (REV-18): pressão com poucas leituras informa "(n leituras)"; o TPC da hidratação não gera alerta de TPC.
+- R-18 (REV-14): atraso só após 60 min; PARCIAL vale 0,5 na aderência. R-19 (REV-15): peso fora da faixa da raça não entra em "fora da faixa" nos relatórios.
+
+Pendentes (lacunas de contrato ou decisão):
+- REV-09, lote vencido: continua 422 `lot-expired`. Aceitar com aviso e observação obrigatória exige um campo de observação na vacinação e um campo de avisos na resposta (contrato).
+- REV-07: a nota "lactação presumida encerrada" não tem campo no `ReproductiveStatus` (contrato).
+- R-19/REV-15: o cartão "Sinalização de apoio" com "Reaferir" para o peso é do frontend; o backend manteve o `referenceStatus` do peso (informativo) e não gera alerta por ele.
+- R-21 (pastagem em horas): sem decisão em REV; fica com o orquestrador e a Duda. Nada implementado.
+- Todas as versões novas do catálogo entram com `validated=false` até a validação da Duda.
+- O frontend já aplicava a tolerância de 60 min sobre `state`/`lateMinutes`; agora a API devolve `PENDING` dentro da tolerância, e o portal pode simplificar `utils/agenda.ts`.

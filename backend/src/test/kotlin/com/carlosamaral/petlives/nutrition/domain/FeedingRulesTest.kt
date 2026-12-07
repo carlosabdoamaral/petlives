@@ -52,10 +52,13 @@ class FeedingRulesTest {
     }
 
     @Test
-    fun `estado sem execucao e PENDING antes do horario e LATE depois com minutos`() {
+    fun `R-18 estado sem execucao e PENDING ate 60 minutos de tolerancia e LATE depois com minutos`() {
         val sched = at(d1, 12, 0)
         assertEquals(OccurrenceStatus(OccurrenceState.PENDING, null), FeedingRules.state(null, sched, sched.minusSeconds(60)))
-        assertEquals(OccurrenceStatus(OccurrenceState.LATE, 40), FeedingRules.state(null, sched, sched.plusSeconds(40 * 60 + 30)))
+        assertEquals(OccurrenceStatus(OccurrenceState.PENDING, null), FeedingRules.state(null, sched, sched.plusSeconds(40 * 60 + 30)))
+        assertEquals(OccurrenceStatus(OccurrenceState.PENDING, null), FeedingRules.state(null, sched, sched.plusSeconds(60 * 60)))
+        assertEquals(OccurrenceStatus(OccurrenceState.LATE, 61), FeedingRules.state(null, sched, sched.plusSeconds(61 * 60)))
+        assertEquals(OccurrenceStatus(OccurrenceState.LATE, 120), FeedingRules.state(null, sched, sched.plusSeconds(120 * 60 + 20)))
     }
 
     @Test
@@ -67,12 +70,14 @@ class FeedingRulesTest {
     }
 
     @Test
-    fun `aderencia e feitas mais parciais sobre previstas, arredondada`() {
-        assertEquals(86, FeedingRules.adherencePercent(10, 2, 14)) // 85,7
+    fun `R-18 aderencia conta parcial como meia, arredondada`() {
+        assertEquals(79, FeedingRules.adherencePercent(10, 2, 14)) // (10 + 1) / 14 = 78,6
         assertEquals(100, FeedingRules.adherencePercent(3, 0, 3))
         assertEquals(0, FeedingRules.adherencePercent(0, 0, 4))
         assertEquals(0, FeedingRules.adherencePercent(0, 0, 0))
         assertEquals(50, FeedingRules.adherencePercent(1, 0, 2))
-        assertEquals(67, FeedingRules.adherencePercent(1, 1, 3)) // 66,67
+        assertEquals(50, FeedingRules.adherencePercent(0, 2, 2)) // duas parciais = uma inteira
+        assertEquals(50, FeedingRules.adherencePercent(0, 1, 1)) // 0,5
+        assertEquals(50, FeedingRules.adherencePercent(1, 1, 3)) // (1 + 0,5) / 3
     }
 }

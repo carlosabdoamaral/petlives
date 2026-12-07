@@ -101,9 +101,35 @@ class AlertRepository(private val jdbc: JdbcClient, private val mapper: ObjectMa
                 "WHERE state IN ('OPEN', 'ACKNOWLEDGED') AND $where RETURNING id",
         ).param("note", note).params(params).query { rs, _ -> rs.uuid("id") }.list()
 
-    /** Alertas `RANGE` ativos da aferição (ids resolvidos). */
-    fun resolveRangeOfMeasurement(measurementId: UUID, note: String): List<UUID> =
-        resolveBySystem("type = 'RANGE' AND measurement_id = :m", mapOf("m" to measurementId), note)
+    /** Alertas `RANGE` e `TREND` ativos da aferição, ou seja, os derivados da versão que foi corrigida (REV-05); ids resolvidos. */
+    fun resolveOfMeasurement(measurementId: UUID, note: String): List<UUID> =
+        resolveBySystem("type IN ('RANGE', 'TREND') AND measurement_id = :m", mapOf("m" to measurementId), note)
+
+    /**
+     * Alertas compostos ativos do atendimento (sem `measurement_id`) que usaram alguma das grandezas dadas (`context.quantities`),
+     * ou seja, os derivados da versão corrigida (REV-05); ids resolvidos.
+     */
+    fun resolveCompositesOfEncounter(encounterId: UUID, quantities: Collection<String>, note: String): List<UUID> =
+        if (quantities.isEmpty()) emptyList()
+        else resolveBySystem(
+            "type = 'RANGE' AND measurement_id IS NULL AND encounter_id = :e AND jsonb_exists_any(context -> 'quantities', string_to_array(:qs, ','))",
+            mapOf("e" to encounterId, "qs" to quantities.joinToString(",")), note,
+        )
+
+    /** Alertas ativos do atendimento das regras dadas, substituídos por um alerta de estágio seguinte (REV-11); ids resolvidos. */
+    fun resolveSupersededInEncounter(encounterId: UUID, ruleCodes: Collection<String>, note: String): List<UUID> =
+        if (ruleCodes.isEmpty()) emptyList()
+        else resolveBySystem("encounter_id = :e AND rule_code IN (:codes)", mapOf("e" to encounterId, "codes" to ruleCodes.toSet()), note)
+
+    /** Existe alerta ativo, no atendimento, de alguma das regras dadas? */
+    fun activeInEncounter(encounterId: UUID, ruleCodes: Collection<String>): Boolean =
+        ruleCodes.isNotEmpty() && jdbc.sql("SELECT EXISTS (SELECT 1 FROM alert WHERE encounter_id = :e AND rule_code IN (:codes) AND state IN ('OPEN', 'ACKNOWLEDGED'))")
+            .param("e", encounterId).param("codes", ruleCodes.toSet()).query(Boolean::class.java).single()
+
+    /** Já houve alerta desta chave que NÃO foi só substituído por outra regra (aberto, descartado ou resolvido por pessoa)? */
+    fun existsNotSuperseded(dedupKey: String, supersededNotePrefix: String): Boolean =
+        jdbc.sql("SELECT EXISTS (SELECT 1 FROM alert WHERE dedup_key = :k AND NOT (state = 'RESOLVED' AND resolved_by IS NULL AND resolution_note LIKE :p))")
+            .param("k", dedupKey).param("p", "$supersededNotePrefix%").query(Boolean::class.java).single()
 
     fun resolveOfEnvironmentAssessment(assessmentId: UUID, note: String): List<UUID> =
         resolveBySystem("environment_assessment_id = :e", mapOf("e" to assessmentId), note)
@@ -113,6 +139,11 @@ class AlertRepository(private val jdbc: JdbcClient, private val mapper: ObjectMa
         resolveBySystem("type = 'SCHEDULE' AND dedup_key LIKE :p", mapOf("p" to "S:%:$subjectId%"), note)
 
     fun resolveByDedupKey(key: String, note: String): List<UUID> = resolveBySystem("dedup_key = :k", mapOf("k" to key), note)
+    /** Rótulo do item do checklist ambiental pelo código (`environment_checklist_item.label`). */
+    fun checklistLabels(codes: Collection<String>): Map<String, String> =
+        if (codes.isEmpty()) emptyMap()
+        else jdbc.sql("SELECT code, label FROM environment_checklist_item WHERE code IN (:codes)").param("codes", codes.toSet())
+            .query { rs, _ -> rs.getString("code") to rs.getString("label") }.list().toMap()
 
     // ------------------------------------------------------------------ leitura de DTO
 

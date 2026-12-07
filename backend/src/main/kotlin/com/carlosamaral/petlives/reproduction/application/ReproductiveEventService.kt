@@ -79,7 +79,9 @@ class ReproductiveEventService(
     fun status(animalId: UUID, sex: String): ReproductiveStatusDto {
         val derived = if (sex == "FEMALE") {
             val latest = repo.latestState(animalId)
-            ReproductionRules.deriveStatus(sex, latest?.let(::toStateEvent), guard.today(), latest?.postpartumDays)
+            // Janelas da referência ativa (REV-07); sem referência, a gravada no evento.
+            val lactation = if (latest?.type == "BIRTH") repo.lactationConfig(animalId) else null
+            ReproductionRules.deriveStatus(sex, latest?.let(::toStateEvent), guard.today(), lactation?.postpartumDays ?: latest?.postpartumDays, lactation)
         } else {
             ReproductionRules.deriveStatus(sex, null, guard.today(), null)
         }
@@ -89,7 +91,7 @@ class ReproductiveEventService(
     private fun toStatus(d: DerivedStatus) =
         ReproductiveStatusDto(d.status.name, d.sinceEvent?.id, d.sinceEvent?.eventDate, d.expectedBirthDate, d.gestationDay, d.gestationLengthDays)
 
-    private fun toStateEvent(r: StateRow) = StateEvent(r.id, r.type, r.diagnosisResult, guard.localDate(r.eventAt), r.expectedBirthDate, r.meanDays)
+    private fun toStateEvent(r: StateRow) = StateEvent(r.id, r.type, r.diagnosisResult, guard.localDate(r.eventAt), r.expectedBirthDate, r.meanDays, r.offspringAlive)
 
     /** Q3. */
     fun expectedBirths(addressId: UUID?, speciesId: UUID?, horizonDays: Int?, request: PageRequest): Page<ExpectedBirthItem> {

@@ -69,8 +69,9 @@ rígidos e modelos de anamnese são lidos do banco a cada avaliação; nada clí
 - **Alertas**: `AlertEvaluationPort` implementa RANGE (limiar, comparação com referência, faixas etárias, vias de
   temperatura, raça braquicefálica, prioridade e rebaixamento), substituição por maior severidade por grandeza (ADR-018),
   PA com `useMean`/`discardFirst`, ECC por `scaleCode`, COMPOSITE (atendimento e ambiente: AMB-IDX-01, AMB-CRIT-01),
-  CATEGORICAL, TREND (perda de peso, só mesmo método) e SCHEDULE. Corrigir uma aferição resolve os alertas RANGE da versão
-  anterior (`resolved_by` nulo, nota "Aferição corrigida"). `dedup_key` conforme §3.10 com índice parcial único
+  CATEGORICAL, TREND (perda de peso, só mesmo método) e SCHEDULE. Corrigir uma aferição resolve os alertas RANGE e TREND da versão
+  anterior e os COMPOSITE do atendimento que usaram as grandezas dela (`resolved_by` nulo, nota "Aferição corrigida"), e
+  reavalia (R-05). `dedup_key` conforme §3.10 com índice parcial único
   (OPEN/ACKNOWLEDGED).
 - **Job SCHEDULE**: `AlertScheduleJob` (`petlives.alerts.schedule-cron`, padrão a cada 15 min) chama
   `AlertScheduleService.runScheduleEvaluation(asOf)`, que reúne os beans `ScheduleCandidateSource` (health, reproduction e
@@ -79,6 +80,30 @@ rígidos e modelos de anamnese são lidos do banco a cada avaliação; nada clí
   sistema com a nota "Prazo atendido".
 - **Registry (item 3)**: `AnimalSummary.activeAlerts` e o filtro `hasActiveAlerts` agora leem a tabela `alert`
   (TUTOR sempre zero e `hasActiveAlerts=true` vazio para ele).
+
+### Revisão veterinária (changelogs 041 e 901)
+
+`041-gestation-lactation.sql` cria `gestation_reference.lactation_max_days` (somente leitura nos DTOs; vai no pacote K1 como
+`lactationMaxDays`). `901-seed-catalog-rev.sql` NÃO edita a 900: cada item aposenta a linha vigente (`active=false`,
+`retired_at=now()`) e insere `rule_version + 1` com `validated=false` e fonte citando o REV:
+limites rígidos de peso com divisores `{10,100,1000}` (REV-04); `excludeDaysAfterParturition` nas regras de perda de peso
+(REV-06); rebaixamento de FC-EQU-02 em `POST_EXERCISE` (REV-12); `supersedes` de COLICA-EQU-01 sobre FC-EQU-02 (REV-11) e das
+regras VAC-AGENDA/PLANO-EXEC (sem dedup duplicado); `ageGroups`/`recommendedReadings` nas regras de pressão (REV-13);
+referências de gestação v2 com `postpartum_days` e `lactation_max_days` (REV-07); `clinical_setting`
+`LACTATION_REQUIRES_OFFSPRING`. A regra de supersessão é do motor: `AlertEngine` (RANGE/COMPOSITE) e `AlertScheduleService`
+(SCHEDULE, em duas passadas, sem criar e resolver o mesmo alerta a cada rodada) resolvem os alertas das regras listadas em
+`supersedes` com a nota "Substituído por <código>". O alerta de TPC vem só da aferição CRT; o `crtSeconds` da hidratação só
+alimenta a composta COLICA-EQU-01 (REV-18). Texto dos alertas (T-01, T-05, T-07, R-15): terminologia dos ruídos, rótulos do
+checklist ambiental lidos do catálogo, ECC com a escala ("3/9") e datas absolutas nos alertas de agenda ("prevista para
+dd/MM/aaaa"), nunca "em N dias".
+
+Outras regras: sugestão de limite rígido de peso só com peso anterior (±30 %, REV-04); próxima dose por idade com mínimo de
+14 dias (REV-08); vacina inativa aceita sem agenda (REV-09); `milkWithdrawalEndsAt`/`meatWithdrawalEndsAt` (REV-16); estado
+reprodutivo com limite de lactação e crias vivas (REV-07, lido da referência ativa); aderência com PARCIAL = 0,5 e atraso só
+após 60 min (REV-14); o peso fora da faixa da raça não conta em "fora da faixa" nos relatórios (REV-15). Pendências de contrato:
+lote vencido continua 422 `lot-expired` (REV-09 pede aceitar com aviso e observação obrigatória: falta o campo de observação
+na vacinação e um campo de avisos na resposta); a nota "lactação presumida encerrada" (REV-07) não tem campo no
+`ReproductiveStatus`; R-21 aguarda decisão da Duda.
 
 ### Decisões nas lacunas do contrato
 
@@ -89,13 +114,15 @@ rígidos e modelos de anamnese são lidos do banco a cada avaliação; nada clí
 - Datas e horas dos corpos são truncadas a microssegundos (precisão do PostgreSQL) antes de comparar conteúdo.
 - `method` só é obrigatório em TEMPERATURE e WEIGHT. Temperatura por via sem faixa comparável (ex.: auricular) vira
   `referenceStatus=NOT_COMPARABLE`.
-- Percentual sugerido na hidratação = `min_percent` da faixa HYD que casa com os sinais; o déficit usa o último peso até
-  o `eventAt`.
+- Hidratação (REV-02/03): sinais opcionais ("não avaliado"); sinal não avaliado nunca casa faixa; faixas com TPC só valem
+  com `crtSeconds` medido; `suggestedPercent` = 0 na faixa < 5 %, ponto médio nas faixas com máximo e o mínimo nas abertas;
+  `deficitMl` só quando o percentual é maior que 0. O déficit usa o último peso até o `eventAt`.
 - Listas (E1) e pull de `encounter` devolvem o `EncounterDto` enxuto (`measurements`, `alerts` e `references` vazios,
   `anamnesis` nulo); o detalhe (E3) traz tudo. `address` nos DTOs de atendimento e alerta é o endereço atual do animal.
 - Atendimento já aberto do mesmo veterinário: 409 `encounter-already-open` com `existingEncounterId`. Mesmo `id` e
   mesmo conteúdo em E2/E4/E5 devolve 200 com o existente; outro conteúdo, 409 `id-already-used`.
-- `excludeDaysAfterParturition` (TREND) só vale quando a tabela `reproductive_event` existe; hoje é ignorado.
+- `excludeDaysAfterParturition` (TREND) conta do último `BIRTH` ou `ABORTION` vigente; a pesagem anterior ao evento nunca
+  é base para uma pesagem posterior a ele (REV-06). Os valores (30 dias cães/gatos, 14 equinos) vêm da `901`.
 - Alerta SCHEDULE descartado, ou resolvido por pessoa, não é recriado para o mesmo `dedup_key` (o contrato de ADR-014
   fala em "novo alerta" só após resolução automática).
 - Auditoria: criação de alerta não gera linha (só as mudanças de estado, `STATE_CHANGE`, sem texto livre; a nota fica em

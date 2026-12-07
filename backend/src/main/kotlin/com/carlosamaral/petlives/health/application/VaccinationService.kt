@@ -105,6 +105,8 @@ class VaccinationService(
     private fun toDto(r: VaccRow, animal: ClinicalAnimalRef, authors: Map<UUID, AuthorRef>) = VaccinationDto(
         r.id, animal, VaccineRefDto(r.vaccineId, r.vaccineCode, r.vaccineName), r.doseKind, r.doseLabel ?: "Reforço", r.doseNumber,
         r.milkDays, r.meatDays, VaccinationRules.withdrawalEnd(guard.localDate(r.meta.eventAt), r.milkDays, r.meatDays),
+        VaccinationRules.withdrawalEnd(guard.localDate(r.meta.eventAt), r.milkDays, null),
+        VaccinationRules.withdrawalEnd(guard.localDate(r.meta.eventAt), null, r.meatDays),
         r.manufacturer, r.lotNumber, r.lotExpiryDate, r.route, r.bodySite, authorship.author(r.responsibleVetId, authors),
         r.nextDoseDueDate, r.nextDoseAdjusted, authorship.authorship(r.meta, authors), r.previousVersionId, r.correctionReason, r.divergent, r.corrected,
     )
@@ -153,10 +155,11 @@ class VaccinationService(
         guard.checkEventAt(eventAt!!)
 
         val vaccine = repo.vaccine(vaccineId!!)
-        if (vaccine == null || !vaccine.active) throw Problems.validation("vaccineId", "NOT_FOUND", "Vacina não encontrada ou inativa.")
+        // R-13/REV-09: vacina inativa (descontinuada) ainda pode ser registrada, pois o histórico precisa refletir o que foi aplicado; só não gera agenda.
+        if (vaccine == null) throw Problems.validation("vaccineId", "NOT_FOUND", "Vacina não encontrada.")
         if (vaccine.speciesId != animal.speciesId) throw ProblemException(ProblemType.INVALID_LINKS, "A vacina não pertence à espécie do animal.")
         val protocol = protocolId?.let { repo.protocol(it) }
-        if (protocolId != null && (protocol == null || !protocol.active || protocol.vaccineId != vaccine.id)) {
+        if (protocolId != null && (protocol == null || (!protocol.active && vaccine.active) || protocol.vaccineId != vaccine.id)) {
             throw ProblemException(ProblemType.INVALID_LINKS, "O protocolo de dose não pertence à vacina informada.")
         }
         if (encounterId != null && !lookups.encounterBelongsToAnimal(encounterId, animal.id)) {
@@ -171,7 +174,9 @@ class VaccinationService(
         }
 
         val nextStep = if (doseKind == "SERIES_DOSE" && protocol != null) repo.nextProtocolStep(vaccine.id, protocol.step.doseNumber) else null
-        val computed = VaccinationRules.nextDoseDate(vaccine.generatesSchedule, doseKind!!, appliedOn, animal.birthDate, nextStep, vaccine.boosterIntervalDays)
+        val computed = VaccinationRules.nextDoseDate(
+            vaccine.generatesSchedule && vaccine.active, doseKind!!, appliedOn, animal.birthDate, nextStep, vaccine.boosterIntervalDays, protocol?.step,
+        )
         val nextDue = requestedNext ?: computed
         val adjusted = requestedNext != null && requestedNext != computed
 

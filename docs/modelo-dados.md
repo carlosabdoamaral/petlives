@@ -505,7 +505,7 @@ Seleção (`meta.rangeFallbackRule`): grupo etário do animal no `event_at` → 
 | `min_exclusive` | `BOOLEAN` | não | `DEFAULT false` (peso "> 0 kg") |
 | `max_value` | `NUMERIC(10,3)` | sim | |
 | `unit` | `VARCHAR(10)` | não | |
-| `suggestion_divisors` | `INTEGER[]` | não | `DEFAULT '{10}'`; valor ÷ 10 dentro do limite → `suggestion` (398 → 39,8) |
+| `suggestion_divisors` | `INTEGER[]` | não | `DEFAULT '{10}'`; valor ÷ 10 dentro do limite → `suggestion` (398 → 39,8). Peso: `{10,100,1000}` desde a v2 (`901`, REV-04), com a sugestão condicionada a peso anterior vigente (±30 %) |
 
 `UNIQUE (quantity, species_id) WHERE active` (com `species_id` nulo tratado por índice parcial próprio).
 
@@ -524,10 +524,11 @@ Seleção (`meta.rangeFallbackRule`): grupo etário do animal no `event_at` → 
 Vocabulário de `params` (definido pela semente; o motor valida e recusa chave desconhecida):
 - `RANGE` numérica: `operator` (`>`,`>=`,`<`,`<=`) + `threshold`, com `above`/`below` opcionais (faixa intermediária); ou `comparison` = `ABOVE_REFERENCE`|`BELOW_REFERENCE` (usa `reference_range`). Filtros: `ageGroups`, `temperatureRoutes`, `breedFlag` (`brachycephalic`), `excludeSpecies`, `scaleCode` (ECC). Pressão: `useMeanOfReadings`, `discardFirstReading`. Rebaixamento: `downgradeToOnContext: {severity, contexts[]}`. Ordenação: `priority` (`HIGH`).
 - `RANGE` com `kind`: `COMPOSITE` (`window: SAME_ATTENDANCE`, `all: [{quantity, operator, threshold}]`; ou índice ambiental `operator`/`threshold`), `CATEGORICAL` (`anyOf: [{field, values}]`; ambiente: `anyItemCodes`, `value`).
-- `TREND`: `windowDays`, `compareTo` (`MAX_WEIGHT_IN_WINDOW`), `minMeasurements`, `sameMethodOnly`, `excludeMethods`, `excludeAgeGroups`, `excludeDaysAfterParturition`, `lossPercent`, `below`.
+- `TREND`: `windowDays`, `compareTo` (`MAX_WEIGHT_IN_WINDOW`), `minMeasurements`, `sameMethodOnly`, `excludeMethods`, `excludeAgeGroups`, `excludeDaysAfterParturition` (a partir do último `BIRTH`/`ABORTION`; pesagens anteriores ao evento não são base para as posteriores, REV-06), `lossPercent`, `below`.
+- Transversais: `supersedes` (lista de códigos de regra substituídos no mesmo atendimento/animal; ao disparar, resolve os alertas abertos delas com a nota "Substituído por <código>", REV-11) e `recommendedReadings` (só o texto do alerta de pressão: "(n leituras)" quando há menos que o recomendado, REV-13).
 - `SCHEDULE`: `event` (`VACCINE_NEXT_DOSE_DUE`, `EXPECTED_PARTURITION`, `FEEDING_OCCURRENCE`), `daysBeforeSource`/`defaultDaysBefore`, `daysAfter`, `daysAfterSource`, `hoursAfterScheduled`.
 
-Substituição (decisão de contrato para a dependência 4 da semente, ADR-018): na mesma aferição (ou atendimento, em `COMPOSITE`) e grandeza, só vira alerta a regra de maior severidade efetiva; empate → `priority=HIGH` (regras de raça) vence a genérica. Sem coluna `supersedes`.
+Substituição (decisão de contrato para a dependência 4 da semente, ADR-018): na mesma aferição (ou atendimento, em `COMPOSITE`) e grandeza, só vira alerta a regra de maior severidade efetiva; empate → `priority=HIGH` (regras de raça) vence a genérica. A substituição explícita entre regras distintas (REV-11) usa o parâmetro `supersedes` em `params`, sem coluna própria.
 
 **`bcs_scale`** · `STD`, `CAT`, `CATV`
 | Coluna | Tipo | N | Notas |
@@ -551,7 +552,8 @@ Substituição (decisão de contrato para a dependência 4 da semente, ADR-018):
 | `min_days` / `max_days` | `INTEGER` | sim | `rangeMin`/`rangeMax` |
 | `alert_days_before` | `INTEGER` | sim | PARTO-AGENDA-01 |
 | `overdue_after_days` | `INTEGER` | sim | PARTO-AGENDA-02 |
-| `postpartum_days` | `INTEGER` | sim | duração do estado `POSTPARTUM`; ausente na semente v0.1.0 (nulo → estado vai direto a `LACTATING`) |
+| `postpartum_days` | `INTEGER` | sim | duração do estado `POSTPARTUM`; ausente na semente v0.1.0 (nulo → estado vai direto a `LACTATING`); preenchido pela versão 2 da semente (`901`, REV-07) |
+| `lactation_max_days` | `INTEGER` | sim | `CHECK > 0`; dias após o parto em que o estado deixa de ser `LACTATING` e volta a `EMPTY` (REV-07, `041-gestation-lactation.sql`); nulo = sem limite. Somente leitura nos DTOs do catálogo |
 | `notes` | `VARCHAR(500)` | sim | |
 
 `UNIQUE (species_id, breed_id) WHERE active` (nulo por índice parcial).
@@ -691,7 +693,7 @@ Métodos e `details` por tipo (unidade SI):
 | `CRT` | `s` | — | `{}` |
 | `WEIGHT` | `kg` | `SCALE`,`WEIGHT_TAPE`,`VISUAL_ESTIMATE`,`FORMULA` | `{weightFormulaCode?, inputs?:{HEART_GIRTH, BODY_LENGTH}}` (obrigatórios em `FORMULA`) |
 | `BCS` | `score` | — | `{bcsScaleCode, scaleMax}` |
-| `HYDRATION` | `percent` | — | `{skinTurgor: NORMAL|DECREASED|MARKEDLY_DECREASED, mucousMembranes: MOIST|TACKY|DRY, crtSeconds?, enophthalmos, suggestedPercent, hydrationReferenceCode, deficitMl}` |
+| `HYDRATION` | `percent` | — | `{skinTurgor?: NORMAL|DECREASED|MARKEDLY_DECREASED, mucousMembranes?: MOIST|TACKY|DRY, crtSeconds?, enophthalmos?: boolean, suggestedPercent, hydrationReferenceCode, deficitMl?} (sinais opcionais = "não avaliado", REV-02/03)` |
 | `BODY_MEASUREMENT` | `cm` | — | `{}` |
 
 Grandezas alimentadas por cada aferição (usadas por `hard_limit`, `reference_range` e `alert_rule.quantity`):
@@ -785,7 +787,7 @@ Estado reprodutivo (derivado, nunca armazenado; só fêmeas, machos = `NOT_APPLI
 - nenhum, `ABORTION`, diagnóstico `NEGATIVE` ou `WEANING` → `EMPTY`;
 - `NATURAL_MATING`/`ARTIFICIAL_INSEMINATION` → `BRED`;
 - diagnóstico `POSITIVE` → `PREGNANT`;
-- `BIRTH` há até `gestation_reference.postpartum_days` dias → `POSTPARTUM`; depois disso, sem `WEANING` → `LACTATING`.
+- `BIRTH` há até `postpartum_days` dias → `POSTPARTUM`; depois disso, sem `WEANING` → `LACTATING`, exceto (REV-07): espécie listada em `clinical_setting` `LACTATION_REQUIRES_OFFSPRING` (`{"speciesCodes": [...]}`) com `offspring_alive = 0` → `EMPTY`; ou mais de `lactation_max_days` dias desde o parto → `EMPTY`. Crias não informadas (`offspring_alive` nulo) não descartam a lactação. As janelas vêm da referência de gestação ATIVA da espécie/raça do animal, não da gravada no evento.
 Partos previstos = animais `BRED` ou `PREGNANT` com `expected_birth_date` do evento que define o estado.
 Índices: `(animal_id, event_at DESC)`, `(address_id, expected_birth_date)`, `(previous_version_id)`, `(server_seq)`.
 

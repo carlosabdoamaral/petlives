@@ -26,7 +26,7 @@ object AlertText {
 
     private val VALUE_LABEL = mapOf(
         "DYSPNEA" to "dispneia", "ABDOMINAL" to "respiração abdominal", "OPEN_MOUTH" to "respiração de boca aberta",
-        "STRIDOR" to "estridor", "STERTOR" to "estertor", "WHEEZE" to "sibilo", "CRACKLES" to "crepitação",
+        "STRIDOR" to "estridor", "STERTOR" to "ronco (estertor de vias aéreas superiores)", "WHEEZE" to "sibilo", "CRACKLES" to "crepitação (estertores crepitantes)",
         "TACHYPNEA" to "taquipneia", "PANTING" to "ofegação",
     )
 
@@ -35,7 +35,14 @@ object AlertText {
     fun quantityValue(quantity: String, value: BigDecimal): String =
         "${QUANTITY_LABEL[quantity] ?: quantity.lowercase()} ${number(value)}${QUANTITY_UNIT[quantity] ?: ""}"
 
-    fun range(quantity: String, value: BigDecimal): String = quantityValue(quantity, value)
+    /**
+     * Resumo de alerta de faixa. ECC sempre com a escala ("3/9", T-07); pressão com menos leituras que o recomendado informa
+     * "(n leituras)" (REV-13).
+     */
+    fun range(quantity: String, value: BigDecimal, scaleMax: BigDecimal? = null, readings: Int? = null, recommendedReadings: Int? = null): String {
+        val base = if (quantity == "BCS" && scaleMax != null) "${QUANTITY_LABEL.getValue("BCS")} ${number(value)}/${number(scaleMax)}" else quantityValue(quantity, value)
+        return if (readings != null && recommendedReadings != null && readings < recommendedReadings) "$base ($readings ${if (readings == 1) "leitura" else "leituras"})" else base
+    }
 
     fun categorical(field: String, value: String): String =
         "${CATEGORY_LABEL[field] ?: field}: ${VALUE_LABEL[value] ?: value.lowercase()}"
@@ -51,22 +58,20 @@ object AlertText {
 
     fun environmentItems(labels: List<String>): String = "itens críticos inadequados: ${labels.joinToString(", ")}"
 
-    fun schedule(
-        event: String, kind: ScheduleKind, context: Map<String, Any?>, dueDate: LocalDate?, today: LocalDate, scheduledLocal: String?,
-    ): String {
+    /**
+     * Resumo de alerta de agenda. Só datas, nunca tempo relativo ("há N dias", "em N dias"): o texto é gravado no disparo e
+     * ficaria errado no dia seguinte (R-15); o portal calcula o relativo na exibição.
+     */
+    fun schedule(event: String, kind: ScheduleKind, context: Map<String, Any?>, dueDate: LocalDate?, scheduledLocal: String?): String {
         val date = dueDate?.format(dateFormat)
-        val until = dueDate?.let { java.time.temporal.ChronoUnit.DAYS.between(today, it) }
-        val late = dueDate?.let { java.time.temporal.ChronoUnit.DAYS.between(it, today) }
         val text = when (event) {
             "VACCINE_NEXT_DOSE_DUE" -> {
                 val name = listOfNotNull(context["vaccineName"] as? String, (context["doseLabel"] as? String)?.let { "($it)" }).joinToString(" ")
-                    .ifBlank { "" }
                 val subject = if (name.isBlank()) "vacina" else "vacina $name"
-                if (kind == ScheduleKind.BEFORE) "$subject ${dueIn(until)} ($date)" else "$subject atrasada há $late ${plural(late ?: 0, "dia", "dias")} (prevista para $date)"
+                if (kind == ScheduleKind.BEFORE) "$subject com próxima dose prevista para $date" else "$subject atrasada (prevista para $date)"
             }
             "EXPECTED_PARTURITION" ->
-                if (kind == ScheduleKind.BEFORE) "parto previsto ${inDays(until)} ($date)"
-                else "parto previsto para $date sem registro ($late ${plural(late ?: 0, "dia", "dias")} de atraso)"
+                if (kind == ScheduleKind.BEFORE) "parto previsto para $date" else "parto previsto para $date sem registro"
             "FEEDING_OCCURRENCE" -> {
                 val food = (context["foodName"] as? String)?.let { " de $it" } ?: ""
                 "refeição$food prevista${scheduledLocal?.let { " às $it" } ?: ""} sem registro de execução"
@@ -74,15 +79,6 @@ object AlertText {
             else -> "prazo pendente"
         }
         return text.take(300)
-    }
-
-    private fun dueIn(days: Long?): String = "vence " + inDays(days)
-
-    private fun inDays(days: Long?): String = when (days) {
-        null -> "em breve"
-        0L -> "hoje"
-        1L -> "amanhã"
-        else -> "em $days dias"
     }
 
     private fun plural(n: Long, one: String, many: String) = if (n == 1L) one else many

@@ -49,14 +49,24 @@ object FeedingRules {
         return span.contains(local.toLocalDate()) && local.toLocalTime() in times
     }
 
-    /** DONE/PARTIAL/NOT_DONE vêm da execução; sem execução, LATE (com minutos de atraso) se o horário passou, senão PENDING. */
-    fun state(executionStatus: String?, scheduledAt: Instant, now: Instant): OccurrenceStatus = when {
-        executionStatus != null -> OccurrenceStatus(OccurrenceState.valueOf(executionStatus), null)
-        scheduledAt.isBefore(now) -> OccurrenceStatus(OccurrenceState.LATE, Duration.between(scheduledAt, now).toMinutes())
-        else -> OccurrenceStatus(OccurrenceState.PENDING, null)
+    /** Tolerância antes de a ocorrência sem execução ser "atrasada" (REV-14, R-18). */
+    const val LATE_TOLERANCE_MINUTES = 60L
+
+    /**
+     * DONE/PARTIAL/NOT_DONE vêm da execução; sem execução, LATE (com minutos de atraso desde o horário) só depois de
+     * [LATE_TOLERANCE_MINUTES] de tolerância, senão PENDING.
+     */
+    fun state(executionStatus: String?, scheduledAt: Instant, now: Instant): OccurrenceStatus {
+        if (executionStatus != null) return OccurrenceStatus(OccurrenceState.valueOf(executionStatus), null)
+        val late = Duration.between(scheduledAt, now)
+        return if (late > Duration.ofMinutes(LATE_TOLERANCE_MINUTES)) {
+            OccurrenceStatus(OccurrenceState.LATE, late.toMinutes())
+        } else {
+            OccurrenceStatus(OccurrenceState.PENDING, null)
+        }
     }
 
-    /** (DONE + PARTIAL) ÷ ocorrências previstas já vencidas × 100, inteiro (meio para cima). Sem previstas: 0. */
+    /** (DONE + 0,5 × PARTIAL) ÷ ocorrências previstas já vencidas × 100, inteiro (meio para cima) (REV-14). Sem previstas: 0. */
     fun adherencePercent(done: Int, partial: Int, expected: Int): Int =
-        if (expected <= 0) 0 else ((done + partial) * 100 + expected / 2) / expected
+        if (expected <= 0) 0 else ((2 * done + partial) * 100 + expected) / (2 * expected)
 }

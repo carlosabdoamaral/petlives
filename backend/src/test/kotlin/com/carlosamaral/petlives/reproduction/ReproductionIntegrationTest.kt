@@ -123,11 +123,28 @@ class ReproductionIntegrationTest : ClinicalModulesTestBase() {
         // repetir o mesmo id com o mesmo conteúdo devolve 200 e não duplica as crias
         post(base, w.vet, body).expect(200)
         assertEquals(2, jdbc.sql("SELECT count(*) FROM animal WHERE birth_event_id = :e").param("e", UUID.fromString(r.text("id"))).query(Int::class.java).single())
-        assertEquals("LACTATING", status(mother, w.vet)["status"].stringValue())
-        // parto de hoje: pós-parto
+        // cadela: pós-parto de 21 dias na referência ativa (REV-07)
+        assertEquals("POSTPARTUM", status(mother, w.vet)["status"].stringValue())
         val m2 = female(w)
         post(base, w.vet, birth(m2, 0).plus("eventAt" to nowMinus(10))).expect(201)
         assertEquals("POSTPARTUM", status(m2, w.vet)["status"].stringValue())
+    }
+
+    @Test
+    fun `R-10 lactacao respeita pos-parto, crias vivas e o limite de lactacao da referencia`() {
+        val w = world()
+        fun born(daysAgo: Long, alive: Int, species: String = "DOG"): UUID {
+            val a = female(w, species)
+            post(base, w.vet, birth(a, daysAgo, mapOf("offspringTotal" to alive, "offspringAlive" to alive, "offspringStillborn" to 0))).expect(201)
+            return a
+        }
+        assertEquals("LACTATING", status(born(30, 2), w.vet)["status"].stringValue())
+        // sem nenhuma cria viva (cadela exige crias): não há lactação
+        assertEquals("EMPTY", status(born(30, 0), w.vet)["status"].stringValue())
+        // além do limite de lactação da cadela (56 dias)
+        assertEquals("EMPTY", status(born(60, 3), w.vet)["status"].stringValue())
+        // bovino não exige crias vivas e lacta por até 300 dias
+        assertEquals("LACTATING", status(born(60, 0, "BOVINE"), w.vet)["status"].stringValue())
     }
 
     @Test

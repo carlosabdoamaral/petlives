@@ -220,6 +220,10 @@ class CatalogIntegrationTest : AbstractIntegrationTest() {
             assertTrue(bundle[section].isArray, "seção ausente: $section")
         }
         assertTrue(bundle["alertRules"].size() >= 106 && bundle["species"].size() >= 9)
+        // REV-07: lactationMaxDays é só leitura e vem preenchido na versão 2 (901); apenas a versão ativa vai no pacote
+        val gestation = bundle["gestationReferences"]
+        assertTrue(gestation.all { it.has("lactationMaxDays") })
+        assertTrue(gestation.any { !it["lactationMaxDays"].isNull && it["ruleVersion"].intValue() >= 2 })
         assertTrue(bundle["completenessFields"][0]["speciesId"].isNull)
         assertEquals(false, bundle["upToDate"].booleanValue())
         val etag = bundle.headers["ETag"]!!

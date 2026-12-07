@@ -248,7 +248,7 @@ class ClinicalIntegrationTest : AbstractIntegrationTest() {
         addMeasurement(enc, mapOf("type" to "WEIGHT", "numericValue" to 20, "unit" to "kg", "method" to "SCALE", "eventAt" to ago(8)), c.vet).expect(201)
         val body = mapOf(
             "type" to "HYDRATION", "numericValue" to 8, "unit" to "percent", "eventAt" to ago(2),
-            "details" to mapOf("skinTurgor" to "DECREASED", "mucousMembranes" to "TACKY", "enophthalmos" to false, "suggestedPercent" to 99, "deficitMl" to 1),
+            "details" to mapOf("skinTurgor" to "DECREASED", "mucousMembranes" to "TACKY", "enophthalmos" to false, "crtSeconds" to 2.5, "suggestedPercent" to 99, "deficitMl" to 1),
         )
         val r = addMeasurement(enc, body, c.vet)
         // `suggestedPercent` e `deficitMl` do cliente não são chaves de entrada confiáveis: o servidor recalcula
@@ -256,7 +256,23 @@ class ClinicalIntegrationTest : AbstractIntegrationTest() {
         val d = r["measurement"]["details"]
         assertTrue(dec(d["suggestedPercent"]).compareTo(BigDecimal("99")) != 0)
         assertEquals(0, BigDecimal("1600").compareTo(dec(d["deficitMl"])))   // 20 kg x 8% x 10
-        assertNotNull(d["hydrationReferenceCode"])
+        assertEquals("HYD-03", d["hydrationReferenceCode"].stringValue())
+        assertEquals(0, BigDecimal("7").compareTo(dec(d["suggestedPercent"])))   // ponto médio de 6 a 8 % (REV-03)
+    }
+
+    @Test
+    fun `R-02 hidratacao sem sinais avaliados e aceita e nao sugere faixa nem deficit`() {
+        val c = ctx()
+        val enc = openEncounter(c)
+        addMeasurement(enc, mapOf("type" to "WEIGHT", "numericValue" to 20, "unit" to "kg", "method" to "SCALE", "eventAt" to ago(8)), c.vet).expect(201)
+        val r = addMeasurement(enc, mapOf("type" to "HYDRATION", "numericValue" to 6, "unit" to "percent", "eventAt" to ago(2)), c.vet).expect(201)
+        val d = r["measurement"]["details"]
+        assertTrue(d == null || d["hydrationReferenceCode"] == null || d["hydrationReferenceCode"].isNull, "sem sinais não há faixa: $d")
+        assertTrue(d == null || d["suggestedPercent"] == null || d["suggestedPercent"].isNull)
+        // só o turgor: as faixas que exigem mucosas ou TPC não casam
+        val partial = addMeasurement(enc, mapOf("type" to "HYDRATION", "numericValue" to 8, "unit" to "percent", "eventAt" to ago(1), "details" to mapOf("skinTurgor" to "DECREASED")), c.vet).expect(201)
+        val pd = partial["measurement"]["details"]
+        assertTrue(pd["hydrationReferenceCode"] == null || pd["hydrationReferenceCode"].isNull, "turgor sozinho não casa faixa: $pd")
     }
 
     @Test
@@ -434,5 +450,77 @@ class ClinicalIntegrationTest : AbstractIntegrationTest() {
         // estimativa visual nunca conta
         val visual = addMeasurement(enc, weight(8, 0) + ("method" to "VISUAL_ESTIMATE"), c.vet).expect(201)
         assertTrue(visual["alerts"].none { it["type"].stringValue() == "TREND" })
+    }
+    @Test
+    fun `REV-04 sugestao de peso so existe com peso anterior plausivel`() {
+        val c = ctx()
+        val enc = openEncounter(c)
+        fun weight(v: Any, minutesAgo: Long) = mapOf("type" to "WEIGHT", "numericValue" to v, "unit" to "kg", "method" to "SCALE", "eventAt" to ago(minutesAgo))
+        // sem peso anterior: 1000 kg não vira "100" nem "10" por adivinhação
+        val first = addMeasurement(enc, weight(1000, 20), c.vet).expectProblem(422, "hard-limit-violation")
+        assertTrue(first["errors"][0]["suggestion"] == null || first["errors"][0]["suggestion"].isNull)
+        addMeasurement(enc, weight(10, 15), c.vet).expect(201)
+        // com 10 kg vigentes, 1000 -> 10 (o candidato dentro do limite e a ±30 % do peso anterior)
+        val r = addMeasurement(enc, weight(1000, 10), c.vet).expectProblem(422, "hard-limit-violation")
+        assertEquals(0, BigDecimal("10").compareTo(dec(r["errors"][0]["suggestion"])))
+        // 250 kg: 25 não está a ±30 % de 10 kg e 2,5 também não
+        val far = addMeasurement(enc, weight(250, 9), c.vet).expectProblem(422, "hard-limit-violation")
+        assertTrue(far["errors"][0]["suggestion"] == null || far["errors"][0]["suggestion"].isNull)
+    }
+
+    @Test
+    fun `R-05 corrigir a pesagem resolve a tendencia que ela gerou`() {
+        val c = ctx()
+        val enc = openEncounter(c)
+        fun weight(v: Any, daysAgo: Long) = mapOf("type" to "WEIGHT", "numericValue" to v, "unit" to "kg", "method" to "SCALE", "eventAt" to Instant.now().minusSeconds(daysAgo * 86400).toString())
+        addMeasurement(enc, weight(10, 14), c.vet).expect(201)
+        val loss = addMeasurement(enc, weight(9.2, 0), c.vet).expect(201)
+        val trend = loss["alerts"].first { it["type"].stringValue() == "TREND" }
+        val fix = post("/api/web/v1/measurements/${loss["measurement"]["id"].stringValue()}/corrections", c.vet, weight(9.9, 0) + ("correctionReason" to "Balança descalibrada")).expect(201)
+        assertTrue(fix["alerts"].none { it["type"].stringValue() == "TREND" })
+        val resolved = get("/api/web/v1/alerts/${trend["id"].stringValue()}", c.vet).expect(200)
+        assertEquals("RESOLVED", resolved["state"].stringValue())
+        assertEquals("Aferição corrigida", resolved["resolved"]["note"].stringValue())
+    }
+
+    @Test
+    fun `REV-11 e R-05 colica substitui a FC equina e corrigir o TPC desfaz a composta e restaura a FC`() {
+        val horse = ctx(species = "EQUINE")
+        val enc = openEncounter(horse)
+        val hr = addMeasurement(enc, mapOf("type" to "HEART_RATE", "numericValue" to 72, "unit" to "bpm", "method" to "AUSCULTATION", "eventAt" to ago(4)), horse.vet).expect(201)
+        val fc = hr["alerts"].first { it["ruleCode"].stringValue() == "FC-EQU-02" }
+        val crt = addMeasurement(enc, mapOf("type" to "CRT", "numericValue" to 3.5, "unit" to "s", "eventAt" to ago(3)), horse.vet).expect(201)
+        val colic = crt["alerts"].first { it["ruleCode"].stringValue() == "COLICA-EQU-01" }
+        val superseded = get("/api/web/v1/alerts/${fc["id"].stringValue()}", horse.vet).expect(200)
+        assertEquals("RESOLVED", superseded["state"].stringValue())
+        assertEquals("Substituído por COLICA-EQU-01", superseded["resolved"]["note"].stringValue())
+        // uma nova FC > 60 no atendimento não recria a regra substituída enquanto a composta está ativa
+        val hr2 = addMeasurement(enc, mapOf("type" to "HEART_RATE", "numericValue" to 80, "unit" to "bpm", "method" to "AUSCULTATION", "eventAt" to ago(2)), horse.vet).expect(201)
+        assertTrue(hr2["alerts"].none { it["ruleCode"].stringValue() == "FC-EQU-02" })
+        // TPC corrigido para normal: a composta é resolvida e a FC volta a sinalizar
+        post("/api/web/v1/measurements/${crt["measurement"]["id"].stringValue()}/corrections", horse.vet,
+            mapOf("type" to "CRT", "numericValue" to 1.5, "unit" to "s", "eventAt" to ago(3), "correctionReason" to "Valor digitado errado")).expect(201)
+        val gone = get("/api/web/v1/alerts/${colic["id"].stringValue()}", horse.vet).expect(200)
+        assertEquals("RESOLVED", gone["state"].stringValue())
+        assertEquals("Aferição corrigida", gone["resolved"]["note"].stringValue())
+        val open = jdbc.sql("SELECT rule_code FROM alert WHERE encounter_id = :e AND state IN ('OPEN', 'ACKNOWLEDGED')").param("e", UUID.fromString(enc)).query(String::class.java).list()
+        assertTrue("FC-EQU-02" in open, "FC volta a sinalizar: $open")
+        assertTrue("COLICA-EQU-01" !in open)
+    }
+    @Test
+    fun `REV-06 perda de peso apos parto ou aborto recente nao gera tendencia`() {
+        for (type in listOf("ABORTION", "BIRTH")) {
+            val c = ctx()
+            val female = fx.animal(c.address, c.tutor, "FEMALE", "DOG", birthDate = LocalDate.now().minusYears(3))
+            fun weight(v: Any, daysAgo: Long) = mapOf(
+                "animalId" to female.toString(), "type" to "WEIGHT", "numericValue" to v, "unit" to "kg", "method" to "SCALE",
+                "eventAt" to Instant.now().minusSeconds(daysAgo * 86400).toString(),
+            )
+            val encounter = post("/api/web/v1/encounters", c.vet, mapOf("animalId" to female.toString(), "reason" to "Pós-parto", "startedAt" to ago(60))).expect(201).text("id")
+            addMeasurement(encounter, weight(10, 14).minus("animalId"), c.vet).expect(201)
+            post("/api/web/v1/reproductive-events", c.vet, mapOf("animalId" to female.toString(), "type" to type, "eventAt" to Instant.now().minusSeconds(10 * 86400).toString())).expect(201)
+            val r = addMeasurement(encounter, weight(8.8, 0).minus("animalId"), c.vet).expect(201)
+            assertTrue(r["alerts"].none { it["type"].stringValue() == "TREND" }, "$type: ${r["alerts"]}")
+        }
     }
 }

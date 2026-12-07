@@ -110,7 +110,7 @@ class FeedingExecutionService(
 
     // ------------------------------------------------------------------ F7
 
-    /** F7: aderência = (DONE + PARTIAL) ÷ ocorrências previstas já vencidas × 100 (inteiro). Por animal quando não há `animalId`. */
+    /** F7: aderência = (DONE + 0,5 × PARTIAL) ÷ ocorrências previstas já vencidas × 100 (inteiro). Por animal quando não há `animalId`. */
     fun adherence(animalId: UUID?, addressId: UUID?, from: LocalDate?, to: LocalDate?): AdherenceResponse {
         val today = guard.today()
         val t = to ?: today
@@ -122,21 +122,21 @@ class FeedingExecutionService(
         val expected = occurrences(contexts, f, t).filter { it.at.isBefore(now) }
         val executions = repo.currentExecutions(contexts.map { it.itemId }, startOf(f), startOf(t.plusDays(1)))
         var done = 0; var partial = 0; var notDone = 0
-        class Acc(var expected: Int = 0, var executed: Int = 0)
+        class Acc(var expected: Int = 0, var executed: Int = 0, var done: Int = 0, var partial: Int = 0)
         val perAnimal = LinkedHashMap<UUID, Acc>()
         expected.forEach { o ->
             val acc = perAnimal.getOrPut(o.item.animalId) { Acc() }
             acc.expected++
             when (executions[o.item.itemId to o.at]?.status) {
-                "DONE" -> { done++; acc.executed++ }
-                "PARTIAL" -> { partial++; acc.executed++ }
+                "DONE" -> { done++; acc.executed++; acc.done++ }
+                "PARTIAL" -> { partial++; acc.executed++; acc.partial++ }
                 "NOT_DONE" -> notDone++
             }
         }
         val byAnimal = if (animalId != null) null else {
             val refs = lookups.animalRefs(perAnimal.keys)
             perAnimal.entries.sortedBy { refs.getValue(it.key).name.lowercase() }
-                .map { (id, acc) -> AnimalAdherence(refs.getValue(id), acc.expected, acc.executed, FeedingRules.adherencePercent(acc.executed, 0, acc.expected)) }
+                .map { (id, acc) -> AnimalAdherence(refs.getValue(id), acc.expected, acc.executed, FeedingRules.adherencePercent(acc.done, acc.partial, acc.expected)) }
         }
         return AdherenceResponse(
             f, t, expected.size, done, partial, notDone, expected.size - done - partial - notDone, FeedingRules.adherencePercent(done, partial, expected.size), byAnimal,
@@ -153,8 +153,8 @@ class FeedingExecutionService(
         val expected = occurrences(contexts, from, to).filter { it.at.isBefore(now) }
         if (expected.isEmpty()) return null
         val executions = repo.currentExecutions(contexts.map { it.itemId }, startOf(from), startOf(to.plusDays(1)))
-        val executed = expected.count { executions[it.item.itemId to it.at]?.status.let { s -> s == "DONE" || s == "PARTIAL" } }
-        return FeedingRules.adherencePercent(executed, 0, expected.size)
+        val statuses = expected.map { executions[it.item.itemId to it.at]?.status }
+        return FeedingRules.adherencePercent(statuses.count { it == "DONE" }, statuses.count { it == "PARTIAL" }, expected.size)
     }
 
     // ------------------------------------------------------------------ F8

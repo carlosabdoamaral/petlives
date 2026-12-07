@@ -89,15 +89,23 @@ class AlertScheduleService(
     private fun evaluate(c: ScheduleCandidate, rules: List<RuleDef>, asOf: Instant, today: LocalDate): ScheduleRunResult {
         val created = ArrayList<UUID>()
         val resolved = ArrayList<UUID>()
-        for (rule in rules) {
-            if (ScheduleMath.event(rule.params) != c.event.name) continue
-            val key = DedupKeys.schedule(rule.code, c.subjectId, c.scheduledAt)
-            if (c.satisfied) {
-                repo.resolveByDedupKey(key, SATISFIED_NOTE).also { ids -> ids.forEach { auditSystemResolve(it) }; resolved += ids }
-                continue
+        val applicable = rules.filter { ScheduleMath.event(it.params) == c.event.name }
+        if (c.satisfied) {
+            for (rule in applicable) {
+                repo.resolveByDedupKey(DedupKeys.schedule(rule.code, c.subjectId, c.scheduledAt), SATISFIED_NOTE).also { ids -> ids.forEach { auditSystemResolve(it) }; resolved += ids }
             }
-            val decision = ScheduleMath.decide(rule.params, c.sourceValues, c.dueDate, c.scheduledAt, today, asOf) ?: continue
-            if (!decision.trigger || repo.scheduleClosedByPerson(key)) continue
+            return ScheduleRunResult(created, resolved)
+        }
+        // Passo 1: todas as regras que disparam para o candidato. Passo 2 (REV-11): a regra do estágio seguinte substitui a do anterior,
+        // então a substituída não é criada de novo (senão o job a recriaria e resolveria a cada execução) e o alerta ativo dela é resolvido.
+        val triggered = applicable.mapNotNull { rule ->
+            ScheduleMath.decide(rule.params, c.sourceValues, c.dueDate, c.scheduledAt, today, asOf)?.takeIf { it.trigger }?.let { rule to it }
+        }
+        val superseded = triggered.flatMap { it.first.supersedes }.toSet()
+        for ((rule, decision) in triggered) {
+            if (rule.code in superseded) continue
+            val key = DedupKeys.schedule(rule.code, c.subjectId, c.scheduledAt)
+            if (repo.scheduleClosedByPerson(key)) continue
             val local = c.scheduledAt?.let { DateTimeFormatter.ofPattern("HH:mm").format(it.atZone(zone)) }
             val context = LinkedHashMap<String, Any?>(c.context)
             c.dueDate?.let { context["dueDate"] = it.toString() }
@@ -106,18 +114,24 @@ class AlertScheduleService(
                 NewAlert(
                     rule = rule, severity = rule.severity, downgraded = false, animalId = c.animalId, addressId = c.addressId,
                     vaccinationId = c.vaccinationId, reproductiveEventId = c.reproductiveEventId, feedingPlanItemId = c.feedingPlanItemId,
-                    context = context, summary = AlertText.schedule(c.event.name, decision.kind, c.context, c.dueDate, today, local),
+                    context = context, summary = AlertText.schedule(c.event.name, decision.kind, c.context, c.dueDate, local),
                     dedupKey = key, triggeredAt = asOf,
                 ),
             )
             if (id != null) created += id
         }
+        for ((rule, _) in triggered) {
+            for (code in rule.supersedes) {
+                val note = "Substituído por ${rule.code}"
+                repo.resolveByDedupKey(DedupKeys.schedule(code, c.subjectId, c.scheduledAt), note).also { ids -> ids.forEach { auditSystemResolve(it, note) }; resolved += ids }
+            }
+        }
         return ScheduleRunResult(created, resolved)
     }
 
-    private fun auditSystemResolve(alertId: UUID) =
+    private fun auditSystemResolve(alertId: UUID, note: String = SATISFIED_NOTE) =
         audit.record(AuditAction.STATE_CHANGE, "alert", alertId, changes = mapOf("state" to mapOf("new" to "RESOLVED")),
-            metadata = mapOf("reason" to "SYSTEM", "note" to SATISFIED_NOTE), actor = AuditActor(null, null), sourceDevice = SourceDevice.SYSTEM)
+            metadata = mapOf("reason" to "SYSTEM", "note" to note), actor = AuditActor(null, null), sourceDevice = SourceDevice.SYSTEM)
 
     companion object {
         const val SATISFIED_NOTE = "Prazo atendido"

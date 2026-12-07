@@ -112,6 +112,8 @@ object ReferenceRules {
 /** Limite rígido (`hard_limit`), já com a precedência espécie > global aplicada. */
 data class HardLimitRow(
     val code: String, val min: BigDecimal?, val minExclusive: Boolean, val max: BigDecimal?, val unit: String, val divisors: List<Int>,
+    /** Grandeza do limite (`WEIGHT`, `TEMPERATURE`...); define a precisão e a regra da sugestão (REV-04). */
+    val quantity: String? = null,
 )
 
 object HardLimitRules {
@@ -121,18 +123,35 @@ object HardLimitRules {
         return false
     }
 
-    /** Primeiro `value / d` (d dos divisores do catálogo) que cai no limite, com 1 casa decimal; `null` se nenhum. */
-    fun suggestion(value: BigDecimal, limit: HardLimitRow): BigDecimal? {
-        for (d in limit.divisors) {
-            if (d == 0) continue
-            val candidate = value.divide(BigDecimal(d), 1, RoundingMode.HALF_UP)
-            if (!violates(candidate, limit)) return candidate
-        }
-        return null
+    /** Casas decimais da sugestão por grandeza (REV-04): peso 3; temperatura e TPC 1; FC e FR inteiras. Demais: 1. */
+    fun precision(quantity: String?): Int = when (quantity) {
+        "WEIGHT" -> 3
+        "HEART_RATE", "RESPIRATORY_RATE" -> 0
+        else -> 1
+    }
+
+    /** Peso: a sugestão precisa ficar a até 30% da pesagem anterior (REV-04). */
+    private val WEIGHT_TOLERANCE = BigDecimal("0.30")
+
+    /**
+     * Sugestão de digitação (REV-04). Candidatos = `value / d` para cada divisor do catálogo, na precisão da grandeza, que caem no limite.
+     * - Peso: só sugere com pesagem anterior ([previousValue]); escolhe o candidato mais próximo dela, dentro de ±30%. Sem pesagem anterior, `null`.
+     * - Demais grandezas: o primeiro candidato (ordem dos divisores).
+     */
+    fun suggestion(value: BigDecimal, limit: HardLimitRow, previousValue: BigDecimal? = null): BigDecimal? {
+        val scale = precision(limit.quantity)
+        val candidates = limit.divisors.filter { it != 0 }
+            .map { value.divide(BigDecimal(it), scale, RoundingMode.HALF_UP) }
+            .filter { !violates(it, limit) }
+        if (candidates.isEmpty()) return null
+        if (limit.quantity != "WEIGHT") return candidates.first()
+        if (previousValue == null || previousValue.signum() <= 0) return null
+        val best = candidates.minByOrNull { (it - previousValue).abs() } ?: return null
+        return if ((best - previousValue).abs().divide(previousValue, 6, RoundingMode.HALF_UP) <= WEIGHT_TOLERANCE) best else null
     }
 
     /** `FieldError` `HARD_LIMIT` (contratos §7.1) ou `null` se o valor está dentro do limite. */
-    fun check(field: String, value: BigDecimal, limit: HardLimitRow, speciesLabel: String): FieldError? {
+    fun check(field: String, value: BigDecimal, limit: HardLimitRow, speciesLabel: String, previousValue: BigDecimal? = null): FieldError? {
         if (!violates(value, limit)) return null
         val range = when {
             limit.min != null && limit.max != null -> "aceito de ${Pt.number(limit.min)} a ${Pt.number(limit.max)}${Pt.unit(limit.unit)}"
@@ -140,7 +159,7 @@ object HardLimitRules {
             else -> "aceito a partir de ${Pt.number(limit.min!!)}${Pt.unit(limit.unit)}"
         }
         val message = "Valor impossível para $speciesLabel ($range). Verifique a digitação."
-        return FieldError(field, "HARD_LIMIT", message, value, limit.min, limit.max, limit.unit, suggestion(value, limit))
+        return FieldError(field, "HARD_LIMIT", message, value, limit.min, limit.max, limit.unit, suggestion(value, limit, previousValue))
     }
 }
 
@@ -250,10 +269,8 @@ object MeasurementRules {
         }
         when (type) {
             "BLOOD_PRESSURE" -> errors += validateBloodPressure(d)
-            "HYDRATION" -> {
-                for (k in listOf("skinTurgor", "mucousMembranes")) if (d?.get(k)?.isString != true) errors += FieldError("details.$k", "REQUIRED", "Informe o sinal clínico.")
-                if (d?.get("enophthalmos")?.isBoolean != true) errors += FieldError("details.enophthalmos", "REQUIRED", "Informe se há enoftalmia (verdadeiro ou falso).")
-            }
+            // REV-02: nenhum sinal é obrigatório ("não avaliado" = chave ausente ou nula); só o tipo é validado.
+            "HYDRATION" -> d?.get("enophthalmos")?.let { if (!it.isNull && !it.isBoolean) errors += FieldError("details.enophthalmos", "INVALID_FORMAT", "Deve ser verdadeiro ou falso.") }
             "WEIGHT" -> if (method == "FORMULA") {
                 if (d?.get("weightFormulaCode")?.isString != true) errors += FieldError("details.weightFormulaCode", "REQUIRED", "Informe a fórmula usada.")
                 val inputs = d?.get("inputs")
@@ -336,33 +353,33 @@ data class HydrationSigns(val skinTurgor: String?, val mucousMembranes: String?,
 
 object HydrationRules {
     /**
-     * Sugere a faixa pelos sinais. A faixa de choque (`rule` nulo) nunca é sugerida. Vence a faixa mais grave que
-     * casa; sem TPC informado, regras com `crtMinSeconds` só entram se nenhuma outra casar.
+     * Sugere a faixa pelos sinais (VET-25, REV-03). Todos os critérios da regra precisam ser atendidos e só valem sinais avaliados:
+     * sinal ausente ("não avaliado") nunca casa; faixa com critério de TPC (`crtMinSeconds` ou `crtMaxSeconds`) exige TPC medido.
+     * A faixa de choque (`rule` nulo) nunca é sugerida. Entre as que casam vence a mais grave; se nada casar, não há sugestão.
      */
-    fun suggest(signs: HydrationSigns, refs: List<HydrationRef>): HydrationRef? {
-        val matching = refs.filter { it.rule != null && it.rule.isObject && matches(signs, it.rule) }
-        if (matching.isEmpty()) return null
-        val pool = if (signs.crtSeconds == null) matching.filter { it.rule!!.get("crtMinSeconds") == null }.ifEmpty { matching } else matching
-        return pool.maxByOrNull { it.minPercent }
-    }
+    fun suggest(signs: HydrationSigns, refs: List<HydrationRef>): HydrationRef? =
+        refs.filter { it.rule != null && it.rule.isObject && matches(signs, it.rule) }.maxByOrNull { it.minPercent }
 
     private fun matches(s: HydrationSigns, rule: JsonNode): Boolean {
-        rule.get("mucousMembranes")?.let { if (s.mucousMembranes != it.stringValue()) return false }
-        rule.get("skinTurgor")?.let { if (s.skinTurgor != it.stringValue()) return false }
-        rule.get("enophthalmos")?.let { if (s.enophthalmos != it.booleanValue()) return false }
+        rule.get("mucousMembranes")?.let { if (s.mucousMembranes == null || s.mucousMembranes != it.stringValue()) return false }
+        rule.get("skinTurgor")?.let { if (s.skinTurgor == null || s.skinTurgor != it.stringValue()) return false }
+        rule.get("enophthalmos")?.let { if (s.enophthalmos == null || s.enophthalmos != it.booleanValue()) return false }
         val crt = s.crtSeconds
-        if (crt != null) {
-            rule.get("crtMaxSeconds")?.let { if (crt > it.decimalValue()) return false }
-            rule.get("crtMinSeconds")?.let { if (crt < it.decimalValue()) return false }
-        }
+        rule.get("crtMaxSeconds")?.let { if (crt == null || crt > it.decimalValue()) return false }
+        rule.get("crtMinSeconds")?.let { if (crt == null || crt < it.decimalValue()) return false }
         return true
     }
 
-    fun suggestedPercent(ref: HydrationRef): BigDecimal = ref.minPercent
+    /** Percentual sugerido (REV-03): 0 na faixa que começa em 0 (sem desidratação detectável); nas demais, o ponto médio da faixa. */
+    fun suggestedPercent(ref: HydrationRef): BigDecimal = when {
+        ref.minPercent.signum() == 0 -> BigDecimal.ZERO
+        ref.maxPercent == null -> ref.minPercent
+        else -> (ref.minPercent + ref.maxPercent).divide(BigDecimal(2), 1, RoundingMode.HALF_UP)
+    }
 
-    /** Déficit (mL) = peso (kg) × % × 10 (informativo). */
+    /** Déficit (mL) = peso (kg) × % × 10 (informativo); sem percentual positivo não há déficit (REV-03). */
     fun deficitMl(weightKg: BigDecimal?, percent: BigDecimal?): BigDecimal? =
-        if (weightKg == null || percent == null) null else (weightKg * percent * BigDecimal(10)).setScale(0, RoundingMode.HALF_UP)
+        if (weightKg == null || percent == null || percent.signum() <= 0) null else (weightKg * percent * BigDecimal(10)).setScale(0, RoundingMode.HALF_UP)
 }
 
 /** Validação de `answers` contra as `sections` do modelo de anamnese (contratos §7.1 E5). */

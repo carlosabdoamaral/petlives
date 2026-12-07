@@ -20,7 +20,7 @@ class CatalogBundleService(
 
     private val sections = listOf(
         Section("bcsScales", "bcs_scale", listOf("id", "code", "species_id", "aptitude", "name", "min_score", "max_score", "step", "ideal_min", "ideal_max", "low_warning", "low_critical", "high_warning", "high_critical", "rule_version", "validated")),
-        Section("gestationReferences", "gestation_reference", listOf("id", "code", "species_id", "breed_id", "mean_days", "min_days", "max_days", "alert_days_before", "overdue_after_days", "postpartum_days", "rule_version", "validated")),
+        Section("gestationReferences", "gestation_reference", listOf("id", "code", "species_id", "breed_id", "mean_days", "min_days", "max_days", "alert_days_before", "overdue_after_days", "postpartum_days", "lactation_max_days", "rule_version", "validated")),
         Section("bodyMeasurementTypes", "body_measurement_type", listOf("id", "code", "species_id", "name", "unit", "validated")),
         Section("weightFormulas", "weight_formula", listOf("id", "code", "species_id", "expression", "unit", "applicability", "expected_error_percent", "rule_version", "validated")),
         Section("breedPredispositions", "breed_predisposition", listOf("id", "code", "breed_id", "condition", "related_quantity", "alert_rule_code", "validated")),

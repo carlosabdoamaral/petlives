@@ -20,6 +20,8 @@ data class VaccinationDto(
     val milkWithdrawalDays: Int?,
     val meatWithdrawalDays: Int?,
     val withdrawalEndsAt: LocalDate?,
+    val milkWithdrawalEndsAt: LocalDate?,
+    val meatWithdrawalEndsAt: LocalDate?,
     val manufacturer: String?,
     val lotNumber: String,
     val lotExpiryDate: LocalDate?,

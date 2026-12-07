@@ -164,7 +164,9 @@ class MeasurementService(
         val violations = ArrayList<FieldError>()
         for (v in MeasurementRules.limitedValues(type, numeric, details)) {
             val limit = catalog.hardLimit(animal.speciesId, v.quantity) ?: continue
-            HardLimitRules.check(v.field, v.value, limit, animal.speciesLabel)?.let { violations += it }
+            // REV-04: a sugestão de peso só existe com pesagem anterior; busca-se só quando há violação.
+            val previousWeight = if (v.quantity == "WEIGHT" && HardLimitRules.violates(v.value, limit)) catalog.previousWeight(animal.id, eventAt, previous?.id) else null
+            HardLimitRules.check(v.field, v.value, limit, animal.speciesLabel, previousWeight)?.let { violations += it }
         }
         if (violations.isNotEmpty()) throw ProblemException(ProblemType.HARD_LIMIT_VIOLATION, violations.first().message, violations)
 

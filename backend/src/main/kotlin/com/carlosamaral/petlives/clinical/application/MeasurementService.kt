@@ -1,5 +1,6 @@
 package com.carlosamaral.petlives.clinical.application
 
+import com.carlosamaral.petlives.shared.clinicalcommon.ClinicalGuard
 import com.carlosamaral.petlives.clinical.adapter.persistence.AnimalCtx
 import com.carlosamaral.petlives.clinical.adapter.persistence.ClinicalCatalogReader
 import com.carlosamaral.petlives.clinical.adapter.persistence.ClinicalRepository
@@ -67,7 +68,7 @@ class MeasurementService(
 
     @Transactional
     fun create(encounterId: UUID, body: JsonNode, opts: WriteOpts = WriteOpts()): MeasurementWrite {
-        val user = guard.requireRecorder()
+        val user = guard.creator()
         val encounter = repo.scopedEncounter(encounterId, forUpdate = true) ?: throw Problems.notFound("Atendimento não encontrado.")
         if (encounter.status != "OPEN") throw ProblemException(ProblemType.ENCOUNTER_NOT_OPEN, "O atendimento já foi finalizado; use uma correção.")
         return write(user, encounter, null, body, opts)
@@ -75,7 +76,7 @@ class MeasurementService(
 
     @Transactional
     fun correct(measurementId: UUID, body: JsonNode, opts: WriteOpts = WriteOpts()): MeasurementWrite {
-        val user = guard.requireCorrector()
+        val user = guard.corrector()
         val previous = repo.measurement(measurementId) ?: throw Problems.notFound("Aferição não encontrada.")
         val encounter = repo.scopedEncounter(previous.encounterId) ?: throw Problems.notFound("Aferição não encontrada.")
         scope.requireAnimal(previous.animalId)

@@ -89,23 +89,3 @@ class BodyReader(private val body: JsonNode, val errors: FieldErrors) {
         }
     }
 }
-
-/** Quem pode gravar dado clínico (contratos §1.5): só `VET`; `ADMIN` recebe 403 `admin-cannot-record-clinical`. */
-@Component
-class ClinicalGuard(private val scope: ScopeService) {
-
-    /** Criação de registro clínico, abertura e finalização de atendimento. */
-    fun requireRecorder(): CurrentUser {
-        val user = scope.current()
-        if (user.isAdmin) throw ProblemException(ProblemType.ADMIN_CANNOT_RECORD_CLINICAL, "Administradores não registram dados clínicos; apenas veterinários.")
-        if (!user.isVet) throw Problems.forbidden()
-        return user
-    }
-
-    /** Correção de registro clínico: `VET` (autor ou outro) ou `ADMIN` (ADR-016). */
-    fun requireCorrector(): CurrentUser {
-        val user = scope.current()
-        if (!user.isVet && !user.isAdmin) throw Problems.forbidden()
-        return user
-    }
-}

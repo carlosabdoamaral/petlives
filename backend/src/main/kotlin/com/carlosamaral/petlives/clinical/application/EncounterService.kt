@@ -1,5 +1,6 @@
 package com.carlosamaral.petlives.clinical.application
 
+import com.carlosamaral.petlives.shared.clinicalcommon.ClinicalGuard
 import com.carlosamaral.petlives.clinical.adapter.persistence.ClinicalRepository
 import com.carlosamaral.petlives.clinical.adapter.persistence.EncounterRow
 import com.carlosamaral.petlives.clinical.domain.EventTimes
@@ -110,7 +111,7 @@ class EncounterService(
 
     @Transactional
     fun create(body: JsonNode, opts: WriteOpts = WriteOpts()): Pair<EncounterDto, Boolean> {
-        val user = guard.requireRecorder()
+        val user = guard.creator()
         val r = BodyReader.of(body)
         val id = readClientId(body, r.errors)
         val animalId = r.uuid("animalId", required = true)
@@ -150,7 +151,7 @@ class EncounterService(
 
     @Transactional
     fun finish(id: UUID, body: JsonNode?, opts: WriteOpts = WriteOpts()): EncounterDto {
-        val user = guard.requireRecorder()
+        val user = guard.creator()
         val r = BodyReader.of(body ?: json.createObjectNode())
         val finishedAtRaw = r.instant("finishedAt")
         val notesRaw = r.string("notes", 20000)

@@ -12,3 +12,8 @@ petlives:
   cors-origins: http://localhost:5173
   app-url: http://localhost:5173
   export-dir: target/test-exports
+  # Jobs agendados desligados nos testes: os testes chamam os métodos dos jobs direto.
+  alerts:
+    schedule-cron: "-"
+  export:
+    cron: "-"

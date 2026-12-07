@@ -1,5 +1,6 @@
 package com.carlosamaral.petlives.clinical.application
 
+import com.carlosamaral.petlives.shared.clinicalcommon.ClinicalGuard
 import com.carlosamaral.petlives.clinical.adapter.persistence.AnamnesisRow
 import com.carlosamaral.petlives.clinical.adapter.persistence.ClinicalCatalogReader
 import com.carlosamaral.petlives.clinical.adapter.persistence.ClinicalRepository
@@ -43,7 +44,7 @@ class AnamnesisService(
 ) {
     @Transactional
     fun create(encounterId: UUID, body: JsonNode, opts: WriteOpts = WriteOpts()): AnamnesisWrite {
-        val user = guard.requireRecorder()
+        val user = guard.creator()
         val encounter = repo.scopedEncounter(encounterId, forUpdate = true) ?: throw Problems.notFound("Atendimento não encontrado.")
         if (encounter.status != "OPEN") throw ProblemException(ProblemType.ENCOUNTER_NOT_OPEN, "O atendimento já foi finalizado; use uma correção.")
         return write(user, encounter, null, body, opts)
@@ -51,7 +52,7 @@ class AnamnesisService(
 
     @Transactional
     fun correct(anamnesisId: UUID, body: JsonNode, opts: WriteOpts = WriteOpts()): AnamnesisWrite {
-        val user = guard.requireCorrector()
+        val user = guard.corrector()
         val previous = repo.anamnesis(anamnesisId) ?: throw Problems.notFound("Anamnese não encontrada.")
         val encounter = repo.scopedEncounter(previous.encounterId) ?: throw Problems.notFound("Anamnese não encontrada.")
         scope.requireAnimal(previous.animalId)

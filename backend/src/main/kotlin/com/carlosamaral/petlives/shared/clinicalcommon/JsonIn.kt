@@ -2,10 +2,12 @@ package com.carlosamaral.petlives.shared.clinicalcommon
 
 import com.carlosamaral.petlives.shared.domain.ClientIds
 import com.carlosamaral.petlives.shared.domain.FieldErrors
+import com.carlosamaral.petlives.shared.domain.Problems
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 import tools.jackson.databind.JsonNode
 
@@ -13,7 +15,7 @@ import tools.jackson.databind.JsonNode
  * Leitura tipada de um objeto JSON (corpo web ou `payload` do sync) acumulando erros de campo (contratos §1.3).
  * Campos desconhecidos são ignorados. Nomes de campo em camelCase; [prefix] vira `items[0].` em listas.
  */
-class JsonIn(private val node: JsonNode, private val errors: FieldErrors, private val prefix: String = "") {
+class JsonIn(private val node: JsonNode, val errors: FieldErrors, private val prefix: String = "") {
 
     private fun path(name: String) = prefix + name
 
@@ -70,7 +72,7 @@ class JsonIn(private val node: JsonNode, private val errors: FieldErrors, privat
         val n = raw(name)
         if (n == null) { if (required) required(name); return null }
         if (!n.isString) { errors.add(path(name), "INVALID_FORMAT", "Use data e hora ISO-8601 em UTC."); return null }
-        return try { Instant.parse(n.stringValue()) } catch (e: DateTimeParseException) {
+        return try { Instant.parse(n.stringValue()).truncatedTo(ChronoUnit.MICROS) } catch (e: DateTimeParseException) {
             errors.add(path(name), "INVALID_FORMAT", "Use data e hora ISO-8601 em UTC (ex.: 2026-09-30T11:52:00Z)."); null
         }
     }
@@ -109,6 +111,13 @@ class JsonIn(private val node: JsonNode, private val errors: FieldErrors, privat
         return JsonIn(n, errors, "${path(name)}.")
     }
 
+    /** Objeto aninhado como nó JSON (para validadores de domínio que leem o nó), ou nulo se ausente. */
+    fun objectNode(name: String): JsonNode? {
+        val n = raw(name) ?: return null
+        if (!n.isObject) { errors.add(path(name), "INVALID_FORMAT", "Deve ser um objeto."); return null }
+        return n
+    }
+
     /** Lista de objetos; ausente = lista vazia. */
     fun objects(name: String): List<JsonIn> {
         val n = raw(name) ?: return emptyList()
@@ -128,5 +137,13 @@ class JsonIn(private val node: JsonNode, private val errors: FieldErrors, privat
             if (!child.isString) errors.add("${path(name)}[$i]", "INVALID_FORMAT", "Deve ser um texto.") else out += child.stringValue().trim()
         }
         return out
+    }
+
+    companion object {
+        /** Leitor do corpo da requisição; 400 `validation-error` se o corpo não é um objeto JSON. */
+        fun of(body: JsonNode?): JsonIn {
+            if (body == null || !body.isObject) throw Problems.validation("body", "INVALID_FORMAT", "Envie um objeto JSON.")
+            return JsonIn(body, FieldErrors())
+        }
     }
 }

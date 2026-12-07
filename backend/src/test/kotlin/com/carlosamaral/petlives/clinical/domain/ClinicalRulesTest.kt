@@ -241,13 +241,6 @@ class ClinicalRulesTest {
 
     // ---------------------------------------------------------------- tempo e anamnese
 
-    @Test fun `evento ate 5 minutos no futuro e aceito`() {
-        val now = Instant.parse("2026-10-01T12:00:00Z")
-        assertFalse(EventTimes.isInFuture(now.plusSeconds(299), now))
-        assertFalse(EventTimes.isInFuture(now.plusSeconds(300), now))
-        assertTrue(EventTimes.isInFuture(now.plusSeconds(301), now))
-    }
-
     private val sections = json(
         """[{"code":"COMPLAINT","title":"Queixa","fields":[
             {"code":"REASON","type":"SELECT","options":["Retorno","Vacinação"],"required":true},

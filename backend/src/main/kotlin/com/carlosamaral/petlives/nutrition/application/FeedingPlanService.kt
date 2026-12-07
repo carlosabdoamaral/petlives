@@ -87,6 +87,14 @@ class FeedingPlanService(
         }
     }
 
+    /** `FeedingPlanVersionDto` de versões soltas (linha do tempo), com itens e autores em lote. */
+    fun versionDtos(rows: List<VersionRow>): List<FeedingPlanVersionDto> {
+        if (rows.isEmpty()) return emptyList()
+        val items = repo.itemsOf(rows.map { it.id }).groupBy { it.planVersionId }
+        val authors = authorship.authors(rows.map { it.prescribedBy } + rows.map { it.meta.createdBy })
+        return rows.map { versionDto(it, items[it.id].orEmpty(), authors) }
+    }
+
     private fun versionDto(v: VersionRow, items: List<ItemRow>, authors: Map<UUID, com.carlosamaral.petlives.shared.domain.AuthorRef>) = FeedingPlanVersionDto(
         v.id, v.versionNumber, v.validFrom, v.validTo, FeedingRules.effectiveValidTo(v.validTo, v.nextValidFrom), v.goal, v.instructions,
         authorship.author(v.prescribedBy, authors), v.changeReason, authorship.authorship(v.meta, authors),

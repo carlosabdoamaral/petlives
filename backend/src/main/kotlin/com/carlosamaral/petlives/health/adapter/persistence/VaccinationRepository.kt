@@ -83,6 +83,11 @@ class VaccinationRepository(private val jdbc: JdbcClient, private val paginator:
     fun findUnscoped(id: UUID): VaccRow? =
         jdbc.sql("SELECT $select $joins WHERE v.id = :id").param("id", id).query { rs, _ -> map(rs) }.optional().orElse(null)
 
+    /** Linhas por id (qualquer versão), sem escopo: o chamador já validou o acesso (linha do tempo). */
+    fun findAllUnscoped(ids: Collection<UUID>): List<VaccRow> =
+        if (ids.isEmpty()) emptyList()
+        else jdbc.sql("SELECT $select $joins WHERE v.id IN (:ids)").param("ids", ids.toSet()).query { rs, _ -> map(rs) }.list()
+
     /** V2 (e V3): versões vigentes no escopo. */
     fun page(animalId: UUID?, vaccineId: UUID?, lot: String?, addressId: UUID?, from: Instant?, toExclusive: Instant?, request: PageRequest): Page<VaccRow> {
         val scoped = scope.animalFilter("a")

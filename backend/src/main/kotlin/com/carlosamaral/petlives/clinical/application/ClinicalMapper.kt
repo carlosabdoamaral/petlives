@@ -7,12 +7,11 @@ import com.carlosamaral.petlives.clinical.adapter.persistence.EncounterRow
 import com.carlosamaral.petlives.clinical.adapter.persistence.MeasurementRow
 import com.carlosamaral.petlives.clinical.adapter.persistence.RowMeta
 import com.carlosamaral.petlives.clinical.domain.AgeGroups
-import com.carlosamaral.petlives.shared.audit.AuthorRefs
+import com.carlosamaral.petlives.shared.clinicalcommon.AuthorshipFactory
+import com.carlosamaral.petlives.shared.clinicalcommon.ClinicalMeta
 import com.carlosamaral.petlives.shared.config.PetlivesProperties
 import com.carlosamaral.petlives.shared.domain.AddressRef
 import com.carlosamaral.petlives.shared.domain.AuthorRef
-import com.carlosamaral.petlives.shared.domain.Authorship
-import com.carlosamaral.petlives.shared.domain.SourceDevice
 import com.carlosamaral.petlives.shared.integration.AlertEvaluationPort
 import com.carlosamaral.petlives.shared.persistence.uuid
 import com.carlosamaral.petlives.shared.security.ScopeService
@@ -30,21 +29,13 @@ class ClinicalMapper(
     private val repo: ClinicalRepository,
     private val catalog: ClinicalCatalogReader,
     private val references: ReferenceResolver,
-    private val authors: AuthorRefs,
+    private val authorship: AuthorshipFactory,
     private val scope: ScopeService,
     private val alerts: ObjectProvider<AlertEvaluationPort>,
     private val jdbc: JdbcClient,
     private val clock: Clock,
     private val props: PetlivesProperties,
 ) {
-    /** Observador não vê nome de usuário TUTOR em autoria (§2.2). */
-    private val redact: Boolean get() = scope.currentOrNull()?.isObserver == true
-
-    private fun authorship(meta: RowMeta, people: Map<UUID, AuthorRef>) = Authorship(
-        meta.createdBy?.let { people[it] } ?: AuthorRef(null, null, null), meta.eventAt, meta.recordedAt, meta.createdAt,
-        SourceDevice.valueOf(meta.sourceDevice), meta.recordedOffline,
-    )
-
     // ------------------------------------------------------------------ aferições
 
     /**
@@ -53,7 +44,7 @@ class ClinicalMapper(
     fun measurements(rows: List<MeasurementRow>, history: List<MeasurementRow>? = null): List<MeasurementDto> {
         if (rows.isEmpty()) return emptyList()
         val all = (rows + (history ?: emptyList())).distinctBy { it.id }
-        val people = authors.byIds(all.mapNotNull { it.meta.createdBy }, redact)
+        val people = authorship.authors(all.map { it.meta.createdBy })
         val ranges = catalog.rangesByIds(all.mapNotNull { it.referenceRangeId })
         val breeds = catalog.breedWeights(all.filter { it.type == "WEIGHT" }.map { it.animalId })
         val scales = catalog.bcsScalesByCodes(all.filter { it.type == "BCS" }.mapNotNull { it.details.get("bcsScaleCode")?.takeIf { n -> n.isString }?.stringValue() })
@@ -70,7 +61,7 @@ class ClinicalMapper(
 
         fun dto(m: MeasurementRow, versions: List<MeasurementDto>?) = MeasurementDto(
             m.id, m.encounterId, m.animalId, m.type, m.numericValue, m.unit, m.method, m.details, m.note, m.context, m.ageGroup, m.referenceStatus, reference(m),
-            authorship(m.meta, people), m.meta.previousVersionId, m.meta.correctionReason, m.meta.divergent, m.id in corrected, versions,
+            authorship.authorship(m.meta.common(), people), m.meta.previousVersionId, m.meta.correctionReason, m.meta.divergent, m.id in corrected, versions,
         )
 
         return rows.map { m ->
@@ -83,13 +74,13 @@ class ClinicalMapper(
 
     fun anamneses(rows: List<AnamnesisRow>, history: List<AnamnesisRow>? = null): List<AnamnesisDto> {
         if (rows.isEmpty()) return emptyList()
-        val people = authors.byIds(rows.mapNotNull { it.meta.createdBy }, redact)
+        val people = authorship.authors(rows.map { it.meta.createdBy })
         val templates = catalog.templates(rows.map { it.templateId })
         val corrected = if (history != null) history.mapNotNull { it.meta.previousVersionId }.toSet() else repo.correctedIds("anamnesis", rows.map { it.id })
         return rows.map { a ->
             val t = templates.getValue(a.templateId)
             AnamnesisDto(
-                a.id, a.encounterId, TemplateRefDto(t.id, t.code, a.templateVersion), a.answers, a.freeText, authorship(a.meta, people),
+                a.id, a.encounterId, TemplateRefDto(t.id, t.code, a.templateVersion), a.answers, a.freeText, authorship.authorship(a.meta.common(), people),
                 a.meta.previousVersionId, a.meta.correctionReason, a.meta.divergent, a.id in corrected,
             )
         }
@@ -114,14 +105,14 @@ class ClinicalMapper(
     fun encountersLight(rows: List<EncounterRow>): List<EncounterDto> {
         if (rows.isEmpty()) return emptyList()
         val refs = refs(rows)
-        val people = authors.byIds(rows.flatMap { listOfNotNull(it.createdBy, it.vetId) }, redact)
+        val people = authorship.authors(rows.flatMap { listOf(it.createdBy, it.vetId) })
         return rows.map { e -> build(e, refs.getValue(e.animalId), people, emptyList(), null, emptyList(), emptyList()) }
     }
 
     /** E3, respostas de E2/E6: aferições vigentes (com `previousVersions`), anamnese vigente, alertas ativos e referências. */
     fun encounterFull(e: EncounterRow): EncounterDto {
         val refs = refs(listOf(e)).getValue(e.animalId)
-        val people = authors.byIds(listOfNotNull(e.createdBy, e.vetId), redact)
+        val people = authorship.authors(listOf(e.createdBy, e.vetId))
         val allM = repo.measurementsOfEncounter(e.id)
         val corrected = allM.mapNotNull { it.meta.previousVersionId }.toSet()
         val vigenteM = allM.filter { it.id !in corrected && it.meta.rejectedByConflictId == null }
@@ -144,7 +135,7 @@ class ClinicalMapper(
         references: List<EncounterReferenceDto>,
     ) = EncounterDto(
         e.id, refs.animal, refs.address, people[e.vetId] ?: AuthorRef(e.vetId, null, null), e.reason, e.notes, e.status, e.startedAt, e.finishedAt,
-        Authorship(e.createdBy?.let { people[it] } ?: AuthorRef(null, null, null), e.startedAt, e.recordedAt, e.createdAt, SourceDevice.valueOf(e.sourceDevice), e.recordedOffline),
+        authorship.authorship(ClinicalMeta(e.createdBy, e.startedAt, e.recordedAt, e.createdAt, e.sourceDevice, e.recordedOffline), people),
         measurements, anamnesis, alerts, e.version, references,
     )
 }

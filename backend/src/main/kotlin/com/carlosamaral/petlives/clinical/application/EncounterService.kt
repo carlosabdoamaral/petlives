@@ -1,10 +1,9 @@
 package com.carlosamaral.petlives.clinical.application
 
 import com.carlosamaral.petlives.shared.clinicalcommon.ClinicalGuard
+import com.carlosamaral.petlives.shared.clinicalcommon.JsonIn
 import com.carlosamaral.petlives.clinical.adapter.persistence.ClinicalRepository
 import com.carlosamaral.petlives.clinical.adapter.persistence.EncounterRow
-import com.carlosamaral.petlives.clinical.domain.EventTimes
-import com.carlosamaral.petlives.organization.application.readClientId
 import com.carlosamaral.petlives.shared.audit.AuditAction
 import com.carlosamaral.petlives.shared.audit.AuditWriter
 import com.carlosamaral.petlives.shared.config.PetlivesProperties
@@ -112,14 +111,14 @@ class EncounterService(
     @Transactional
     fun create(body: JsonNode, opts: WriteOpts = WriteOpts()): Pair<EncounterDto, Boolean> {
         val user = guard.creator()
-        val r = BodyReader.of(body)
-        val id = readClientId(body, r.errors)
+        val r = JsonIn.of(body)
+        val id = r.clientId()
         val animalId = r.uuid("animalId", required = true)
-        val reason = r.string("reason", 300)
+        val reason = r.str("reason", max = 300)
         val startedAt = r.instant("startedAt", required = true)
         r.errors.throwIfAny()
         val now = clock.instant()
-        if (EventTimes.isInFuture(startedAt!!, now)) throw eventInFuture("startedAt")
+        guard.checkEventAt(startedAt!!, "startedAt")
 
         if (id != null) {
             repo.encounterById(id)?.let { existing ->
@@ -152,16 +151,16 @@ class EncounterService(
     @Transactional
     fun finish(id: UUID, body: JsonNode?, opts: WriteOpts = WriteOpts()): EncounterDto {
         val user = guard.creator()
-        val r = BodyReader.of(body ?: json.createObjectNode())
+        val r = JsonIn.of(body ?: json.createObjectNode())
         val finishedAtRaw = r.instant("finishedAt")
-        val notesRaw = r.string("notes", 20000)
+        val notesRaw = r.str("notes", max = 20000)
         r.errors.throwIfAny()
         val e = repo.scopedEncounter(id, forUpdate = true) ?: throw Problems.notFound("Atendimento não encontrado.")
         if (e.vetId != user.id) throw Problems.forbidden("Somente o veterinário do atendimento pode finalizá-lo.")
         if (e.status != "OPEN") throw ProblemException(ProblemType.ENCOUNTER_NOT_OPEN, "O atendimento já foi finalizado.")
         val now = clock.instant()
         val finishedAt = finishedAtRaw ?: now
-        if (EventTimes.isInFuture(finishedAt, now)) throw eventInFuture("finishedAt")
+        guard.checkEventAt(finishedAt, "finishedAt")
         if (finishedAt.isBefore(e.startedAt)) throw Problems.validation("finishedAt", "INVALID_VALUE", "A finalização não pode ser anterior ao início do atendimento.")
         val notes = notesRaw ?: e.notes
         if (!repo.hasVigenteMeasurement(id) && !repo.hasVigenteAnamnesis(id) && notes.isNullOrBlank()) {
@@ -171,12 +170,5 @@ class EncounterService(
         audit.record(AuditAction.STATE_CHANGE, "encounter", id, e.addressId, mapOf("status" to mapOf("old" to "OPEN", "new" to "FINISHED")))
         alerts.getIfAvailable()?.onRecordSaved(ClinicalRecordSaved.EncounterFinished(id))
         return mapper.encounterFull(repo.scopedEncounter(id)!!)
-    }
-
-    companion object {
-        fun eventInFuture(field: String) = ProblemException(
-            ProblemType.EVENT_IN_FUTURE, "A data e hora não pode estar no futuro (tolerância de 5 minutos).",
-            listOf(FieldError(field, "EVENT_IN_FUTURE", "Informe uma data e hora que não esteja no futuro.")),
-        )
     }
 }

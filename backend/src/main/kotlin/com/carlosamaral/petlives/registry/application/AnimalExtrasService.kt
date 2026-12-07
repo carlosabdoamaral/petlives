@@ -225,23 +225,35 @@ class AnimalExtrasService(
         return coatHistory(id)!!.first to true
     }
 
-    private fun coatHistory(id: UUID): Pair<CoatHistoryDto, UUID>? =
-        jdbc.sql(
+    private fun coatHistory(id: UUID): Pair<CoatHistoryDto, UUID>? = coatHistoriesWithAnimal(listOf(id)).firstOrNull()
+
+    /** `CoatHistoryDto` por id (linha do tempo H1), com autores em lote; o chamador já validou o acesso ao animal. */
+    fun coatHistories(ids: Collection<UUID>): List<CoatHistoryDto> = coatHistoriesWithAnimal(ids).map { it.first }
+
+    private fun coatHistoriesWithAnimal(ids: Collection<UUID>): List<Pair<CoatHistoryDto, UUID>> {
+        if (ids.isEmpty()) return emptyList()
+        class Raw(val id: UUID, val animalId: UUID, val colorId: UUID?, val colorCode: String?, val colorName: String?, val pattern: String?, val hair: String?,
+                  val markings: String?, val changedAt: java.time.LocalDate, val note: String?, val by: UUID?, val createdAt: java.time.Instant, val device: String)
+        val raws = jdbc.sql(
             """
             SELECT h.id, h.animal_id, h.coat_color_id, cc.code AS cc_code, cc.name AS cc_name, h.coat_pattern, h.hair_type, h.markings_description,
                    h.changed_at, h.note, h.created_by, h.created_at, h.source_device
-            FROM coat_history h LEFT JOIN coat_color cc ON cc.id = h.coat_color_id WHERE h.id = :id AND h.deleted_at IS NULL
+            FROM coat_history h LEFT JOIN coat_color cc ON cc.id = h.coat_color_id WHERE h.id IN (:ids) AND h.deleted_at IS NULL
             """.trimIndent(),
-        ).param("id", id).query { rs, _ ->
-            val changed = rs.localDateOrNull("changed_at")!!
-            val created = rs.instant("created_at")
-            val author = authors.one(rs.uuidOrNull("created_by"), scope.isObserver()) ?: AuthorRef(null, null, null)
+        ).param("ids", ids.toSet()).query { rs, _ ->
+            Raw(rs.uuid("id"), rs.uuid("animal_id"), rs.uuidOrNull("coat_color_id"), rs.getString("cc_code"), rs.getString("cc_name"), rs.getString("coat_pattern"),
+                rs.getString("hair_type"), rs.getString("markings_description"), rs.localDateOrNull("changed_at")!!, rs.getString("note"), rs.uuidOrNull("created_by"),
+                rs.instant("created_at"), rs.getString("source_device"))
+        }.list()
+        val people = authors.byIds(raws.mapNotNull { it.by }, scope.isObserver())
+        return raws.map { r ->
             CoatHistoryDto(
-                rs.uuid("id"), rs.uuidOrNull("coat_color_id")?.let { CodeLabel(rs.getString("cc_code"), rs.getString("cc_name")) },
-                rs.getString("coat_pattern"), rs.getString("hair_type"), rs.getString("markings_description"), changed, rs.getString("note"),
-                Authorship(author, changed.atStartOfDay(ZoneId.of(props.timezone)).toInstant(), created, created, SourceDevice.valueOf(rs.getString("source_device")), false),
-            ) to rs.uuid("animal_id")
-        }.optional().orElse(null)
+                r.id, r.colorId?.let { CodeLabel(r.colorCode!!, r.colorName!!) }, r.pattern, r.hair, r.markings, r.changedAt, r.note,
+                Authorship(r.by?.let { people[it] } ?: AuthorRef(null, null, null), r.changedAt.atStartOfDay(ZoneId.of(props.timezone)).toInstant(), r.createdAt, r.createdAt,
+                    SourceDevice.valueOf(r.device), false),
+            ) to r.animalId
+        }
+    }
 
     private companion object {
         val COAT_KEYS = setOf("id", "coatColorId", "coatPattern", "hairType", "markingsDescription", "changedAt", "note")

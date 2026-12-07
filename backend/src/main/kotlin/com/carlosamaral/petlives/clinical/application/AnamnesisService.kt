@@ -1,14 +1,13 @@
 package com.carlosamaral.petlives.clinical.application
 
 import com.carlosamaral.petlives.shared.clinicalcommon.ClinicalGuard
+import com.carlosamaral.petlives.shared.clinicalcommon.JsonIn
 import com.carlosamaral.petlives.clinical.adapter.persistence.AnamnesisRow
 import com.carlosamaral.petlives.clinical.adapter.persistence.ClinicalCatalogReader
 import com.carlosamaral.petlives.clinical.adapter.persistence.ClinicalRepository
 import com.carlosamaral.petlives.clinical.adapter.persistence.EncounterRow
 import com.carlosamaral.petlives.clinical.adapter.persistence.RowMeta
 import com.carlosamaral.petlives.clinical.domain.AnamnesisRules
-import com.carlosamaral.petlives.clinical.domain.EventTimes
-import com.carlosamaral.petlives.organization.application.readClientId
 import com.carlosamaral.petlives.shared.audit.AuditAction
 import com.carlosamaral.petlives.shared.audit.AuditWriter
 import com.carlosamaral.petlives.shared.domain.FieldError
@@ -68,8 +67,8 @@ class AnamnesisService(
     }
 
     private fun write(user: CurrentUser, encounter: EncounterRow, previous: AnamnesisRow?, body: JsonNode, opts: WriteOpts): AnamnesisWrite {
-        val r = BodyReader.of(body)
-        val id = readClientId(body, r.errors)
+        val r = JsonIn.of(body)
+        val id = r.clientId()
         id?.let { existing ->
             repo.anamnesis(existing)?.let { row ->
                 if (row.encounterId == encounter.id && sameContent(row, body)) return AnamnesisWrite(mapper.anamneses(listOf(row)).single(), created = false)
@@ -79,13 +78,13 @@ class AnamnesisService(
         val templateId = r.uuid("templateId", required = true)
         val answers = body.get("answers")
         if (answers == null || answers.isNull) r.errors.add("answers", "REQUIRED", "Campo obrigatório.")
-        val freeText = r.string("freeText", 20000)
+        val freeText = r.str("freeText", max = 20000)
         val eventAt = r.instant("eventAt", required = true)
         val recordedAtIn = r.instant("recordedAt")
-        val reason = if (previous != null) r.string("correctionReason", 500, required = true, min = 5) else null
+        val reason = if (previous != null) r.str("correctionReason", required = true, min = 5, max = 500) else null
         r.errors.throwIfAny()
         val now = clock.instant()
-        if (EventTimes.isInFuture(eventAt!!, now)) throw EncounterService.eventInFuture("eventAt")
+        guard.checkEventAt(eventAt!!)
 
         val animal = catalog.animal(encounter.animalId) ?: throw Problems.notFound("Animal não encontrado.")
         val template = catalog.template(templateId!!)

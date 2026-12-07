@@ -288,13 +288,15 @@ class NutritionIntegrationTest : ClinicalModulesTestBase() {
 
     @Test
     fun `corrigir execucao preterida e 422`() {
-        org.junit.jupiter.api.Assumptions.assumeTrue(!jdbc.sql("SELECT to_regclass('sync_conflict') IS NOT NULL").query(Boolean::class.java).single(), "FK de sync_conflict presente")
         val w = world()
         val plan = createPlan(w)
         val item = itemId(plan)
         val id = post("/api/web/v1/feeding-executions", w.vet, execBody(item, slot(day(-1)))).expect(201).text("id")
-        jdbc.sql("UPDATE feeding_execution SET rejected_by_conflict_id = :c WHERE id = :id").param("c", UUID.randomUUID()).param("id", UUID.fromString(id)).update()
-        post("/api/web/v1/feeding-executions/$id/corrections", w.vet, execBody(item, slot(day(-1)), "DONE", mapOf("correctionReason" to "tentativa"))).expectProblem(422, "version-rejected")
+        val c1 = post("/api/web/v1/feeding-executions/$id/corrections", w.vet, execBody(item, slot(day(-1)), "PARTIAL", mapOf("actualQuantity" to 50, "correctionReason" to "primeira"))).expect(201).text("id")
+        val c2 = post("/api/web/v1/feeding-executions/$id/corrections", w.admin, execBody(item, slot(day(-1)), "PARTIAL", mapOf("actualQuantity" to 60, "correctionReason" to "segunda"))).expect(201).text("id")
+        chooseVersion(w.admin, "feeding_execution", UUID.fromString(id), UUID.fromString(c1)).expect(200)
+        assertTrue(jdbc.sql("SELECT rejected_by_conflict_id IS NOT NULL FROM feeding_execution WHERE id = :i").param("i", UUID.fromString(c2)).query(Boolean::class.java).single())
+        post("/api/web/v1/feeding-executions/$c2/corrections", w.vet, execBody(item, slot(day(-1)), "DONE", mapOf("correctionReason" to "tentativa"))).expectProblem(422, "version-rejected")
     }
 
     @Test

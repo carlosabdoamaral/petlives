@@ -130,7 +130,7 @@ Como funciona:
   `idempotency-key-reuse` e não grava nada. Corpo máximo de 5 MB (413). ADMIN e OBSERVER recebem 403; TUTOR só envia
   `feeding_execution`, `animal` e `animal_identifier`. As entidades chegam por beans `SyncEntityHandler`; sem handler a
   operação é `REJECTED` (`validation-error`, `NOT_SUPPORTED`). Este módulo traz `animal`, `tutor`, `animal_identifier`
-  e `coat_history`; os clínicos entram na integração.
+  e `coat_history`; os clínicos entram por handlers dos módulos clinical, health, reproduction, nutrition e environment.
 - Conflitos: campo alterado no servidor depois do `baseVersion` mantém o valor do servidor e gera `sync_conflict`
   `FIELD` (a operação volta `CONFLICT`; os outros campos são aplicados). `UPSERT` de registro excluído gera
   `EDIT_AFTER_DELETE`. `DIVERGENT_CORRECTION` é criado pela porta `SyncConflictRecorder` e resolvido pelo bean
@@ -154,12 +154,12 @@ Como funciona:
 Desvios e lacunas (contrato silencioso, menor comportamento coerente):
 - Exportação grava JSON Lines (`.jsonl`), não parquet (sem dependência nova); `files[].path` é relativo a `petlives.export-dir`.
 - `sync_operation` sem `REVOKE UPDATE` (a anonimização precisa redigir a resposta). Rotina de expurgo por retenção não implementada.
-- FKs `rejected_by_conflict_id` das tabelas clínicas ficam para a integração (faixa 140-149).
+- FKs `rejected_by_conflict_id` das tabelas clínicas e FKs de `alert` (vacinação, evento reprodutivo, item de plano e avaliação) estão em `140-integration.sql`.
 - O `deviceId` do corpo do push vai para `sync_operation.device_id`; o `device_id` da auditoria vem do cabeçalho `X-Device-Id`.
 - Criar `animal_identifier` e `coat_history` pelo push exige `payload.animalId`; `animalId` foi acrescentado aos dados do
   pull dessas duas entidades. `DELETE` de identificador e de pelagem é rejeitado (imutáveis).
-- P1 e P3: as listas clínicas (`measurements`, `vaccinations`, `reproductiveEvents`, `feedingExecutions`) são linhas cruas
-  da tabela do módulo dono (chaves em camelCase) e vêm vazias enquanto a tabela não existir; os DTOs clínicos entram na integração.
+- P1 e P3: as listas clínicas (`measurements`, `vaccinations`, `reproductiveEvents`, `feedingExecutions`) trazem todas as versões
+  como os DTOs dos módulos donos (os mesmos das listas web), não mais linhas cruas.
 - Tombstones: não há saída de escopo por troca de tutor para o perfil TUTOR; entrada em escopo (vínculo novo) exige reset
   do cursor no aparelho; cascata de `feeding_plan_version` e `feeding_plan_item` não implementada; um grupo grande de
   tombstones pode passar de `limit`. `lastSyncAt` do pull é ignorado.
@@ -187,10 +187,9 @@ consumidas por `ObjectProvider`: ausentes, `EnvironmentAssessmentDto.alerts` vem
 `ReproductiveStatusPort` (novo, em `shared/integration`) deixa a ficha do animal (registry) mostrar o estado reprodutivo.
 
 Decisões e lacunas (o contrato não fecha estes pontos; adotado o menor comportamento coerente):
-- Esta base não tem as migrações `050` (clinical) nem `110` (sync). A função `guard_append_only_record()` é criada em
-  `060-health.sql`; `encounter_id` e `rejected_by_conflict_id` ficam sem FK. A FK de `encounter_id` é criada
-  condicionalmente (`to_regclass('encounter')`); a de `sync_conflict` deve ser acrescentada quando o módulo existir.
-  O teste de `version-rejected` é pulado enquanto `sync_conflict` existir (preterir exige conflito real).
+- A função `guard_append_only_record()` é criada em `060-health.sql`; a FK de `encounter_id` é criada condicionalmente
+  (`to_regclass('encounter')`) e as de `rejected_by_conflict_id` entraram em `140-integration.sql`. Os testes de `version-rejected`
+  usam um conflito real: duas correções da mesma versão (conflito `DIVERGENT_CORRECTION`) e S3 `CHOOSE_VERSION`.
 - Próxima dose (`modelo-dados` §3.6): a data por idade da próxima dose da série nunca fica antes da aplicação.
   `withdrawalEndsAt` usa a data local da aplicação. A antecedência da agenda vem de `species.vaccine_alert_lead_days`
   (sem valor, `defaultDaysBefore` da regra VAC-AGENDA-01 no banco). `nextDoseDueDate` informado e diferente do cálculo marca `nextDoseAdjusted`.
@@ -219,3 +218,44 @@ Decisões e lacunas (o contrato não fecha estes pontos; adotado o menor comport
 - Testes de integração: cada chamada de `AbstractIntegrationTest` usa um IP de cliente único (`ip =` fixa um IP quando o teste quer o limite por IP). `CapturingEmailGateway.awaitTo/awaitTokenTo` esperam o e-mail assíncrono.
 - A API recusa subir com `LIQUIBASE_CONTEXTS` contendo `dev` e `APP_URL` fora de localhost, e com `PSEUDONYMIZATION_SALT` de menos de 32 caracteres.
 - Exportação: `ExportColumnGuardIntegrationTest` classifica toda coluna de texto das tabelas exportadas; coluna nova de texto precisa ser removida em `ExportRules` ou entrar na lista de permitidas do teste, com justificativa.
+
+## timeline/dashboard/reports
+
+Rotas (`/api/web/v1`): H1 `GET /animals/{id}/timeline`, H2 `GET /animals/{id}/series` (todos os perfis, S-TUTOR), B1
+`GET /dashboard/today` (ADMIN, VET, OBSERVER), G1 `GET /reports/summary` (ADMIN, VET, OBSERVER, TUTOR) e G2
+`GET /exports/clinical-records` (ADMIN, VET, TUTOR). Changelogs: `125-timeline-view.sql` (visão `animal_timeline_v`, modelo-dados §4) e
+`140-integration.sql` (FKs adiadas entre módulos). Pacotes: `registry/timeline` (H1, H2) e `reports` (B1, G1, G2); ambos são
+camadas de composição que chamam os serviços dos módulos donos.
+
+Como funciona:
+- H1: a visão entrega a página por `(event_at DESC, record_id DESC)` com cursor; `kinds` repetido ou em lista, `from` e `to`
+  (AAAA-MM-DD, fuso `petlives.timezone`); limite padrão 4, máximo 50. Os blocos por tipo são os DTOs dos módulos donos
+  (variante do perfil: observador sem tutor e sem identidade de autor TUTOR) mais `previousVersions` (da mais recente para a
+  original; `correctionReason` e `correctedBy` vêm da versão que substituiu). Cadeias e detalhes são carregados em lote por tipo
+  (uma consulta recursiva de ancestrais por tabela), sem N+1. Item `corrected` = alguma versão tem `previousVersionId`.
+- H2: `type` obrigatório (`WEIGHT`, `TEMPERATURE`, `BCS`). Pontos = versões vigentes numéricas. Faixas do banco: peso adulto da raça
+  a partir de `species.young_max_days + 1` (sem faixa antes disso e sem faixa quando a raça não tem peso); temperatura por grupo
+  etário em `reference_range` (via retal); ECC `ideal_min..ideal_max` da escala da espécie.
+- B1: contagens por escopo (animais `ACTIVE`, atendimentos da semana de segunda a domingo e de hoje, alertas ativos por gravidade);
+  `lastSyncAt` = última `sync_operation` de usuários vinculados aos endereços do escopo; `syncConflicts.open` pela porta
+  `OpenConflictQuery` (ADMIN todos, VET os próprios, OBSERVER 0); listas de até 5 vindas de V4, Q3 e F8; aderência de 7 dias
+  com a mesma fórmula de F7 (`null` sem ocorrência vencida).
+- G1: `from` e `to` obrigatórios (máx. 366 dias). TUTOR só `ANIMAL` ou `ADDRESS` (só os próprios animais), sem alertas e sem ambiente.
+  `overdueAtEnd` usa o critério da agenda V4 com o último dia como "hoje"; gestações em aberto no fim seguem a regra de Q3 até o fim do período.
+- G2: CSV UTF-8 com BOM (o Excel em português precisa dele), `;`, CRLF, decimal com vírgula, datas `dd/MM/aaaa HH:mm:ss` no fuso do
+  sistema; texto que começa com `= + - @` ganha `'` (injeção de fórmula). Traz todas as versões (`versao_anterior_id`,
+  `motivo_correcao`, `situacao_versao` = VIGENTE, SUBSTITUIDA ou PRETERIDA). Nunca sai dado de tutor: autor com perfil TUTOR vai sem
+  nome, e observações, notas e texto livre ficam de fora. VET exporta só `created_by` = ele; ADMIN tudo; TUTOR só os próprios animais.
+
+Decisões e lacunas (o contrato não fecha estes pontos):
+- As colunas do CSV não estão no contrato; os cabeçalhos pt-BR foram definidos em `ClinicalExportService` (valores de enumeração saem
+  como código). Sem limite de linhas: o arquivo é montado em memória (MVP).
+- `ALERTS` no G2: TUTOR recebe 403 (alertas não são do tutor); VET só recebe alertas que nasceram de aferição, vacinação ou evento
+  reprodutivo criado por ele, ou de atendimento dele (alerta é gerado pelo sistema, então `created_by` não serve).
+- A visão `animal_timeline_v` fixa `America/Sao_Paulo` para converter `coat_history.changed_at` (data) em instante e tem a coluna extra
+  `created_at` (usada em `receivedAt`). Mudar o fuso do sistema exige novo changelog.
+- A aderência alimentar considera só animais `ACTIVE` e planos vigentes; G1 não limita a 90 dias como F7.
+- `feedingExecution` na linha do tempo traz `foodName`, `plannedQuantity` e `unit` do item do plano (campos extras além do DTO do módulo).
+- Simplificações: `clinical` passou a usar `JsonIn`, `ClinicalGuard.checkEventAt` e `AuthorshipFactory` de `shared/clinicalcommon`
+  (removidos `BodyReader`, `EventTimes` e `ClinicalMapper.authorship`). `sameContent` de aferição e anamnese continua em `clinical`:
+  compara o corpo com a linha, e `ContentCompare` compara valores de colunas.

@@ -1,6 +1,7 @@
 package com.carlosamaral.petlives.clinical.application
 
 import com.carlosamaral.petlives.shared.clinicalcommon.ClinicalGuard
+import com.carlosamaral.petlives.shared.clinicalcommon.JsonIn
 import com.carlosamaral.petlives.clinical.adapter.persistence.AnimalCtx
 import com.carlosamaral.petlives.clinical.adapter.persistence.ClinicalCatalogReader
 import com.carlosamaral.petlives.clinical.adapter.persistence.ClinicalRepository
@@ -9,13 +10,11 @@ import com.carlosamaral.petlives.clinical.adapter.persistence.MeasurementRow
 import com.carlosamaral.petlives.clinical.adapter.persistence.RowMeta
 import com.carlosamaral.petlives.clinical.domain.AgeGroups
 import com.carlosamaral.petlives.clinical.domain.BcsRules
-import com.carlosamaral.petlives.clinical.domain.EventTimes
 import com.carlosamaral.petlives.clinical.domain.HardLimitRules
 import com.carlosamaral.petlives.clinical.domain.HydrationRules
 import com.carlosamaral.petlives.clinical.domain.HydrationSigns
 import com.carlosamaral.petlives.clinical.domain.MeasurementRules
 import com.carlosamaral.petlives.clinical.domain.Pt
-import com.carlosamaral.petlives.organization.application.readClientId
 import com.carlosamaral.petlives.shared.audit.AuditAction
 import com.carlosamaral.petlives.shared.audit.AuditWriter
 import com.carlosamaral.petlives.shared.config.PetlivesProperties
@@ -97,33 +96,33 @@ class MeasurementService(
     // ------------------------------------------------------------------ núcleo
 
     private fun write(user: CurrentUser, encounter: EncounterRow, previous: MeasurementRow?, body: JsonNode, opts: WriteOpts): MeasurementWrite {
-        val r = BodyReader.of(body)
-        val id = readClientId(body, r.errors)
+        val r = JsonIn.of(body)
+        val id = r.clientId()
         id?.let { existing ->
             repo.measurement(existing)?.let { row ->
                 if (row.encounterId == encounter.id && sameContent(row, body)) return MeasurementWrite(response(row), created = false)
                 throw ProblemException(ProblemType.ID_ALREADY_USED, "Este identificador já foi usado por outro registro.")
             }
         }
-        val type = previous?.type ?: r.string("type", 30, required = true)
-        if (previous != null) r.string("type", 30)?.let { if (it != previous.type) r.errors.add("type", "IMMUTABLE", "O tipo da aferição não muda em uma correção.", it) }
+        val type = previous?.type ?: r.str("type", required = true, max = 30)
+        if (previous != null) r.str("type", max = 30)?.let { if (it != previous.type) r.errors.add("type", "IMMUTABLE", "O tipo da aferição não muda em uma correção.", it) }
         if (type != null && type !in MeasurementRules.TYPES) r.errors.add("type", "INVALID_VALUE", "Tipo de aferição inválido.", type)
         val numericIn = r.decimal("numericValue")
-        val unit = r.string("unit", 10)
-        val method = r.string("method", 30)
-        val detailsIn = r.obj("details")
-        val note = r.string("note", 1000)
-        val context = r.string("context", 20) ?: "REST"
+        val unit = r.str("unit", max = 10)
+        val method = r.str("method", max = 30)
+        val detailsIn = r.objectNode("details")
+        val note = r.str("note", max = 1000)
+        val context = r.str("context", max = 20) ?: "REST"
         if (context !in MeasurementRules.CONTEXTS) r.errors.add("context", "INVALID_VALUE", "Contexto inválido. Aceitos: ${MeasurementRules.CONTEXTS.joinToString(", ")}.", context)
         val eventAt = r.instant("eventAt", required = true)
         val recordedAtIn = r.instant("recordedAt")
         val bodyTypeId = r.uuid("bodyMeasurementTypeId")
-        val reason = if (previous != null) r.string("correctionReason", 500, required = true, min = 5) else null
+        val reason = if (previous != null) r.str("correctionReason", required = true, min = 5, max = 500) else null
         if (type != null && type in MeasurementRules.TYPES) r.errors.addAll(MeasurementRules.validateFormat(type, numericIn, unit, method, detailsIn))
         r.errors.throwIfAny()
         type!!
         val now = clock.instant()
-        if (EventTimes.isInFuture(eventAt!!, now)) throw EncounterService.eventInFuture("eventAt")
+        guard.checkEventAt(eventAt!!)
 
         val animal = catalog.animal(encounter.animalId) ?: throw Problems.notFound("Animal não encontrado.")
         val ageGroup = AgeGroups.of(animal.birthDate, LocalDate.ofInstant(eventAt, zone), animal.neonateMaxDays, animal.youngMaxDays)

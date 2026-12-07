@@ -11,7 +11,6 @@ import com.carlosamaral.petlives.shared.integration.SyncPullSource
 import com.carlosamaral.petlives.shared.integration.SyncStatus
 import com.carlosamaral.petlives.shared.security.CurrentUserLoader
 import com.carlosamaral.petlives.shared.security.PetlivesAuthentication
-import com.carlosamaral.petlives.alerts.deactivateForeignAlertRules
 import com.carlosamaral.petlives.support.AbstractIntegrationTest
 import com.carlosamaral.petlives.support.TestUser
 import java.time.Instant
@@ -22,7 +21,6 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.security.core.context.SecurityContextHolder
@@ -32,8 +30,6 @@ import tools.jackson.databind.JsonNode
 /** Handlers de push (§9.2), fontes de pull (Y3), resolvedor de correção divergente e resumo de alertas do cadastro. */
 class ClinicalSyncAndRegistryIntegrationTest : AbstractIntegrationTest() {
 
-    @BeforeEach
-    fun isolateRules() = deactivateForeignAlertRules(jdbc)
 
     @Autowired lateinit var handlers: List<SyncEntityHandler>
     @Autowired lateinit var sources: List<SyncPullSource>
@@ -146,7 +142,7 @@ class ClinicalSyncAndRegistryIntegrationTest : AbstractIntegrationTest() {
             .query { rs, _ -> rs.getString("id") to rs.getBoolean("divergent_correction") }.list().toMap()
         assertEquals(mapOf(v1 to true, v2 to true), flags)
         val resolver = resolvers.single { it.entity == "measurement" }
-        val conflict = Uuid7.generate()
+        val conflict = divergentConflictId("measurement", UUID.fromString(base))
         resolver.chooseVersion(conflict, UUID.fromString(v1), listOf(UUID.fromString(v1), UUID.fromString(v2)))
         val rejected = jdbc.sql("SELECT rejected_by_conflict_id FROM measurement WHERE id = :i").param("i", UUID.fromString(v2)).query(UUID::class.java).single()
         assertEquals(conflict, rejected)

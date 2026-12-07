@@ -22,7 +22,6 @@ import java.util.UUID
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import tools.jackson.databind.node.ObjectNode
@@ -230,11 +229,14 @@ class ReproductionIntegrationTest : ClinicalModulesTestBase() {
 
     @Test
     fun `corrigir versao preterida e 422`() {
-        assumeTrue(!jdbc.sql("SELECT to_regclass('sync_conflict') IS NOT NULL").query(Boolean::class.java).single(), "FK de sync_conflict presente")
         val w = world()
-        val id = post(base, w.vet, mating(female(w), 3)).expect(201).text("id")
-        jdbc.sql("UPDATE reproductive_event SET rejected_by_conflict_id = :c WHERE id = :id").param("c", UUID.randomUUID()).param("id", UUID.fromString(id)).update()
-        post("$base/$id/corrections", w.vet, mating(female(w), 3, mapOf("correctionReason" to "tentativa"))).expectProblem(422, "version-rejected")
+        val f = female(w)
+        val id = post(base, w.vet, mating(f, 3)).expect(201).text("id")
+        val c1 = post("$base/$id/corrections", w.vet, mating(f, 3, mapOf("correctionReason" to "primeira"))).expect(201).text("id")
+        val c2 = post("$base/$id/corrections", w.admin, mating(f, 4, mapOf("correctionReason" to "segunda"))).expect(201).text("id")
+        chooseVersion(w.admin, "reproductive_event", UUID.fromString(id), UUID.fromString(c1)).expect(200)
+        assertTrue(jdbc.sql("SELECT rejected_by_conflict_id IS NOT NULL FROM reproductive_event WHERE id = :i").param("i", UUID.fromString(c2)).query(Boolean::class.java).single())
+        post("$base/$c2/corrections", w.vet, mating(f, 3, mapOf("correctionReason" to "tentativa"))).expectProblem(422, "version-rejected")
     }
 
     @Test

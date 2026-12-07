@@ -123,6 +123,10 @@ class NutritionRepository(private val jdbc: JdbcClient, private val scope: Scope
         else jdbc.sql("SELECT $versionSelect FROM feeding_plan_version v WHERE v.plan_id IN (:ids) ORDER BY v.plan_id, v.version_number").param("ids", planIds.toSet())
             .query { rs, _ -> version(rs) }.list()
 
+    fun versionsByIds(ids: Collection<UUID>): List<VersionRow> =
+        if (ids.isEmpty()) emptyList()
+        else jdbc.sql("SELECT $versionSelect FROM feeding_plan_version v WHERE v.id IN (:ids)").param("ids", ids.toSet()).query { rs, _ -> version(rs) }.list()
+
     fun versionById(id: UUID): VersionRow? =
         jdbc.sql("SELECT $versionSelect FROM feeding_plan_version v WHERE v.id = :id").param("id", id).query { rs, _ -> version(rs) }.optional().orElse(null)
 
@@ -201,7 +205,7 @@ class NutritionRepository(private val jdbc: JdbcClient, private val scope: Scope
         jdbc.sql("SELECT $contextSelect $contextFrom WHERE p.id = :p ORDER BY v.version_number, i.created_at, i.id").param("p", planId).query { rs, _ -> context(rs) }.list()
 
     /** Itens cujo período efetivo pode tocar [from]..[to] e cujo animal está no escopo do usuário (animal ativo). */
-    fun itemContextsInScope(animalId: UUID?, addressId: UUID?, speciesId: UUID?, from: LocalDate, to: LocalDate): List<ItemContext> {
+    fun itemContextsInScope(animalId: UUID?, addressId: UUID?, speciesId: UUID?, from: LocalDate, to: LocalDate, companyId: UUID? = null): List<ItemContext> {
         val scoped = scope.animalFilter("a")
         val where = StringBuilder("WHERE a.deleted_at IS NULL AND a.status = 'ACTIVE' AND ${scoped.sql} AND v.valid_from <= :to AND (v.valid_to IS NULL OR v.valid_to >= :from)")
         val params = LinkedHashMap<String, Any?>(scoped.params)
@@ -209,6 +213,7 @@ class NutritionRepository(private val jdbc: JdbcClient, private val scope: Scope
         animalId?.let { where.append(" AND a.id = :animalId"); params["animalId"] = it }
         addressId?.let { where.append(" AND a.address_id = :addressId"); params["addressId"] = it }
         speciesId?.let { where.append(" AND a.species_id = :speciesId"); params["speciesId"] = it }
+        companyId?.let { where.append(" AND a.address_id IN (SELECT ad.id FROM address ad WHERE ad.company_id = :companyId)"); params["companyId"] = it }
         return jdbc.sql("SELECT $contextSelect $contextFrom $where ORDER BY i.id").params(params).query { rs, _ -> context(rs) }.list()
     }
 
@@ -243,6 +248,17 @@ class NutritionRepository(private val jdbc: JdbcClient, private val scope: Scope
 
     fun findExecutionUnscoped(id: UUID): ExecRow? =
         jdbc.sql("SELECT $execSelect $execJoins WHERE e.id = :id").param("id", id).query { rs, _ -> exec(rs) }.optional().orElse(null)
+
+    /** Execuções por id (qualquer versão), sem escopo: o chamador já validou o acesso (linha do tempo). */
+    fun executionsByIds(ids: Collection<UUID>): List<ExecRow> =
+        if (ids.isEmpty()) emptyList()
+        else jdbc.sql("SELECT $execSelect $execJoins WHERE e.id IN (:ids)").param("ids", ids.toSet()).query { rs, _ -> exec(rs) }.list()
+
+    /** Itens (com alimento) por id: nome do alimento, quantidade e unidade previstos de cada execução. */
+    fun itemsByIds(ids: Collection<UUID>): List<ItemRow> =
+        if (ids.isEmpty()) emptyList()
+        else jdbc.sql("SELECT $itemSelect FROM feeding_plan_item i JOIN food f ON f.id = i.food_id WHERE i.id IN (:ids)").param("ids", ids.toSet())
+            .query { rs, _ -> item(rs) }.list()
 
     /** Marcação original da ocorrência (a que ocupa o índice único do horário). */
     fun originalExecution(planItemId: UUID, scheduledAt: Instant): ExecRow? =

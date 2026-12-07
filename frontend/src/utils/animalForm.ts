@@ -254,3 +254,50 @@ export function camposEmConflito(erros: FieldError[]): ChaveCampoApi[] {
   }
   return [...vistos]
 }
+
+// ---------------------------------------------------------------- conflito de edição (ADR-009)
+
+export interface ConflitoCampo {
+  campo: ChaveCampoApi
+  rotulo: string
+  /** Valor atual do servidor (`rejectedValue` do erro), só para campos de texto simples; nulo = "alterado por outra pessoa". */
+  valorServidor: string | null
+  /** O que o usuário digitou, nos mesmos campos simples. */
+  seuValor: string | null
+}
+
+const CAMPOS_SIMPLES: ChaveCampoApi[] = ['name', 'sex', 'birthDate', 'birthDateEstimated', 'coatPattern', 'hairType', 'markingsDescription', 'status', 'breedKind']
+const ROTULO_VALOR: Record<string, string> = {
+  MALE: 'Macho',
+  FEMALE: 'Fêmea',
+  UNKNOWN: 'Indefinido',
+  ACTIVE: 'Ativo',
+  INACTIVE: 'Inativo',
+  DECEASED: 'Óbito',
+  DEFINED: 'Raça definida',
+  UNDEFINED: 'SRD (sem raça definida)',
+  CROSSBREED: 'Cruzamento',
+}
+
+function textoSimples(v: unknown): string | null {
+  if (v === null || v === undefined || v === '') return '(vazio)'
+  if (typeof v === 'boolean') return v ? 'Sim' : 'Não'
+  if (typeof v === 'string' || typeof v === 'number') return ROTULO_VALOR[String(v)] ?? String(v)
+  return null
+}
+
+/** Monta, a partir do 409 `field-conflict`, a lista "campo: seu valor x valor atual" para o usuário decidir. */
+export function descreverConflitos(erros: FieldError[], meus: CamposApi): ConflitoCampo[] {
+  const lista: ConflitoCampo[] = []
+  for (const campo of camposEmConflito(erros)) {
+    const erro = erros.find((e) => e.field.replace(/\[.*$/, '').replace(/\..*$/, '') === campo)
+    const simples = CAMPOS_SIMPLES.includes(campo)
+    lista.push({
+      campo,
+      rotulo: ROTULO_CAMPO_ANIMAL[campo],
+      valorServidor: simples ? textoSimples(erro?.rejectedValue) : null,
+      seuValor: simples ? textoSimples(meus[campo]) : null,
+    })
+  }
+  return lista
+}

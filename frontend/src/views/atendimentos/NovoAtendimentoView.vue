@@ -95,7 +95,7 @@
               >
                 <template #extra>
                   <CampoTexto v-model="pa.texto2" rotulo="Pressão diastólica (mmHg)" inputmode="numeric" />
-                  <ControleSegmentado v-model="pa.metodo" :opcoes="opcoesMetodoPa" rotulo="Método de aferição da pressão" compacto />
+                  <ControleSegmentado v-model="pa.metodo" :opcoes="opcoesMetodoPa" rotulo="Método de aferição da pressão" :compacto="true" />
                 </template>
               </LinhaAfericao>
               <BotaoPl variante="tonal" :tamanho="44" :carregando="pa.gravando" @click="registrarPa">Registrar pressão</BotaoPl>

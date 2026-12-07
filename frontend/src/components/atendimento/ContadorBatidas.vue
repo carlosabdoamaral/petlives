@@ -2,7 +2,7 @@
   <section class="contador" aria-labelledby="cb-titulo">
     <h2 id="cb-titulo" class="sr-only">Contador de frequência cardíaca e respiratória</h2>
     <ControleSegmentado v-model="modoSelecionado" :opcoes="opcoesModo" rotulo="O que contar" />
-    <ControleSegmentado v-model="janelaTexto" :opcoes="opcoesJanela" rotulo="Janela de contagem" compacto />
+    <ControleSegmentado v-model="janelaTexto" :opcoes="opcoesJanela" rotulo="Janela de contagem" :compacto="true" />
     <p class="cronometro display tabular" role="timer" :aria-label="`Tempo decorrido ${tempo}`">{{ tempo }}</p>
     <button
       type="button"

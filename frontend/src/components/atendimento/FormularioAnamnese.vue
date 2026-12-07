@@ -23,7 +23,7 @@
             </fieldset>
             <div v-else-if="c.type === 'BOOLEAN'" class="booleano">
               <span :id="`${uid}-${s.code}-${c.code}`" class="rotulo-bool">{{ c.label }}</span>
-              <ControleSegmentado :model-value="booleanoDe(s.code, c.code)" :opcoes="OPCOES_BOOL" :rotulo="c.label" compacto @update:model-value="definirBool(s.code, c.code, $event)" />
+              <ControleSegmentado :model-value="booleanoDe(s.code, c.code)" :opcoes="OPCOES_BOOL" :rotulo="c.label" :compacto="true" @update:model-value="definirBool(s.code, c.code, $event)" />
             </div>
             <CampoTexto
               v-else-if="c.type === 'NUMBER'"

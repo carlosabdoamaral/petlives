@@ -6,7 +6,7 @@
       <BotaoPl variante="texto" :tamanho="48" @click="abrirNota">Manter e anotar</BotaoPl>
     </div>
     <form v-else class="nota" @submit.prevent="enviar">
-      <CampoArea v-model="texto" rotulo="Anotação sobre esta aferição" obrigatorio :linhas="2" :erro="erroNota" :maxlength="1000" />
+      <CampoArea v-model="texto" rotulo="Anotação sobre esta aferição" :obrigatorio="true" :linhas="2" :erro="erroNota" :maxlength="1000" />
       <div class="acoes">
         <BotaoPl variante="escura" :tamanho="48" tipo="submit" :carregando="salvando">Salvar anotação</BotaoPl>
         <BotaoPl variante="texto" :tamanho="48" @click="notaAberta = false">Cancelar</BotaoPl>

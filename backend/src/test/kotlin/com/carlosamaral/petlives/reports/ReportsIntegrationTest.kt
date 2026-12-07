@@ -116,6 +116,19 @@ class ReportsIntegrationTest : ClinicalModulesTestBase() {
         get("/api/web/v1/reports/summary?scope=$scope&id=$id&from=$from&to=$to$extra", user)
 
     @Test
+    fun `R-19 peso fora da faixa da raca e informativo e nao entra em fora da faixa`() {
+        val w = world()
+        val a = dog(w)
+        jdbc.sql("UPDATE animal SET breed_kind = 'DEFINED', breed_id = (SELECT id FROM breed WHERE code = 'PUG') WHERE id = :a").param("a", a).update()
+        val enc = post("/api/web/v1/encounters", w.vet, mapOf("animalId" to a.toString(), "reason" to "Peso", "startedAt" to ago(2))).expect(201).text("id")
+        post("/api/web/v1/encounters/$enc/measurements", w.vet, mapOf("type" to "WEIGHT", "numericValue" to 25, "unit" to "kg", "method" to "SCALE", "eventAt" to ago(1))).expect(201)
+        assertEquals("ABOVE", jdbc.sql("SELECT reference_status FROM measurement WHERE encounter_id = :e").param("e", UUID.fromString(enc)).query(String::class.java).single())
+        val weight = summary(w.vet, "ANIMAL", a).expect(200)["measurements"].first { it["type"].stringValue() == "WEIGHT" }
+        assertEquals(1, weight["count"].intValue())
+        assertEquals(0, weight["outOfRange"].intValue())
+    }
+
+    @Test
     fun `resumo por animal agrega o periodo e traz a serie de peso`() {
         val w = world()
         val a = dog(w)
@@ -131,8 +144,6 @@ class ReportsIntegrationTest : ClinicalModulesTestBase() {
         val temp = r["measurements"].first { it["type"].stringValue() == "TEMPERATURE" }
         assertEquals(1, temp["count"].intValue())
         assertEquals(1, temp["outOfRange"].intValue())
-        // R-19/REV-15: o peso x faixa da raça é só informativo e não entra em "fora da faixa"
-        assertEquals(0, r["measurements"].first { it["type"].stringValue() == "WEIGHT" }["outOfRange"].intValue())
         assertEquals("degC", temp["unit"].stringValue())
         assertTrue(r["alerts"]["bySeverity"]["WARNING"].intValue() >= 1)
         assertEquals(0, r["alerts"]["bySeverity"]["CRITICAL"].intValue())

@@ -177,8 +177,9 @@ class VaccinationService(
         val computed = VaccinationRules.nextDoseDate(
             vaccine.generatesSchedule && vaccine.active, doseKind!!, appliedOn, animal.birthDate, nextStep, vaccine.boosterIntervalDays, protocol?.step,
         )
-        val nextDue = requestedNext ?: computed
-        val adjusted = requestedNext != null && requestedNext != computed
+        // REV-09: vacina inativa não gera agenda, nem com data informada à mão.
+        val nextDue = if (vaccine.active) requestedNext ?: computed else null
+        val adjusted = vaccine.active && requestedNext != null && requestedNext != computed
 
         val values = mapOf(
             "animal_id" to animal.id, "encounter_id" to encounterId, "vaccine_id" to vaccine.id, "dose_protocol_id" to protocolId, "dose_kind" to doseKind,

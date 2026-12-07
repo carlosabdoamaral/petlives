@@ -73,14 +73,41 @@ class VaccinationIntegrationTest : ClinicalModulesTestBase() {
     }
 
     @Test
-    fun `R-13 vacina inativa pode ser registrada, mas nao gera agenda`() {
+    fun `R-13 vacina inativa pode ser registrada, mas nao gera agenda nem com data informada`() {
         val w = world()
         val a = dog(w)
-        val body = booster(a, 5).toMutableMap().apply { put("vaccineId", vaccineId("LEISH_CAO").toString()) }
+        // vacina de teste: inativa, mas com agenda e reforço anual (só a inatividade impede a próxima dose)
+        val inactive = Uuid7.generate()
+        jdbc.sql(
+            "INSERT INTO vaccine (id, source_device, code, active, name, species_id, core, generates_schedule, booster_interval_days, validated, source) " +
+                "VALUES (:id, 'SYSTEM', :c, false, 'Inativa de teste', (SELECT id FROM species WHERE code = 'DOG'), false, true, 365, false, 'teste')",
+        ).param("id", inactive).param("c", "INATIVA-${fx.next()}").update()
+        val body = booster(a, 5) + ("vaccineId" to inactive.toString())
         val r = post(base, w.vet, body).expect(201)
         assertTrue(r["nextDoseDueDate"] == null || r["nextDoseDueDate"].isNull)
-        val unknown = body + ("vaccineId" to Uuid7.generate().toString())
-        post(base, w.vet, unknown).expect(400)
+        val manual = post(base, w.vet, body + mapOf("id" to Uuid7.generate().toString(), "nextDoseDueDate" to today().plusDays(30).toString())).expect(201)
+        assertTrue(manual["nextDoseDueDate"] == null || manual["nextDoseDueDate"].isNull)
+        assertFalse(manual["nextDoseAdjusted"].booleanValue())
+        // vacina inexistente continua sendo 400
+        post(base, w.vet, body + ("vaccineId" to Uuid7.generate().toString())).expect(400)
+    }
+
+    @Test
+    fun `T-06 alerta de vacina usa o rotulo da proxima dose do protocolo ou Reforco`() {
+        val w = world()
+        val a = dog(w, today().minusDays(50))
+        val series = post(
+            base, w.vet,
+            mapOf(
+                "animalId" to a.toString(), "vaccineId" to vaccineId("V8_V10").toString(), "doseProtocolId" to protocolId("V8_V10-D1").toString(),
+                "doseKind" to "SERIES_DOSE", "lotNumber" to "T6-${fx.next()}", "eventAt" to at(30),
+            ),
+        ).expect(201).text("id")
+        val horizon = today().plusDays(30)
+        assertEquals("2ª dose", scheduleSource.candidates(Instant.now(), horizon).first { it.subjectId.toString() == series }.context["doseLabel"])
+        val b = dog(w)
+        val booster = post(base, w.vet, booster(b, 380)).expect(201).text("id")
+        assertEquals("Reforço", scheduleSource.candidates(Instant.now(), horizon).first { it.subjectId.toString() == booster }.context["doseLabel"])
     }
 
     @Test

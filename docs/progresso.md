@@ -61,6 +61,7 @@ Aplicadas no backend (ver `docs/revisao-veterinaria.md` e REV-01 a REV-18; detal
 - R-18 (REV-14): atraso só após 60 min; PARCIAL vale 0,5 na aderência. R-19 (REV-15): peso fora da faixa da raça não entra em "fora da faixa" nos relatórios.
 
 Pendentes (lacunas de contrato ou decisão):
+- REV-09, avisos: o aviso "vacina inativa no catálogo" também precisa do campo de avisos na resposta; hoje a vacina inativa é aceita sem agenda (a data informada à mão é descartada) e sem aviso.
 - REV-09, lote vencido: continua 422 `lot-expired`. Aceitar com aviso e observação obrigatória exige um campo de observação na vacinação e um campo de avisos na resposta (contrato).
 - REV-07: a nota "lactação presumida encerrada" não tem campo no `ReproductiveStatus` (contrato).
 - R-19/REV-15: o cartão "Sinalização de apoio" com "Reaferir" para o peso é do frontend; o backend manteve o `referenceStatus` do peso (informativo) e não gera alerta por ele.

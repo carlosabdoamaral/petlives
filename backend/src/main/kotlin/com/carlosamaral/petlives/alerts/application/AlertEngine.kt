@@ -139,11 +139,13 @@ class AlertEngine(
         val rangeRules = rules.filter { it.type == "RANGE" }
         for (other in vigenteOfEncounter(loaded.encounterId)) {
             if (other.measurementId == loaded.fact.measurementId) continue
-            for (hit in Substitution.pick(RangeEvaluator.evaluate(rangeRules, other))) {
+            val otherLoaded = load(other.measurementId) ?: continue
+            for (hit in Substitution.pick(RangeEvaluator.evaluate(rangeRules, otherLoaded.fact))) {
                 val supersedingCodes = rules.filter { it.kind == "COMPOSITE" && hit.rule.code in it.supersedes }.map { it.code }
                 if (repo.activeInEncounter(loaded.encounterId, supersedingCodes)) continue
-                val alert = rangeAlert(hit, loaded.copy(fact = other), now)
-                if (repo.existsNotSuperseded(alert.dedupKey, SUPERSEDED_NOTE)) continue
+                val alert = rangeAlert(hit, otherLoaded, now)
+                // só volta o que a composta tinha substituído: chave sem histórico (ou com alerta descartado/resolvido por pessoa) não é recriada
+                if (!repo.wasOnlySuperseded(alert.dedupKey, SUPERSEDED_NOTE)) continue
                 repo.insertIfAbsent(alert)?.let { created += it }
             }
         }

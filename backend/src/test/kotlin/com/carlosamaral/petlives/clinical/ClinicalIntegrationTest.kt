@@ -523,4 +523,43 @@ class ClinicalIntegrationTest : AbstractIntegrationTest() {
             assertTrue(r["alerts"].none { it["type"].stringValue() == "TREND" }, "$type: ${r["alerts"]}")
         }
     }
+    @Test
+    fun `REV-12 FC equina acima de 60 em pos-exercicio vira WARNING rebaixado`() {
+        val horse = ctx(species = "EQUINE")
+        val enc = openEncounter(horse)
+        val rest = addMeasurement(enc, mapOf("type" to "HEART_RATE", "numericValue" to 72, "unit" to "bpm", "method" to "AUSCULTATION", "eventAt" to ago(5)), horse.vet).expect(201)
+        assertEquals("CRITICAL", rest["alerts"].first { it["ruleCode"].stringValue() == "FC-EQU-02" }["severity"].stringValue())
+        val exercise = addMeasurement(enc, mapOf("type" to "HEART_RATE", "numericValue" to 75, "unit" to "bpm", "method" to "AUSCULTATION", "context" to "POST_EXERCISE", "eventAt" to ago(4)), horse.vet).expect(201)
+        val fc = exercise["alerts"].first { it["ruleCode"].stringValue() == "FC-EQU-02" }
+        assertEquals("WARNING", fc["severity"].stringValue())
+        assertTrue(fc["downgraded"].booleanValue())
+    }
+
+    @Test
+    fun `R-16 pressao de neonato nao gera alerta de pressao`() {
+        val c = ctx(birthDate = LocalDate.now().minusDays(3))
+        val enc = openEncounter(c)
+        val bp = mapOf(
+            "type" to "BLOOD_PRESSURE", "unit" to "mmHg", "method" to "DOPPLER", "eventAt" to ago(5),
+            "details" to mapOf("site" to "LIMB", "readings" to listOf(mapOf("systolic" to 210), mapOf("systolic" to 205), mapOf("systolic" to 200))),
+        )
+        val r = addMeasurement(enc, bp, c.vet).expect(201)
+        assertTrue(r["alerts"].none { it["ruleCode"].stringValue().startsWith("PA-") }, r["alerts"].toString())
+    }
+    @Test
+    fun `correcao de uma afericao nao recria nem altera alertas de outra afericao do atendimento`() {
+        val c = ctx()
+        val enc = openEncounter(c)
+        val temp = addMeasurement(enc, temp(39.8), c.vet).expect(201)
+        val tempAlert = temp["alerts"][0]["id"].stringValue()
+        val hr = addMeasurement(enc, mapOf("type" to "HEART_RATE", "numericValue" to 80, "unit" to "bpm", "method" to "AUSCULTATION", "eventAt" to ago(5)), c.vet).expect(201)
+        fun alertRows() = jdbc.sql("SELECT id, state, rule_code FROM alert WHERE encounter_id = :e ORDER BY id").param("e", UUID.fromString(enc))
+            .query { rs, _ -> Triple(rs.getString("id"), rs.getString("state"), rs.getString("rule_code")) }.list()
+        val before = alertRows()
+        post("/api/web/v1/measurements/${hr["measurement"]["id"].stringValue()}/corrections", c.vet,
+            mapOf("type" to "HEART_RATE", "numericValue" to 82, "unit" to "bpm", "method" to "AUSCULTATION", "eventAt" to ago(5), "correctionReason" to "Ajuste da contagem")).expect(201)
+        val after = alertRows()
+        assertEquals(before.filter { it.first == tempAlert }, after.filter { it.first == tempAlert })
+        assertEquals(1, after.count { it.third == "TEMP-REF-01" }, "o alerta de temperatura não é recriado: $after")
+    }
 }

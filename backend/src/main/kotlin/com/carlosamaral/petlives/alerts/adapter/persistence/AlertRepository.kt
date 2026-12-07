@@ -126,10 +126,12 @@ class AlertRepository(private val jdbc: JdbcClient, private val mapper: ObjectMa
         ruleCodes.isNotEmpty() && jdbc.sql("SELECT EXISTS (SELECT 1 FROM alert WHERE encounter_id = :e AND rule_code IN (:codes) AND state IN ('OPEN', 'ACKNOWLEDGED'))")
             .param("e", encounterId).param("codes", ruleCodes.toSet()).query(Boolean::class.java).single()
 
-    /** Já houve alerta desta chave que NÃO foi só substituído por outra regra (aberto, descartado ou resolvido por pessoa)? */
-    fun existsNotSuperseded(dedupKey: String, supersededNotePrefix: String): Boolean =
-        jdbc.sql("SELECT EXISTS (SELECT 1 FROM alert WHERE dedup_key = :k AND NOT (state = 'RESOLVED' AND resolved_by IS NULL AND resolution_note LIKE :p))")
-            .param("k", dedupKey).param("p", "$supersededNotePrefix%").query(Boolean::class.java).single()
+    /** A chave só teve alertas resolvidos pelo sistema por substituição (e ao menos um)? Só então o alerta pode ser restaurado. */
+    fun wasOnlySuperseded(dedupKey: String, supersededNotePrefix: String): Boolean =
+        jdbc.sql(
+            "SELECT EXISTS (SELECT 1 FROM alert WHERE dedup_key = :k) AND NOT EXISTS (SELECT 1 FROM alert WHERE dedup_key = :k AND " +
+                "NOT (state = 'RESOLVED' AND resolved_by IS NULL AND resolution_note LIKE :p))",
+        ).param("k", dedupKey).param("p", "$supersededNotePrefix%").query(Boolean::class.java).single()
 
     fun resolveOfEnvironmentAssessment(assessmentId: UUID, note: String): List<UUID> =
         resolveBySystem("environment_assessment_id = :e", mapOf("e" to assessmentId), note)

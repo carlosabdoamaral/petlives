@@ -98,7 +98,7 @@ checklist ambiental lidos do catálogo, ECC com a escala ("3/9") e datas absolut
 dd/MM/aaaa"), nunca "em N dias".
 
 Outras regras: sugestão de limite rígido de peso só com peso anterior (±30 %, REV-04); próxima dose por idade com mínimo de
-14 dias (REV-08); vacina inativa aceita sem agenda (REV-09); `milkWithdrawalEndsAt`/`meatWithdrawalEndsAt` (REV-16); estado
+14 dias (REV-08); vacina inativa aceita sem agenda, mesmo com data informada à mão (REV-09; o aviso "vacina inativa no catálogo" também espera um campo de avisos na resposta); `milkWithdrawalEndsAt`/`meatWithdrawalEndsAt` (REV-16); estado
 reprodutivo com limite de lactação e crias vivas (REV-07, lido da referência ativa); aderência com PARCIAL = 0,5 e atraso só
 após 60 min (REV-14); o peso fora da faixa da raça não conta em "fora da faixa" nos relatórios (REV-15). Pendências de contrato:
 lote vencido continua 422 `lot-expired` (REV-09 pede aceitar com aviso e observação obrigatória: falta o campo de observação

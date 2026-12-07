@@ -25,6 +25,12 @@ spring:
     change-log: classpath:db/changelog/db.changelog-master.yaml
     contexts: ${LIQUIBASE_CONTEXTS:default}
 
+logging:
+  # Logs JSON estruturados (inclui o MDC: correlationId). Nunca logar nome, e-mail, telefone, token ou senha.
+  structured:
+    format:
+      console: ${LOG_FORMAT:logstash}
+
 server:
   port: ${SERVER_PORT:8080}
   forward-headers-strategy: native
@@ -52,3 +58,4 @@ petlives:
   mail-from: ${MAIL_FROM:}
   pseudonymization-salt: ${PSEUDONYMIZATION_SALT}
   export-dir: ${EXPORT_DIR:./exports}
+  timezone: ${PETLIVES_TIMEZONE:America/Sao_Paulo}

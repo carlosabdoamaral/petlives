@@ -1,0 +1,14 @@
+# Perfil de teste. Valores fictícios; nada aqui vale fora dos testes.
+spring:
+  datasource:
+    # A conexão real vem do @ServiceConnection (Testcontainers); a senha só evita placeholder sem valor.
+    password: unused
+  mail:
+    host: ""
+petlives:
+  # Base64 de 48 bytes fixos (>= 32 bytes decodificados).
+  jwt-secret: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWYwMTIzNDU2Nzg5YWJjZGVm
+  pseudonymization-salt: sal-de-teste-nao-usar-em-producao
+  cors-origins: http://localhost:5173
+  app-url: http://localhost:5173
+  export-dir: target/test-exports

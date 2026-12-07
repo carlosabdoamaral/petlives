@@ -1,4 +1,5 @@
 # Ambiente completo local: Postgres, backend e portal. Variáveis em backend/.env (ver backend/.env.example).
+name: petlives
 services:
   postgres:
     image: postgres:16

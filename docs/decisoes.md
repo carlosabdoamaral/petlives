@@ -103,3 +103,15 @@ Cada decisão tem contexto, decisão e consequência. Decisões clínicas ficam 
 - Contexto: o modelo de dados sugeria includes explícitos; a construção acontece em paralelo por vários agentes, cada um com sua faixa de numeração.
 - Decisão: o master usa `includeAll` na pasta `changes/`, em ordem alfabética garantida pelos três dígitos. Arquivos fora do padrão `NNN-nome.sql` são proibidos na pasta.
 - Consequência: nenhum agente precisa tocar o master; a revisão de PR confere que só entram arquivos da faixa do módulo.
+
+## ADR-020. Portas de integração entre módulos e ordem das migrações clínicas
+
+**Contexto.** Os módulos clínicos (clinical, health, reproduction, nutrition, environment), alerts e sync são construídos em paralelo, cada um num worktree que não tem as tabelas nem as classes dos outros. Alertas dependem de fatos de todos os módulos; o sync aplica e lê entidades de todos.
+
+**Decisão.**
+1. As dependências entre módulos passam por interfaces em `shared/integration/ModulePorts.kt`: `AlertEvaluationPort` (alerts), `ScheduleCandidateSource` (health, reproduction, nutrition), `SyncConflictRecorder` (sync), `DivergentCorrectionResolver`, `SyncEntityHandler` e `SyncPullSource` (cada dono de entidade). Quem chama injeta `ObjectProvider<…>` ou `List<…>` e funciona sem implementação presente. Nenhum módulo importa classes de outro módulo de domínio; leituras cruzadas simples (nome do animal, endereço) usam SQL sobre tabelas já existentes em `develop`.
+2. O motor de alertas avalia RANGE, TREND e COMPOSITE lendo `measurement`. Para ambiente, o evento leva os fatos já calculados. Regras SCHEDULE são avaliadas por um job do módulo alerts sobre os `ScheduleCandidate` fornecidos pelos donos dos dados (vacinas, partos previstos, ocorrências do plano alimentar).
+3. Faixas de changelog: clinical 050–059; health 060–069; reproduction 070–079; nutrition 080–089; environment 090–099; alerts 100–109; sync 110–119; audit 120–129 (125 é a visão `animal_timeline_v`); dataexport 130–139; 140–149 integração pós-merge (FKs de `alert` para tabelas de outros módulos: `vaccination_id`, `reproductive_event_id`, `feeding_plan_item_id`, `environment_assessment_id`). A tabela `alert` (100) nasce com essas colunas sem FK; a FK para `measurement` e `encounter` fica em 100, porque clinical e alerts estão no mesmo pacote de trabalho.
+4. Linha do tempo (H1), séries (H2), painel (B1), relatórios (G1, G2) e a semente de demonstração (910) são feitos depois do merge dos módulos, porque leem todas as tabelas.
+
+**Consequência.** Cada módulo testa sozinho com um bean falso da porta no `@TestConfiguration` quando precisa do efeito; a verificação ponta a ponta acontece depois do merge.

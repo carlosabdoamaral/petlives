@@ -170,7 +170,7 @@ export default class ContadorBatidas extends Vue {
 .contador { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .contador > :first-child { align-self: stretch; }
 .cronometro { margin: 0; font-size: var(--fs-kpi); line-height: 1; }
-.toque {
+.toque { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 148px; height: 148px; padding: 12px;
   border: 0; border-radius: 50%; background: var(--color-pine); color: var(--color-on-ink); text-align: center;
 }

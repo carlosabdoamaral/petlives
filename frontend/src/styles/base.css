@@ -82,3 +82,7 @@ body.com-menu-lateral.menu-recolhido { --sidebar-current: var(--sidebar-width-co
 /* Há barra de ações fixa na página: o toast sobe acima dela. */
 body.com-barra-acoes { --toast-bottom: calc(var(--action-bar-height) + 12px); }
 @media (max-width: 899px) { :root, body.com-menu-lateral, body.com-menu-lateral.menu-recolhido { --sidebar-current: 0px; } }
+
+/* Toques rápidos (ex.: contador de batimentos/respiração) não podem virar zoom por duplo toque.
+   `manipulation` desliga só o zoom de duplo toque; o zoom de pinça continua disponível (acessibilidade). */
+html, button, a, input, select, textarea, label, summary, [role="button"], [role="tab"] { touch-action: manipulation; }

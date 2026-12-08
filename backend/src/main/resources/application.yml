@@ -1,0 +1,61 @@
+# Toda configuração sensível vem de variáveis de ambiente (ver .env.example).
+spring:
+  application:
+    name: petlives-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/petlives}
+    username: ${DB_USER:petlives}
+    password: ${DB_PASSWORD}
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+    contexts: ${LIQUIBASE_CONTEXTS:default}
+
+logging:
+  # Logs JSON estruturados (inclui o MDC: correlationId). Nunca logar nome, e-mail, telefone, token ou senha.
+  structured:
+    format:
+      console: ${LOG_FORMAT:logstash}
+
+server:
+  port: ${SERVER_PORT:8080}
+  forward-headers-strategy: native
+  error:
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+  health:
+    mail:
+      enabled: false
+
+petlives:
+  jwt-secret: ${JWT_SECRET}
+  access-token-hours: ${ACCESS_TOKEN_HOURS:24}
+  refresh-token-days: ${REFRESH_TOKEN_DAYS:8}
+  cors-origins: ${CORS_ORIGINS:http://localhost:5173}
+  app-url: ${APP_URL:http://localhost:5173}
+  mail-from: ${MAIL_FROM:}
+  pseudonymization-salt: ${PSEUDONYMIZATION_SALT}
+  export-dir: ${EXPORT_DIR:./exports}
+  timezone: ${PETLIVES_TIMEZONE:America/Sao_Paulo}

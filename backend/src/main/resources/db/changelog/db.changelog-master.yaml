@@ -1,0 +1,6 @@
+# Changelogs em SQL, um arquivo por módulo, aplicados em ordem alfabética (numeração com 3 dígitos).
+# Nunca editar um arquivo já commitado: criar um novo com número maior.
+databaseChangeLog:
+  - includeAll:
+      path: db/changelog/changes/
+      relativeToChangelogFile: false

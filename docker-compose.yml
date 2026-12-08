@@ -1,0 +1,32 @@
+# Ambiente completo local: Postgres, backend e portal. Variáveis em backend/.env (ver backend/.env.example).
+name: petlives
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${DB_NAME:-petlives}
+      POSTGRES_USER: ${DB_USER:-petlives}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-petlives} -d ${DB_NAME:-petlives}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  backend:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-petlives}
+    depends_on:
+      postgres:
+        condition: service_healthy
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:8081:80"
+    depends_on:
+      - backend
+volumes:
+  pgdata:

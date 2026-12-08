@@ -1,0 +1,153 @@
+/* Design tokens do PetLives (docs/telas.md §1.1). Nada de cor solta em componente: use estas variáveis. */
+:root {
+  /* Cores base */
+  --color-ground: #F5F1E8;        /* fundo geral */
+  --color-surface: #FFFFFF;       /* cartões, painéis */
+  --color-sand: #EFEAE0;          /* campos, botões neutros, segmentado, stepper */
+  --color-line: #DCD4C4;          /* divisores de lista, contorno de swatch */
+  --color-line-strong: #B9AF9B;   /* borda do selo Descartado, alça de sheet */
+  --color-ink: #1B2A26;           /* texto principal, botão escuro, aba ativa */
+  --color-ink-2: #43514B;         /* texto secundário */
+  --color-ink-3: #5B6862;         /* apoio, legendas, labels */
+  --color-ink-hover: #000000;     /* hover do botão escuro */
+  --color-on-ink: #FFFFFF;        /* texto sobre fundo tinta/pinho/terracota */
+  --color-sand-light: #F7F3EA;    /* brilho do esqueleto de carregamento */
+  --color-scrim: #4B5A54;         /* fundo de modal/sheet */
+
+  /* Ação */
+  --color-pine: #1E5D4A;          /* primário */
+  --color-pine-dark: #144536;     /* menu lateral, texto em tonal, links */
+  --color-pine-light: #DDEBE3;    /* tonal, sincronizado, resolvido */
+  --color-pine-line: #9CC2B0;     /* borda do selo Resolvido */
+  --color-on-pine-dark: #E8F1EC;  /* texto do menu */
+  --color-on-pine-dark-2: #C9DDD3;/* apoio no menu */
+  --color-terracotta: #B4532A;    /* contador de pendências */
+
+  /* Semânticas (texto / fundo) */
+  --color-critical: #9B1C1C;      --color-critical-bg: #FCE9E7;
+  --color-warning: #6E4400;       --color-warning-bg: #FFEFC2;
+  --color-info: #164E75;          --color-info-bg: #E1EFF8;
+  --color-offline: #1F4560;       --color-offline-bg: #E3EBF1;
+  --color-corrected: #7E3616;     --color-corrected-bg: #F6E2D6; /* selo "corrigida", avatar */
+
+  /* Tipografia */
+  --font-display: 'Bricolage Grotesque', 'Atkinson Hyperlegible', system-ui, sans-serif; /* opsz 12..96, wght 500..800 */
+  --font-body: 'Atkinson Hyperlegible', system-ui, sans-serif;                          /* 400, 700 */
+  --display-tracking: -0.01em;
+  --display-weight: 600;
+  --fs-h1: 32px;        /* título de página ("Hoje", "Thor"); line-height 1.1; 26px no mobile */
+  --fs-kpi: 36px;       /* número de cartão de resumo; 30px no mobile */
+  --fs-modal-title: 24px;
+  --fs-h2: 22px;        /* título de cartão/seção; 20px no mobile */
+  --fs-value-lg: 32px;  /* valor de sinal vital na linha de aferição */
+  --fs-value-md: 22px;  /* valor na linha do tempo */
+  --fs-value-xl: 56px;  /* campo de valor em edição (bloqueio) */
+  --fs-brand: 22px;
+  --fs-lead: 16px;      /* subtítulo de página, nome em lista de alertas, rótulo de linha */
+  --fs-body: 16px;
+  --fs-button: 15px;    /* 14px em botões compactos */
+  --fs-support: 14px;
+  --fs-small: 13px;
+  --fs-label: 13px;     /* rótulo acima de campo/valor */
+  --lh-body: 1.5;
+
+  /* Raios */
+  --radius-card: 20px;       /* cartões de seção */
+  --radius-kpi: 18px;        /* cartões de resumo, faixa de conflito, banner */
+  --radius-modal: 24px;
+  --radius-sync: 18px;
+  --radius-field: 12px;      /* select/textarea de formulário */
+  --radius-nav: 12px;        /* item do menu */
+  --radius-icon: 10px;       /* quadrado de ícone 36/40px */
+  --radius-badge-severity: 999px;
+  --radius-badge-state: 8px;
+  --radius-pill: 999px;      /* botões = altura/2 */
+
+  /* Sombras */
+  --shadow-card: 0 1px 2px rgba(27,42,38,.06), 0 10px 30px rgba(27,42,38,.05);
+  --shadow-modal: 0 30px 80px rgba(20,40,32,.35);
+  --shadow-hairline: inset 0 0 0 1px #DCD4C4;
+
+  /* Espaçamento (base 4) */
+  --space-1: 4px;  --space-2: 8px;  --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-7: 28px; --space-8: 32px;
+  --space-10: 40px; --space-12: 48px; --space-14: 56px;
+  --page-pad-x: 32px;              /* respiro lateral do main (24px em 900-1199 px, 16px no mobile) */
+  --page-padding: 24px var(--page-pad-x) 32px;  /* main do portal */
+  --content-max: 1280px;           /* largura máxima do conteúdo do main */
+  --form-max: 720px;               /* formulário em coluna única */
+  --form-wide: 880px;              /* formulário/histórico largo */
+  --card-padding: 20px 24px;       /* padding padrão de seção/cartão com título */
+  --page-gap: 20px;                /* entre blocos do main */
+  --grid-gap: 16px;
+
+  /* Layout */
+  --sidebar-width: 232px;
+  --sidebar-width-collapsed: 72px;  /* trilho de ícones do menu recolhido */
+  --aside-width: 300px;            /* coluna lateral da ficha */
+  --bp-narrow: 900px;
+  --tab-height: 40px;             /* faixa de abas da ficha */
+  --bp-medium: 1200px;            /* abaixo: menu em trilho por padrão e ficha empilhada (CSS não aceita var em @media: use 1199px) */
+
+  /* Controles (densidade): alturas de campo, botão, pílula de filtro e item de lista. Em ponteiro grosso ou <900 px
+     todo alvo de toque sobe para --touch-min (44px). */
+  --touch-min: 44px;
+  --field-h: 44px;
+  --btn-h-sm: 36px;     /* BotaoPl tamanho 40 */
+  --btn-h-md: 40px;     /* BotaoPl tamanho 44 */
+  --btn-h-lg: 44px;     /* BotaoPl tamanho 48 e 52 */
+  --pill-h: 40px;       /* filtros em pílula, busca, segmentado */
+  --nav-item-h: 40px;   /* item do menu lateral */
+  --topbar-h: 56px;     /* barra superior do mobile */
+
+  /* Complementos (derivados dos tokens acima, usados por vários componentes) */
+  --focus-ring: 3px solid var(--color-pine);
+  --focus-ring-on-dark: 3px solid #FFFFFF;
+  --overlay-scrim: rgba(75, 90, 84, .6);   /* --color-scrim a 60% sobre a página (modal no portal) */
+  --on-dark-hover: rgba(255, 255, 255, .08);
+  --on-dark-hover-strong: rgba(255, 255, 255, .16);
+  --on-dark-line: rgba(255, 255, 255, .18);
+  --duration-fast: 150ms;
+  --sidebar-current: 0px;          /* largura efetiva do menu; o layout liga com body.com-menu-lateral (completo ou trilho) */
+  --action-bar-height: 68px;       /* barra de ações fixa dos formulários */
+  --toast-bottom: 16px;
+  --duration-sidebar: 220ms;
+  --ease-sidebar: cubic-bezier(.4, 0, .2, 1);
+}
+
+/* Ponteiro grosso (toque) ou tela estreita: alvos de toque de pelo menos 44px. */
+@media (pointer: coarse), (max-width: 899px) {
+  :root {
+    --btn-h-sm: 44px;
+    --btn-h-md: 44px;
+    --pill-h: 44px;
+    --nav-item-h: 44px;
+  }
+}
+
+/* Mobile (<900 px): escala tipográfica e espaçamentos mais compactos, com mais respiro nas bordas. */
+@media (max-width: 899px) {
+  :root {
+    --fs-h1: 26px;
+    --fs-h2: 20px;
+    --fs-kpi: 30px;
+    --fs-modal-title: 22px;
+    --fs-value-lg: 28px;
+    --fs-value-md: 20px;
+    --fs-value-xl: 48px;
+    --fs-brand: 20px;
+    --radius-card: 16px;
+    --radius-kpi: 16px;
+    --radius-modal: 20px;
+    --page-pad-x: 16px;
+    --page-padding: 16px var(--page-pad-x) 24px;
+    --card-padding: 16px;
+    --page-gap: 16px;
+    --grid-gap: 12px;
+    --toast-bottom: 12px;
+  }
+}
+/* 900 a 1199 px */
+@media (min-width: 900px) and (max-width: 1199px) {
+  :root { --page-pad-x: 24px; --page-padding: 20px var(--page-pad-x) 28px; }
+}

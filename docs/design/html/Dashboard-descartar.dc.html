@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Descartar alerta</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:'Atkinson Hyperlegible',system-ui,sans-serif;color:#1B2A26;background:#F5F1E8}
+*{box-sizing:border-box}
+button,select,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+table{border-collapse:collapse}
+a{color:#144536}
+</style>
+</helmet>
+<div style="width:720px;height:560px;background:#F5F1E8;color:#1B2A26;font-family:'Atkinson Hyperlegible',system-ui,sans-serif;position:relative;display:flex;flex-direction:column">
+<div style="flex:1;background:#4B5A54;display:flex;align-items:center;justify-content:center"><div role="dialog" aria-labelledby="dt" style="width:560px;background:#fff;border-radius:32px;padding:32px;display:flex;flex-direction:column;gap:20px;box-shadow:0 30px 80px rgba(20,40,32,.35)">
+<div><h2 id="dt" style="margin:0;font-family:'Bricolage Grotesque','Atkinson Hyperlegible',system-ui,sans-serif;letter-spacing:-.01em;font-size:30px;font-weight:600">Descartar alerta</h2><div style="font-size:15px;color:#43514B;margin-top:6px;line-height:1.4">Thor · temperatura 39,8 °C, acima da referência (regra TEMP-CAN-01)</div></div>
+<div style="display:flex;flex-direction:column;gap:6px"><label for="m" style="font-size:14px;font-weight:700">Motivo (obrigatório)</label><select id="m" style="height:52px;padding:0 16px;border-radius:16px;border:0;background:#EFEAE0;font-size:16px"><option>Falso positivo: animal agitado na aferição</option><option>Erro de aferição</option><option>Já tratado em outro atendimento</option><option>Outro motivo</option></select></div>
+<div style="display:flex;flex-direction:column;gap:6px"><label for="o" style="font-size:14px;font-weight:700">Observação</label><textarea id="o" rows="3" style="padding:14px 16px;border-radius:16px;border:0;background:#EFEAE0;font-size:16px;resize:none;line-height:1.4">Animal ofegante após deslocamento; reaferir em 20 minutos.</textarea></div>
+<div style="font-size:13px;color:#5B6862;line-height:1.4">O alerta não é apagado: o descarte fica na auditoria com seu nome, motivo e horário.</div>
+<div style="display:flex;justify-content:flex-end;gap:10px"><button type="button" style="height:52px;padding:0 23px;border-radius:26px;border:0;background:#EFEAE0;color:#1B2A26;font-size:16px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;"><span>Cancelar</span></button><button type="button" style="height:52px;padding:0 23px;border-radius:26px;border:0;background:#1B2A26;color:#fff;font-size:16px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;"><span>Descartar alerta</span></button></div></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":560}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

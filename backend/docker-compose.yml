@@ -1,0 +1,20 @@
+name: petlives-dev
+services:
+  postgres:
+    image: postgres:16
+    container_name: petlives-postgres
+    environment:
+      POSTGRES_DB: ${DB_NAME:-petlives}
+      POSTGRES_USER: ${DB_USER:-petlives}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - petlives-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-petlives} -d ${DB_NAME:-petlives}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+volumes:
+  petlives-pgdata:

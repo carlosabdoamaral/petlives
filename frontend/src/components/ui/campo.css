@@ -1,0 +1,14 @@
+/* Estilo compartilhado de CampoTexto, CampoSelect e CampoArea (telas.md §1.2, "Campos"). */
+.campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rotulo { font-size: var(--fs-small); font-weight: 700; }
+.obrigatorio { font-weight: 400; color: var(--color-ink-2); }
+.entrada {
+  width: 100%; min-width: 0; height: var(--field-h); padding: 0 14px; border: 0; border-bottom: 3px solid transparent;
+  border-radius: var(--radius-field); background: var(--color-sand); color: var(--color-ink); font-size: var(--fs-body);
+}
+.entrada::placeholder { color: var(--color-ink-3); }
+.entrada:disabled, .entrada[readonly] { color: var(--color-ink-2); }
+.campo.com-erro .entrada { border-bottom-color: var(--color-critical); }
+.apoio-campo { font-size: var(--fs-small); color: var(--color-ink-3); line-height: 1.4; }
+.mensagem-erro { display: flex; gap: 8px; align-items: flex-start; color: var(--color-critical); font-size: var(--fs-support); font-weight: 700; line-height: 1.35; }
+.mensagem-erro > :first-child { margin-top: 1px; }
